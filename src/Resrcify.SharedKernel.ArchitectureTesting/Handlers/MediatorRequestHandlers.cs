@@ -122,7 +122,7 @@ internal static class MediatorRequestHandlers
     private static IEnumerable<string> Fields(Type handler)
         => SelfAndBaseClasses(handler)
             .SelectMany(type => type.GetFields(DeclaredMembers))
-            .Where(field => !field.Name.StartsWith('<'))
+            .Where(field => !field.Name.StartsWith('<', StringComparison.Ordinal))
             .Where(field => CanSend(field.FieldType))
             .Select(field => $"field '{field.Name}' ({Describe(field.FieldType)})");
 

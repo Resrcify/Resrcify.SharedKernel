@@ -159,7 +159,8 @@ public sealed class MigrateOnStartupServiceTests : IAsyncDisposable
         {
             options
                 .UseSqlite(_connection.ConnectionString)
-                .ConfigureWarnings(warnings => warnings.Ignore(RelationalEventId.PendingModelChangesWarning));
+                // The test context has no migrations: migrating only creates the history table (EF Core 11 warns on both).
+                .ConfigureWarnings(warnings => warnings.Ignore(RelationalEventId.PendingModelChangesWarning, RelationalEventId.MigrationsNotFound));
             if (race is not null)
                 options.AddInterceptors(race);
         });

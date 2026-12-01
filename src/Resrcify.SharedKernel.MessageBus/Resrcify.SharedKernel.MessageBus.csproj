@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net10.0</TargetFrameworks>
+    <TargetFrameworks>net11.0</TargetFrameworks>
     <PackageId>Resrcify.SharedKernel.MessageBus</PackageId>
     <Title>Resrcify.SharedKernel.MessageBus</Title>
     <Description>Message bus on Rebus and RabbitMQ (or in memory): scatter-gather through the outbox, per-instance rate-limited request queues, and publish/subscribe integration events.</Description>
@@ -18,7 +18,6 @@
     <!-- Send/handle spans and trace propagation through headers; the service subscribes with Rebus.OpenTelemetry. -->
     <PackageReference Include="Rebus.Diagnostics" />
     <!-- Needed at run time by every consumer (hosted services, the health gate, logging), so not private: a host without ASP.NET Core must get them too. -->
-    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" />
     <PackageReference Include="Microsoft.Extensions.Logging" />
     <!-- UseRabbitMqFromConfiguration binds the MessageBus section (BindConfiguration). -->
@@ -30,6 +29,8 @@
     <InternalsVisibleTo Include="Resrcify.SharedKernel.MessageBus.IntegrationTests" />
     <!-- The test harness hooks into every bus (IBusInstrumentation) and switches the settings to the in-memory network. -->
     <InternalsVisibleTo Include="Resrcify.SharedKernel.MessageBus.Testing" />
+    <!-- The sagas configure the service's own bus (its saga storage) and register their messages. -->
+    <InternalsVisibleTo Include="Resrcify.SharedKernel.Sagas" />
     <!-- The compression benchmark compares the internal gzip with Rebus' own. -->
     <InternalsVisibleTo Include="Resrcify.SharedKernel.PerformanceTests" />
   </ItemGroup>

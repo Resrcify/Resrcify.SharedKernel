@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net10.0</TargetFrameworks>
+    <TargetFrameworks>net11.0</TargetFrameworks>
     <PackageId>Resrcify.SharedKernel.Mediator</PackageId>
     <Title>Resrcify.SharedKernel.Mediator</Title>
     <Description>In-process mediator: request/notification/stream dispatching with pipeline behaviors.</Description>

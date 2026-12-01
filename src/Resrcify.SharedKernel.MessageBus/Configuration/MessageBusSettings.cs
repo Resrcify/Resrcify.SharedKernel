@@ -41,6 +41,9 @@ internal sealed class MessageBusSettings
     // The (event, publisher) clashes already reported.
     private readonly ConcurrentDictionary<(string Event, string Publisher), byte> _reportedClashes = new();
 
+    // What other SharedKernel packages add to the service's own bus (the one on the input queue), e.g. the sagas' storage.
+    private readonly List<Action<OptionsConfigurer, IServiceProvider>> _inputBusOptions = [];
+
     private JsonSerializerOptions? _jsonOptions;
     private IReadOnlyDictionary<string, Type>? _typesByWireName;
 
@@ -233,6 +236,23 @@ internal sealed class MessageBusSettings
         options.SetPublisherConfirms(true);
         rabbitMq?.Invoke(options);
         strategy.ConfigureTransport(options);
+    }
+
+    /// <summary>
+    /// Adds <paramref name="configure"/> to the options of the service's own bus (the input queue's), after the
+    /// package's own and before the configuration strategy's. For the SharedKernel packages that build on the bus.
+    /// </summary>
+    public void ConfigureInputBus(Action<OptionsConfigurer, IServiceProvider> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        _inputBusOptions.Add(configure);
+    }
+
+    /// <summary>Runs what <see cref="ConfigureInputBus"/> added, in the order added.</summary>
+    public void ApplyInputBusOptions(OptionsConfigurer options, IServiceProvider provider)
+    {
+        foreach (var configure in _inputBusOptions)
+            configure(options, provider);
     }
 
     /// <summary>

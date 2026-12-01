@@ -44,6 +44,10 @@
   `app.UseServiceDefaults()`, Observability, or `app.UseExceptionHandler()`).
 - `MapHealthEndpoints()`: `/health`, `/health/ready` and `/health/live`, anonymous, with a JSON response writer.
 - `MapErrorQueueAdministration()`: the message bus' error queue under `/admin/error-queue` (show, delete, move back).
+- `MapSagaAdministration()`: the service's sagas under `/admin/sagas` (`ISagaAdministration`, from the sagas
+  package's `AddSagas`): `GET /` (`saga`, `state`, `idleMinutes`, `includeFinished`, `take`), `GET /{id}`,
+  `POST /{id}/stop` and `POST /{id}/resume` (`{ "reason": "…" }`; 400, 404 or 409 when refused). Authenticated, like
+  the others.
 - `MapOutboxAdministration<TContext>()`: a DbContext's outbox under `/admin/outbox` (what waits and what gave up,
   try again, delete).
 - `AddResultResilience()`: retries, timeouts and a circuit breaker for an `HttpClient`, retrying what the result
@@ -543,7 +547,7 @@ services.AddServiceApiVersioning(new MediaTypeApiVersionReader("api-version")); 
 // Program.cs
 app.MapApiEndpoints();
 if (app.Environment.IsDevelopment())
-    app.MapOpenApi().WithDocumentPerVersion();
+    app.MapOpenApi();
 
 // An endpoint
 app.MapGet(Routes.Shards.Get, handler)
@@ -553,11 +557,14 @@ app.MapGet(Routes.Shards.Get, handler)
 
 `AddServiceApiVersioning` reports the supported versions (`api-supported-versions`), takes a request without a version
 as 1.0, groups the API explorer by `'v'VVV` with the version substituted in the URL, and adds an OpenAPI document per
-version (`/openapi/v1.json`). Its `versionReader` is where a request names its version: left out, Asp.Versioning's
+version (`/openapi/v1.json`; a version the service doesn't have is a 404): ASP.NET Core's own documents, one per group
+the API explorer finds, each saying its version (title, `info.version`, deprecated operations, the `api-version`
+parameter). Its `versionReader` is where a request names its version: left out, Asp.Versioning's
 own (the `api-version` query string, or a URL segment); `MediaTypeApiVersionReader("api-version")` reads
 `Accept: application/json; api-version=1.0` instead (an unsupported version there is a 406, in the query string a
 400). It is wire behaviour: keep the reader the service has. `configureOpenApi` configures the documents
-(`options => options.Document.AddSchemaTransformer(...)`). It returns Asp.Versioning's builder, for anything more.
+(ASP.NET Core's `OpenApiOptions`, for every version's document: `options => options.AddSchemaTransformer(...)`). It
+returns Asp.Versioning's builder, for anything more.
 `ApiVersioning.VersionSet` is version 1.0, reported. It is complete from the start and no endpoint changes it, so the
 hosts of a process (tests' hosts, side by side) share it safely: Asp.Versioning's own set records every version an
 endpoint declares in a collection that isn't safe to write from two threads, and before 4.11.0 hosts building their

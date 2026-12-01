@@ -47,6 +47,7 @@ public static class HealthResponseWriter
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(report);
 
+        HealthDiagnostics.Record(report);
         context.Response.ContentType = ContentType;
 
         // Written to memory first, then to the response asynchronously: serializing a check's data flushes the

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net10.0</TargetFrameworks>
+    <TargetFrameworks>net11.0</TargetFrameworks>
     <PackageId>Resrcify.SharedKernel.Observability</PackageId>
     <Title>Resrcify.SharedKernel.Observability</Title>
     <Description>One-call service telemetry: OpenTelemetry tracing and metrics (ASP.NET Core, HttpClient, runtime, every SharedKernel source, Quartz), the Prometheus scrape endpoint, OTLP trace export when configured, and Serilog with trace-correlated logs.</Description>

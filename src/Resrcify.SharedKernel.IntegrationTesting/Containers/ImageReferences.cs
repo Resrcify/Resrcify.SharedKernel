@@ -19,8 +19,8 @@ internal static class ImageReferences
             return reference[..at];
 
         // A colon before the last slash is a registry's port (localhost:5000/orders), not a tag.
-        var lastSlash = reference.LastIndexOf('/');
-        var tag = reference.LastIndexOf(':');
+        var lastSlash = reference.LastIndexOf('/', StringComparison.Ordinal);
+        var tag = reference.LastIndexOf(':', StringComparison.Ordinal);
         return tag > lastSlash ? reference[..tag] : reference;
     }
 

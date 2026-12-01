@@ -41,12 +41,14 @@ internal sealed class EventService : IAsyncDisposable
             configure?.Invoke(bus);
         });
 
+    /// <param name="services">Registers more (a fake clock, a log collector) before the message bus.</param>
     public static Task<EventService> StartSubscriberAsync(
         RabbitMqConnection connection,
         string wireName,
         string inputQueue,
         Action<MessageBusBuilder>? configure = null,
-        EventLog? log = null)
+        EventLog? log = null,
+        Action<IServiceCollection>? services = null)
         => StartAsync(
             bus =>
             {
@@ -56,7 +58,8 @@ internal sealed class EventService : IAsyncDisposable
                     .AddEventHandlers(typeof(EventService).Assembly);
                 configure?.Invoke(bus);
             },
-            log);
+            log,
+            services);
 
     /// <summary>A service that sends <see cref="PlayerRenamedPublished"/> straight to <paramref name="queue"/> (a command).</summary>
     public static Task<EventService> StartSenderAsync(RabbitMqConnection connection, string wireName, string queue)
@@ -80,11 +83,15 @@ internal sealed class EventService : IAsyncDisposable
         _host.Dispose();
     }
 
-    private static async Task<EventService> StartAsync(Action<MessageBusBuilder> configure, EventLog? log = null)
+    private static async Task<EventService> StartAsync(
+        Action<MessageBusBuilder> configure,
+        EventLog? log = null,
+        Action<IServiceCollection>? services = null)
     {
         log ??= new EventLog();
         var builder = Host.CreateApplicationBuilder();
         builder.Services.AddSingleton(log);
+        services?.Invoke(builder.Services);
         builder.Services.AddDistributedMemoryCache().AddSingleton<ICachingService, DistributedCachingService>();
         builder.Services.AddMessageBus(configure);
         var host = builder.Build();

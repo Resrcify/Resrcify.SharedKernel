@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Networks;
 using Resrcify.SharedKernel.MessageBus.Configuration;
 using Testcontainers.RabbitMq;
@@ -117,7 +118,7 @@ public class RabbitMqContainerFixture
         if (ProductionQueueDefaults)
             builder = builder.WithResourceMapping(
                 Encoding.UTF8.GetBytes(ProductionQueueConfig + "\n"),
-                "/etc/rabbitmq/conf.d/90-production-queues.conf");
+                FilePath.Of("/etc/rabbitmq/conf.d/90-production-queues.conf"));
         builder = Configure(builder)
             .WithPortBinding(ManagementContainerPort, assignRandomHostPort: true);
         if (_network is { } network)

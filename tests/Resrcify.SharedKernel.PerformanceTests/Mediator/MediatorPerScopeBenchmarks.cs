@@ -2,7 +2,6 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using BenchmarkDotNet.Attributes;
-using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Resrcify.SharedKernel.Mediator.Extensions;
 using CustomAbstractions = Resrcify.SharedKernel.Abstractions.Mediator;
@@ -20,11 +19,9 @@ namespace Resrcify.SharedKernel.PerformanceTests.Mediator;
 public class MediatorPerScopeBenchmarks : IDisposable
 {
     private ServiceProvider _customProvider = default!;
-    private ServiceProvider _mediatRProvider = default!;
     private CustomAbstractions.ISender _warmSender = default!;
 
     private readonly ScopedPing _customRequest = new(42);
-    private readonly MediatRScopedPing _mediatRRequest = new(42);
 
     private bool _disposed;
 
@@ -32,11 +29,9 @@ public class MediatorPerScopeBenchmarks : IDisposable
     public async Task GlobalSetup()
     {
         _customProvider = BuildCustomProvider();
-        _mediatRProvider = BuildMediatRProvider();
         _warmSender = _customProvider.GetRequiredService<CustomAbstractions.ISender>();
 
         _ = await Custom_PerScope();
-        _ = await MediatR_PerScope();
         _ = await Custom_Warm();
     }
 
@@ -46,14 +41,6 @@ public class MediatorPerScopeBenchmarks : IDisposable
         await using var scope = _customProvider.CreateAsyncScope();
         var sender = scope.ServiceProvider.GetRequiredService<CustomAbstractions.ISender>();
         return await sender.Send(_customRequest, CancellationToken.None);
-    }
-
-    [Benchmark]
-    public async Task<int> MediatR_PerScope()
-    {
-        await using var scope = _mediatRProvider.CreateAsyncScope();
-        var sender = scope.ServiceProvider.GetRequiredService<ISender>();
-        return await sender.Send(_mediatRRequest, CancellationToken.None);
     }
 
     [Benchmark]
@@ -74,7 +61,6 @@ public class MediatorPerScopeBenchmarks : IDisposable
         if (disposing)
         {
             _customProvider?.Dispose();
-            _mediatRProvider?.Dispose();
         }
 
         _disposed = true;
@@ -94,32 +80,11 @@ public class MediatorPerScopeBenchmarks : IDisposable
         return services.BuildServiceProvider();
     }
 
-    private static ServiceProvider BuildMediatRProvider()
-    {
-        var services = new ServiceCollection();
-        services.AddMediatR(configuration => configuration
-            .RegisterServicesFromAssemblies(typeof(MediatorPerScopeBenchmarks).Assembly)
-            .AddOpenBehavior(typeof(MediatRNoopBehavior1<,>))
-            .AddOpenBehavior(typeof(MediatRNoopBehavior2<,>))
-            .AddOpenBehavior(typeof(MediatRNoopBehavior3<,>))
-            .AddOpenBehavior(typeof(MediatRNoopBehavior4<,>))
-            .AddOpenBehavior(typeof(MediatRNoopBehavior5<,>)));
-        return services.BuildServiceProvider();
-    }
-
     private sealed record ScopedPing(int Value) : CustomAbstractions.IRequest<int>;
-
-    private sealed record MediatRScopedPing(int Value) : IRequest<int>;
 
     private sealed class ScopedPingHandler : CustomAbstractions.IRequestHandler<ScopedPing, int>
     {
         public Task<int> Handle(ScopedPing request, CancellationToken cancellationToken)
-            => Task.FromResult(request.Value);
-    }
-
-    private sealed class MediatRScopedPingHandler : IRequestHandler<MediatRScopedPing, int>
-    {
-        public Task<int> Handle(MediatRScopedPing request, CancellationToken cancellationToken)
             => Task.FromResult(request.Value);
     }
 
@@ -169,56 +134,6 @@ public class MediatorPerScopeBenchmarks : IDisposable
         public Task<TResponse> Handle(
             TRequest request,
             CustomAbstractions.RequestHandlerDelegate<TResponse> next,
-            CancellationToken cancellationToken)
-            => next(cancellationToken);
-    }
-
-    private sealed class MediatRNoopBehavior1<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
-        where TRequest : notnull
-    {
-        public Task<TResponse> Handle(
-            TRequest request,
-            RequestHandlerDelegate<TResponse> next,
-            CancellationToken cancellationToken)
-            => next(cancellationToken);
-    }
-
-    private sealed class MediatRNoopBehavior2<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
-        where TRequest : notnull
-    {
-        public Task<TResponse> Handle(
-            TRequest request,
-            RequestHandlerDelegate<TResponse> next,
-            CancellationToken cancellationToken)
-            => next(cancellationToken);
-    }
-
-    private sealed class MediatRNoopBehavior3<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
-        where TRequest : notnull
-    {
-        public Task<TResponse> Handle(
-            TRequest request,
-            RequestHandlerDelegate<TResponse> next,
-            CancellationToken cancellationToken)
-            => next(cancellationToken);
-    }
-
-    private sealed class MediatRNoopBehavior4<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
-        where TRequest : notnull
-    {
-        public Task<TResponse> Handle(
-            TRequest request,
-            RequestHandlerDelegate<TResponse> next,
-            CancellationToken cancellationToken)
-            => next(cancellationToken);
-    }
-
-    private sealed class MediatRNoopBehavior5<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
-        where TRequest : notnull
-    {
-        public Task<TResponse> Handle(
-            TRequest request,
-            RequestHandlerDelegate<TResponse> next,
             CancellationToken cancellationToken)
             => next(cancellationToken);
     }

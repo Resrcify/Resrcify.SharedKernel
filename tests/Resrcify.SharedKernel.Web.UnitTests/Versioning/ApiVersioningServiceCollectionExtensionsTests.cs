@@ -4,10 +4,12 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.OpenApi;
 using Microsoft.AspNetCore.TestHost;
 using Resrcify.SharedKernel.Web.UnitTests.Hosting;
 using Resrcify.SharedKernel.Web.Versioning;
@@ -72,7 +74,7 @@ public sealed class ApiVersioningServiceCollectionExtensionsTests
     {
         await using var app = await StartAsync(
             versionReader: null,
-            configureOpenApi: options => options.Document.AddDocumentTransformer((document, _, _) =>
+            configureOpenApi: options => options.AddDocumentTransformer((document, _, _) =>
             {
                 document.Info.Title = "Configured";
                 return Task.CompletedTask;
@@ -83,6 +85,35 @@ public sealed class ApiVersioningServiceCollectionExtensionsTests
 
         document.ShouldContain("\"/ping\"");
         document.ShouldContain("\"title\": \"Configured\"");
+    }
+
+    [Fact]
+    public async Task AVersionsDocument_Should_NameItsVersion_AndDescribeTheVersionParameter()
+    {
+        await using var app = await StartAsync(versionReader: null);
+        using var client = app.GetTestClient();
+
+        using var document = JsonDocument.Parse(await client.GetStringAsync(new Uri("/openapi/v1.json", UriKind.Relative)));
+
+        var info = document.RootElement.GetProperty("info");
+        info.GetProperty("version").GetString().ShouldBe("1.0");
+        info.GetProperty("title").GetString().ShouldEndWith(" | v1");
+        var version = document.RootElement.GetProperty("paths").GetProperty("/ping").GetProperty("get")
+            .GetProperty("parameters").EnumerateArray()
+            .Single(parameter => parameter.GetProperty("name").GetString() == "api-version");
+        version.GetProperty("description").GetString().ShouldNotBeNullOrEmpty();
+        version.GetProperty("schema").GetProperty("enum").EnumerateArray().Select(value => value.GetString()).ShouldBe(["1.0"]);
+    }
+
+    [Fact]
+    public async Task AVersionTheServiceDoesNotHave_Should_HaveNoDocument()
+    {
+        await using var app = await StartAsync(versionReader: null);
+        using var client = app.GetTestClient();
+
+        using var response = await client.GetAsync(new Uri("/openapi/v2.json", UriKind.Relative));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     private static async Task<HttpResponseMessage> SendWithMediaTypeVersionAsync(
@@ -99,7 +130,7 @@ public sealed class ApiVersioningServiceCollectionExtensionsTests
 
     private static Task<WebApplication> StartAsync(
         IApiVersionReader? versionReader,
-        Action<Asp.Versioning.OpenApi.VersionedOpenApiOptions>? configureOpenApi = null)
+        Action<OpenApiOptions>? configureOpenApi = null)
         => TestHosts.StartAsync(
             services => services.AddServiceApiVersioning(versionReader, configureOpenApi),
             app =>
@@ -108,6 +139,6 @@ public sealed class ApiVersioningServiceCollectionExtensionsTests
                 app.MapGet("/ping", () => TypedResults.Ok("pong"))
                     .WithApiVersionSet(ApiVersioning.VersionSet)
                     .HasApiVersion(new ApiVersion(1, 0));
-                app.MapOpenApi().WithDocumentPerVersion();
+                app.MapOpenApi();
             });
 }

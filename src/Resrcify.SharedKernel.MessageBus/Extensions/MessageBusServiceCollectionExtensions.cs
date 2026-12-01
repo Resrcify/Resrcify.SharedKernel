@@ -111,7 +111,8 @@ public static class MessageBusServiceCollectionExtensions
                         });
                         options.Decorate<IErrorHandler>(context => new DeadLetterCountingErrorHandler(
                             context.Get<IErrorHandler>(),
-                            settings.InputQueue!));
+                            settings.InputQueue!,
+                            provider.GetRequiredService<TimeProvider>()));
                         if (settings.HasPublishOrderedSubscriptions)
                         {
                             var order = provider.GetRequiredService<ReceiveOrder>();
@@ -130,6 +131,7 @@ public static class MessageBusServiceCollectionExtensions
                         return transport;
                     });
                     settings.ConfigureEveryBus(options, provider);
+                    settings.ApplyInputBusOptions(options, provider);
                     strategy.ConfigureOptions(options);
                     // Last, so it is the outermost bus (Rebus runs the decorator registered last first): the one the
                     // host's stops and the container's disposal dispose, at once in a test host.

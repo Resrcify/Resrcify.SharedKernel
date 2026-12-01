@@ -140,27 +140,39 @@ internal sealed partial class OutboxBacklogMonitor<TDbContext>(
         // Marked when its last try failed (an equality seek on the processed index).
         var givenUp = messages.Where(m => m.ProcessedOnUtc == OutboxMessage.GivenUpProcessedOnUtc);
 
-        var waitingCount = await waiting.LongCountAsync(cancellationToken);
+        var now = _time.GetUtcNow();
+        var nowUtc = now.UtcDateTime;
+        // A message written to go out later (a saga's timeout: never tried, its NextAttemptOnUtc ahead) is scheduled,
+        // not waiting: a timeout due in a week isn't a backlog. Once due it waits from its due time, not from when it was
+        // written. A message tried before waits from when it occurred, its later try included. Also reads the
+        // NextAttemptOnUtc column: an outbox table not migrated to it fails the measurement (and the health check says
+        // so) instead of only every lane's poll failing.
+        var scheduled = waiting.Where(m => m.RetryCount == 0 && m.NextAttemptOnUtc > nowUtc);
+        var due = waiting.Where(m => !(m.RetryCount == 0 && m.NextAttemptOnUtc > nowUtc));
+
+        var waitingCount = await due.LongCountAsync(cancellationToken);
+        var scheduledCount = await scheduled.LongCountAsync(cancellationToken);
         var unprocessedCount = await unprocessed.LongCountAsync(cancellationToken);
         var givenUpCount = await givenUp.LongCountAsync(cancellationToken);
-        var oldestOccurredOnUtc = await waiting.MinAsync(m => (DateTime?)m.OccurredOnUtc, cancellationToken);
-        var now = _time.GetUtcNow();
-        // Also reads the NextAttemptOnUtc column: an outbox table not migrated to it fails the measurement (and the
-        // health check says so) instead of only every lane's poll failing.
-        var nowUtc = now.UtcDateTime;
-        var laterTryCount = await waiting.LongCountAsync(m => m.NextAttemptOnUtc > nowUtc, cancellationToken);
+        var oldestWaitingSinceUtc = await due.MinAsync(
+            m => (DateTime?)(m.RetryCount == 0 && m.NextAttemptOnUtc != null && m.NextAttemptOnUtc > m.OccurredOnUtc
+                ? m.NextAttemptOnUtc.Value
+                : m.OccurredOnUtc),
+            cancellationToken);
+        var laterTryCount = await due.LongCountAsync(m => m.NextAttemptOnUtc > nowUtc, cancellationToken);
 
-        var oldestAge = oldestOccurredOnUtc is { } occurred
-            ? now.UtcDateTime - DateTime.SpecifyKind(occurred, DateTimeKind.Utc)
+        var oldestAge = oldestWaitingSinceUtc is { } since
+            ? nowUtc - DateTime.SpecifyKind(since, DateTimeKind.Utc)
             : TimeSpan.Zero;
         // Also given up: unprocessed messages out of tries but not marked (they gave up before the marker existed,
         // or the retry limit was lowered since).
         return new OutboxBacklog(
             waitingCount,
-            Math.Max(0, givenUpCount + unprocessedCount - waitingCount),
+            Math.Max(0, givenUpCount + unprocessedCount - waitingCount - scheduledCount),
             oldestAge > TimeSpan.Zero ? oldestAge : TimeSpan.Zero,
             now,
-            laterTryCount);
+            laterTryCount,
+            scheduledCount);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not measure the {DbContext} outbox's backlog; the last measurement goes stale")]

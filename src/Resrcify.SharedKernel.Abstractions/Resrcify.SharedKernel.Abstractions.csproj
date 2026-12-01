@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net10.0</TargetFrameworks>
+    <TargetFrameworks>net11.0</TargetFrameworks>
     <PackageId>Resrcify.SharedKernel.Abstractions</PackageId>
     <Title>Resrcify.SharedKernel.Abstractions</Title>
     <Description>Shared cross-cutting abstractions used by multiple SharedKernel projects.</Description>
@@ -12,9 +12,4 @@
     <ProjectReference Include="..\Resrcify.SharedKernel.Results\Resrcify.SharedKernel.Results.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <!-- IServiceCollection (Mediator: IMediatorAssemblyScanListener). Not the ASP.NET Core framework:
-         Domain and Application reference this package. -->
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
-  </ItemGroup>
 </Project>

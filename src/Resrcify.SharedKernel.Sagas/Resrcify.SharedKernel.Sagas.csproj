@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net11.0</TargetFrameworks>
+    <PackageId>Resrcify.SharedKernel.Sagas</PackageId>
+    <Title>Resrcify.SharedKernel.Sagas</Title>
+    <Description>Sagas on the SharedKernel message bus: Rebus' saga pipeline with declared state machines, stored in the service's own DbContext; sends, timeouts and requests through its outbox.</Description>
+    <Summary>Sagas on the SharedKernel message bus: Rebus' saga pipeline with declared state machines, stored in the service's own DbContext; sends, timeouts and requests through its outbox.</Summary>
+    <PackageTags>$(PackageTags);saga;state-machine;process-manager;rebus;outbox;entity-framework-core</PackageTags>
+  </PropertyGroup>
+
+  <!-- Real dependencies: Rebus' saga types (ISagaData) and EF Core (the model builder, the DbContext) are in this
+       package's API; both come with the two SharedKernel packages it builds on. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Resrcify.SharedKernel.MessageBus\Resrcify.SharedKernel.MessageBus.csproj" />
+    <ProjectReference Include="..\Resrcify.SharedKernel.UnitOfWork\Resrcify.SharedKernel.UnitOfWork.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Resrcify.SharedKernel.Sagas.UnitTests" />
+    <InternalsVisibleTo Include="Resrcify.SharedKernel.Sagas.IntegrationTests" />
+    <!-- The harness runs a saga through the same dispatcher, on its own in-memory runtime. -->
+    <InternalsVisibleTo Include="Resrcify.SharedKernel.Sagas.Testing" />
+  </ItemGroup>
+</Project>

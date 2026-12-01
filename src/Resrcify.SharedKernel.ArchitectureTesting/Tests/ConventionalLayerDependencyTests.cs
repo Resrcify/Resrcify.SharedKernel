@@ -170,6 +170,9 @@ public abstract class ConventionalLayerDependencyTests : BaseArchitectureTest
             [SharedKernelPackage.Web] = [Layers.Domain, Layers.Application, Layers.Persistence],
             // Telemetry is wired by Infrastructure (AddServiceTelemetry) and the host (UseServiceDefaults, UseServiceRequestLogging, MapServiceMetrics).
             [SharedKernelPackage.Observability] = [Layers.Domain, Layers.Application, Layers.Persistence, Layers.Presentation],
+            // Sagas and their reply handlers are Application's (they orchestrate, as handlers do), their tables
+            // Persistence's (ApplySagaConfiguration) and their wiring Infrastructure's (AddSagas, the health check).
+            [SharedKernelPackage.Sagas] = [Layers.Domain, Layers.Presentation, Layers.Web],
             // Test helpers never ship in a layer.
             [SharedKernelPackage.ArchitectureTesting] = AllLayers,
             [SharedKernelPackage.IntegrationTesting] = AllLayers,

@@ -15,6 +15,8 @@
     <Project Path="src/Resrcify.SharedKernel.Observability/Resrcify.SharedKernel.Observability.csproj" />
     <Project Path="src/Resrcify.SharedKernel.Repository/Resrcify.SharedKernel.Repository.csproj" />
     <Project Path="src/Resrcify.SharedKernel.Results/Resrcify.SharedKernel.Results.csproj" />
+    <Project Path="src/Resrcify.SharedKernel.Sagas/Resrcify.SharedKernel.Sagas.csproj" />
+    <Project Path="src/Resrcify.SharedKernel.Sagas.Testing/Resrcify.SharedKernel.Sagas.Testing.csproj" />
     <Project Path="src/Resrcify.SharedKernel.IntegrationTesting/Resrcify.SharedKernel.IntegrationTesting.csproj" />
     <Project Path="src/Resrcify.SharedKernel.UnitOfWork/Resrcify.SharedKernel.UnitOfWork.csproj" />
     <Project Path="src/Resrcify.SharedKernel.UnitOfWork.Postgres/Resrcify.SharedKernel.UnitOfWork.Postgres.csproj" />
@@ -36,6 +38,8 @@
     <Project Path="tests/Resrcify.SharedKernel.PerformanceTests/Resrcify.SharedKernel.PerformanceTests.csproj" />
     <Project Path="tests/Resrcify.SharedKernel.Repository.UnitTests/Resrcify.SharedKernel.Repository.UnitTests.csproj" />
     <Project Path="tests/Resrcify.SharedKernel.Results.UnitTests/Resrcify.SharedKernel.Results.UnitTests.csproj" />
+    <Project Path="tests/Resrcify.SharedKernel.Sagas.IntegrationTests/Resrcify.SharedKernel.Sagas.IntegrationTests.csproj" />
+    <Project Path="tests/Resrcify.SharedKernel.Sagas.UnitTests/Resrcify.SharedKernel.Sagas.UnitTests.csproj" />
     <Project Path="tests/Resrcify.SharedKernel.UnitOfWork.IntegrationTests/Resrcify.SharedKernel.UnitOfWork.IntegrationTests.csproj" />
     <Project Path="tests/Resrcify.SharedKernel.UnitOfWork.UnitTests/Resrcify.SharedKernel.UnitOfWork.UnitTests.csproj" />
     <Project Path="tests/Resrcify.SharedKernel.UnitOfWork.Postgres.IntegrationTests/Resrcify.SharedKernel.UnitOfWork.Postgres.IntegrationTests.csproj" />

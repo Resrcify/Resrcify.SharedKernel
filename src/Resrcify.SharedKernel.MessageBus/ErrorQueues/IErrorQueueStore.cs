@@ -37,10 +37,14 @@ internal enum ScanAction
     MoveBack,
 }
 
-/// <summary>What to do with a message; <see cref="Destination"/> is where to move it.</summary>
+/// <summary>
+/// What to do with a message; <see cref="Destination"/> is where to move it, and <see cref="AddedHeaders"/> the headers
+/// the copy moved there gets besides those it keeps (set, replacing one of the same name).
+/// </summary>
 internal readonly record struct ScanStep(
     ScanAction Action,
-    string? Destination = null)
+    string? Destination = null,
+    IReadOnlyDictionary<string, string>? AddedHeaders = null)
 {
     public static ScanStep Keep => new(ScanAction.Keep);
 
@@ -48,6 +52,11 @@ internal readonly record struct ScanStep(
 
     public static ScanStep MoveTo(string destination)
         => new(ScanAction.MoveBack, destination);
+
+    public static ScanStep MoveTo(
+        string destination,
+        IReadOnlyDictionary<string, string> addedHeaders)
+        => new(ScanAction.MoveBack, destination, addedHeaders);
 }
 
 /// <summary>What was done with a message; <see cref="Failure"/> says why it couldn't be (it was kept).</summary>

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net11.0</TargetFrameworks>
+    <PackageId>Resrcify.SharedKernel.Sagas.Testing</PackageId>
+    <Title>Resrcify.SharedKernel.Sagas.Testing</Title>
+    <Description>Test harness for Resrcify.SharedKernel.Sagas: runs a state machine saga without a bus or a database, on a fake clock, delivering its timeouts as the clock advances and recording its sends, requests and transitions.</Description>
+    <Summary>Test harness for Resrcify.SharedKernel.Sagas: a saga on a fake clock, without a bus or a database.</Summary>
+    <IsTestProject>false</IsTestProject>
+    <PackageTags>$(PackageTags);saga;state-machine;testing;test-harness</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The harness' clock: a test advances it, and the due timeouts are delivered. -->
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Resrcify.SharedKernel.Sagas\Resrcify.SharedKernel.Sagas.csproj" />
+  </ItemGroup>
+</Project>
