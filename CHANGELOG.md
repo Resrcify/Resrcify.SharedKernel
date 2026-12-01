@@ -3,6 +3,196 @@
 All notable changes to the Resrcify.SharedKernel packages. Versions follow [Semantic Versioning](https://semver.org/);
 every package in the repository is released together under one version.
 
+## 5.0.0 (2026-12-01)
+
+### Breaking changes
+
+- **.NET 11 only.** Every package targets `net11.0` (was `net10.0`), so a service moves to .NET 11 (its
+  `TargetFramework`, the `sdk:11.0` / `aspnet:11.0` images, `setup-dotnet` 11) when it takes 5.0.0; C# 15 (union
+  types) comes with it. .NET 11 is a standard-term release, supported to 2028-11-14.
+- **The Microsoft packages are 11.0** (EF Core, `Microsoft.Extensions.*`, ASP.NET Core test hosts and JWT bearer),
+  Npgsql and its EF provider 11.0, Rebus.RabbitMq 11, Serilog's hosting packages 11, OpenTelemetry 1.21: a service
+  moves its own references to the same lines (NuGet reports a downgrade otherwise).
+- **`Microsoft.Extensions.DependencyInjection.Abstractions`, `Caching.Abstractions` and `Hosting.Abstractions` are no
+  longer referenced**: .NET 11's shared framework has them (a reference is NU1510 there). A service drops its own.
+- **The versioned OpenAPI documents are ASP.NET Core's own; Asp.Versioning.OpenApi is gone** (Web): its 10.x takes
+  `Microsoft.OpenApi` 2 only, and ASP.NET Core 11 brings 3 (NU1608, an error under `TreatWarningsAsErrors`).
+  `AddServiceApiVersioning` now adds ASP.NET Core 11's OpenAPI services with one document per version the API explorer
+  groups (`v1`; .NET 11's `IAdditionalOpenApiDocumentNameResolver`, so another version is a 404), and writes what
+  Asp.Versioning.OpenApi wrote about the version (the title with the group, the version, deprecated operations, the
+  `api-version` parameter's description and its one allowed value). A service:
+  - maps the documents with `app.MapOpenApi()` (no `.WithDocumentPerVersion()`: it was Asp.Versioning.OpenApi's);
+  - passes `configureOpenApi` ASP.NET Core's `OpenApiOptions` (`options => options.AddSchemaTransformer(...)`, was
+    `options.Document.AddSchemaTransformer(...)`), applied to every version's document;
+  - takes `Microsoft.AspNetCore.OpenApi` 11.0.0 (and `Microsoft.OpenApi` 3.11.1 where it references it) and drops its
+    own `Asp.Versioning.OpenApi` reference.
+
+  Compared on SwgohApi's and Oracle's documents (old against new): the same paths and schemas, the same info and version
+  parameter. What changed is ASP.NET Core 11's own: the document says OpenAPI 3.2.0 (was 3.1.1), its tags are sorted,
+  the server URL has no trailing slash, an `[Obsolete]` member is `deprecated`, and a `double` no longer carries a wrong
+  `type: object`.
+- **EF Core 11 fails `Migrate` on a context with no migrations** (`RelationalEventId.MigrationsNotFound`), so
+  `AddMigrationsOnStartup` does too: every service has its migrations, a test context without any ignores that
+  warning as it ignores `PendingModelChangesWarning`.
+
+### Removed
+
+- **MediatR is gone from the benchmarks** (PerformanceTests, never a package dependency): its comparisons
+  (`MediatR_*` in `MediatorComparisonBenchmarks`, `MediatorPerScopeBenchmarks` and `MediatorPolymorphicBenchmarks`) and
+  the package, held at 12.5.0, the last Apache-2.0 release (13 and later are commercially licensed). The mediator's own
+  benchmarks stay.
+
+### Added
+
+- **ArchitectureTesting: the domain's layout** (`ConventionalDomainTests`, by a type's folder: the last part of its
+  namespace, so a domain in feature folders and a flat one both fit): value objects in `ValueObjects`, enums in `Enums`,
+  domain events in `Events`, entities that aren't aggregate roots in `Entities`, aggregate roots in none of those (nor
+  `Services` or `Errors`), and the domain's errors (a static `Error`, or a factory of one) in `Errors`. Generated code
+  is left out: a type marked `[GeneratedCode]`, and what an override of `IsLaidOut(Type)` leaves out (code a tool
+  generates without that mark, e.g. the contracts a .proto generates). Checked on 2026-11-30: Sentinel, Shard,
+  Tournament and Identity already follow it; OracleManagement moves its 4 aggregate roots out of `Domain/Entities` and
+  an enum out of `Domain/Services` with its .NET 11 move; SwgohApi leaves out its generated `Swgoh.Entities`.
+- **MessageBus: redelivery from the error queue (`bus.WithErrorQueueRedelivery()`, opt-in).** A message whose handler
+  kept failing no longer has to stay in `<input queue>.error` after a short outage. Every `LookInterval` (default 1 min)
+  the service reads the oldest `MessagesPerLook` (default 100) messages of its error queue and moves each back to the
+  queue it failed on once its wait is over (`Waits`, default 1 min, 5 min, 15 min and 1 h: four redeliveries). A message
+  that fails again after the last is given up: it stays in the error queue, is logged once at Warning and counted in the
+  new `messagebus.messages.given_up`; each move back is logged at Information and counted in
+  `messagebus.messages.redelivered`. `ErrorQueueRedeliveryOptions` follow the options pattern and are validated at
+  start. The schedule travels in the message's headers (`resrcify-redelivery-count`, `resrcify-redelivered-on`, and
+  `resrcify-dead-lettered-on`, which the bus now stamps on every message it sends to the error queue, with or without
+  the redelivery), so it survives restarts and holds with several instances. A service without an input queue does
+  nothing. A failing look (broker unreachable) is logged and tried again an interval later. Given-up messages stay at
+  the head of the error queue: once `MessagesPerLook` of them pile up, newer failures wait until they are deleted or
+  moved back (a Warning says so). See the MessageBus README, "Redelivery: moving failed messages back by itself".
+- **Resrcify.SharedKernel.Sagas** (new package): long-running processes on the service's message bus, written as
+  declared state machines and stored in the service's own DbContext, next to its outbox. Read its README.
+  - **A state machine per saga:** a `StateMachineSaga<TData, TState>` declares its starts (`Initially`), what each state
+    does with each message (`During`, `DuringAny`: `When<T>()` with `Then`, `TransitionTo`, `MayTransitionTo`, `Finish`,
+    `Ignore`) and its correlations (`Correlate<T>`). A message no rule names in the saga's state is ignored and logged
+    (Warning). `Validate()` finds a start without a state, a state that can't be reached or can't be left, a message
+    named twice in one state and a start nothing correlates; the host's start fails on any. `ToMermaid()` draws it.
+  - **Rebus' saga pipeline:** every message type of a state machine gets a generated Rebus saga handler
+    (`AddSaga<TSaga, TData, TState>()`), on the service's input queue (required). The storage is the message's own
+    DbContext (`AddSagas<TDbContext>`): the saga's data, what its actions changed in the context, its transitions,
+    requests, sends and timeouts are saved in one transaction. A saga handles one message at a time in the process:
+    a second message of the saga waits until the first one's handling ended (a start sent twice waits, then finds
+    the saga the first one started), instead of meeting it on the saga's revision. A conflict still possible (the
+    row's `Revision`, a taken correlation value: a second replica, a write outside the saga) is Rebus'
+    `ConcurrencyException`: the message is tried again, logged by Rebus at Warning.
+  - **Sends and timeouts through the outbox:** `Send`, `SendLocal` and `Publish` write one outbox message per handled
+    message, sent once the save committed, in the outbox's `sagas` lane. `Schedule<TTimeout>(at)` writes an outbox
+    message due at its time (`NextAttemptOnUtc`): no timeout manager, no RabbitMQ plugin. Scheduling a timeout again
+    replaces it and `Unschedule<TTimeout>()` cancels it (its outbox message marked processed); one that went out before
+    is recognised by its ticket and ignored. **A timeout that went out and was never taken is sent again:** a saga's
+    messages are tried in place and then go to the error queue, so a timeout handled while the database was down would be
+    lost, and a saga driven by its own timeouts (a pump) would stop. The saga monitor finds each timeout its saga still
+    holds (the same ticket) that is `RedeliverTimeoutsAfter` (2 minutes) past its due time with its outbox message
+    processed, and makes that message due again, every round (`MonitorInterval`, a minute) until the saga takes it, with
+    a Warning (`Saga … timeout …, due …, went out and was never taken: sent again`). A copy arriving after the saga took
+    it is ignored (its ticket is used up). A round counts the sagas only once its redelivery went through, so a
+    redelivery that keeps failing ages the count and the saga health check reports it (Degraded after three rounds), as
+    it reports a monitor that stopped.
+  - **One message at a time per saga across instances, when asked:** `LockAcrossInstances()` takes each saga's lock in
+    the database as well (a PostgreSQL session advisory lock on a connection the message holds while it is handled), so
+    two instances' messages of one saga wait for each other instead of meeting on the revision. PostgreSQL only.
+  - **Saga data is a table of the service's, changed by its migrations (as MassTransit's EF saga repository):** a
+    saga's own properties are mapped with `SagaDataConfiguration<TData, TState>` (its table, its columns, owned
+    collections; the row keyed by the saga's id, a shadow `SagaId`) in the service's DbContext; what every saga has
+    stays in the saga tables: `SagaInstances` (name, state, revision, times), `SagaTimeouts` (one row per scheduled
+    timeout: its ticket and due time), correlations, transitions, requests, each deleted with its saga (the data row
+    too). A renamed property is a `RenameColumn` in a migration,
+    a removed one a `DropColumn`; a renamed or removed state is a data migration (`UPDATE "SagaInstances" SET "State"
+    = …`). The host doesn't start while a registered saga's data isn't mapped.
+  - **A saga drives a domain aggregate, with DDD or without:** saga data no longer derives from Rebus' saga data; it
+    implements `ISagaData<TState>` (Abstractions: its `State`, set by the saga runtime through the property's own
+    setter, private or not), and the runtime keeps the saga's id, revision, timeouts and state entry in an envelope of
+    its own. **With DDD**, the data is a domain aggregate defined in the domain: `AggregateSagaData<TState>`
+    (DomainDrivenDesign: an `AggregateRoot<Guid>` with its own id, private constructor and factory, its `State` the
+    saga's, domain events stored by the outbox in the saga's save, `OnStopped` / `OnResumed` for an operator's stop and
+    resume), created by the saga's factory (`saga.CreateWith<TMessage>(message => Sync.Create(...))`; the definition's
+    validation names a starting message nothing creates the data for). **Without DDD**, `SagaData<TState>` (Sagas):
+    plain properties, a public constructor, `context.Publish`. Breaking: `SagaData<TState>` has no `Id`, `Revision`,
+    `StateEnteredOnUtc`, `IsFinished` or `Timeouts` (`SagaContext.SagaId`, `State`, `StateEnteredOnUtc`; the harness'
+    `SagaId`, `StateEnteredOnUtc`, `TimeoutTickets`); `SagaDataConfiguration<TData, TState>` keys the row by a shadow
+    `SagaId`. The test harness gains `DomainEvents` / `DomainEventsOf<T>()` / `ClearDomainEvents()` and keeps the data
+    the saga created (no JSON copy between messages); a message that throws keeps none of its timeouts, requests, sends
+    or events, a timeout stays due, and the harness then refuses further messages (the data may be half changed).
+  - **Correlations:** every property any message correlates by is stored after each save (a message correlated by a
+    property another message set finds its saga; before, only the current message's properties were stored, so such a
+    message was dropped); a property without a value yet (null, empty, its type's default) isn't stored; a message's
+    value is read as the property's type; a nested property is refused. A finished saga in a state renamed since loads
+    (its messages are ignored, not failed); the startup check also wants the data keyed by the saga's id
+    (`SagaDataConfiguration`); data detached during a message fails it instead of losing its owned rows and events.
+  - **A host doesn't start while a running saga is in a state its state machine no longer has**
+    (`SagaStoredStatesCheck`, after the migrations), naming the sagas and the state: none of that saga's messages could
+    read it (each would fail into the error queue), so a deploy with such a change stops at its first instance.
+  - **Administration, as the outbox's and the error queue's:** `ISagaAdministration` (Abstractions, `…Abstractions.Sagas`;
+    implemented and registered by `AddSagas`) and its endpoints in Web, `app.MapSagaAdministration()` under
+    `/admin/sagas` (an authenticated caller required; the returned group takes the policy, like
+    `MapOutboxAdministration`): list the sagas (by saga, state, idle for at least; the longest idle first), read one
+    (its stored data as a JSON object, scheduled timeouts, pending requests by kind, last 100 transitions), **stop** one
+    with a reason (finished where it is, its unsent timeouts held back in its data, a `Stopped: <reason>` transition; a
+    message handled meanwhile doesn't save and then finds it finished) and **resume** a stopped one (it goes on where it
+    stopped: its held-back timeouts sent at their time, or at once, `Resumed: <reason>`). Pending requests stay through a
+    stop (a reply is still settled; a resume takes back what expired). A stop works on the saga tables alone, so a saga
+    whose state no longer reads can be stopped. A resume is refused for a saga that wasn't stopped (one that finished by
+    itself), whose state the service no longer has, or whose timeouts the outbox cleaned up (7 days after the stop by
+    default). Both publish a mediator notification, `SagaStopped` / `SagaResumed` (with the saga's correlation values),
+    **before they save**: a service's handler records it in its own aggregates in the same DbContext, so it and its
+    domain events are saved with the stop in one transaction (a handler that throws fails it). Refusals are `Result`
+    errors: `Saga.NoReason` (validation), `Saga.NotFound`, `Saga.Finished`, `Saga.NotStopped`, `Saga.UnknownState`,
+    `Saga.TimeoutsGone`, `Saga.ChangedMeanwhile` (conflict); `Saga.ReasonTooLong` (validation, over 150 characters);
+    `idleMinutes` above a year is a 400. **A service adds a migration** for the new
+    `SagaInstances.StoppedOnUtc` column. A service without authentication (a cluster-internal API) maps the group with
+    `.AllowAnonymous()` and adds `AddAuthorization()` / `UseAuthorization()` (ASP.NET Core refuses an endpoint with
+    authorization metadata when no authorization middleware ran).
+  - **Requests with a deadline and an in-flight cap:** `Request(kind, itemKey, message, deadline)` sends with the scatter
+    headers (the saga's id, the item, the kind), which every SharedKernel responder copies onto its reply, and waits in
+    `SagaRequests` until answered. An `ISagaReplyHandler<TResponse>` (`AddReplyHandler<TResponse, THandler>(kind)`)
+    takes each reply, or the responder's `ScatterRequestFailed`, outside the saga, with the request's removal in one
+    transaction. `CountInFlightAsync` / `FreeSlotsAsync` give the cap, `TakeExpiredAsync` the requests whose deadline
+    passed.
+  - **Starting a saga from outside one:** `ISagaSender.SendLocal(message)` (scoped, registered by `AddSagas`) adds the
+    message to the outbox of the scope's DbContext, sent to the service's input queue once the caller's own save (a
+    command's unit of work) commits: a saga starts only if what started it was stored.
+  - **Correlations:** a saga's correlation rows are kept across messages: one correlated by the saga's id alone (a
+    timeout, its own `SendLocal`) leaves the others in place, and each is updated to the data's value on every save.
+  - **Tables:** `modelBuilder.ApplySagaConfiguration()` maps `SagaInstances`, `SagaCorrelations`, `SagaTransitions` (one
+    row per state change) and `SagaRequests`; add a migration.
+  - **Observability:** meter and activity source `Resrcify.SharedKernel.Sagas` (subscribed by `AddServiceTelemetry`):
+    `saga.messages.handled`, `saga.message.duration`, `saga.transitions`, `saga.requests.sent` / `answered` / `expired`,
+    and the gauges `saga.instances` (by state) and `saga.stuck`. `AddHealthChecks().AddSagas<TDbContext>()` is Degraded
+    while a saga that isn't finished has handled nothing for its `StuckAfter` (1 hour, or `AddSaga`'s).
+  - **Retention:** finished sagas are deleted with their rows after `RetainFinishedFor` (30 days).
+- **`SharedKernelPackage.Sagas`** (Resrcify.SharedKernel.ArchitectureTesting): the sagas' package may be used by
+  Application (sagas, reply handlers), Persistence (`ApplySagaConfiguration`) and Infrastructure (`AddSagas`, the
+  health check); `Layers_ShouldNotDependOnSharedKernelPackagesOutsideTheirLayers` fails it in Domain, Presentation
+  and Web.
+- **Resrcify.SharedKernel.Sagas.Testing** (new package): `SagaTestHarness<TSaga, TData, TState>` runs a saga without a
+  bus or a database, on a fake clock: hand it messages, advance the clock (the due timeouts are delivered in order),
+  read its state, sends, timeouts, requests and transitions.
+- **The health checks' status as a metric** (Web): `health.check.status`, tagged `check`, is each check's last status as
+  the health endpoints answered it (0 Healthy, 1 Degraded, 2 Unhealthy), on the meter
+  `Resrcify.SharedKernel.Web.Health` that `AddServiceTelemetry` already subscribes to. The probes see only Unhealthy
+  (a 503); this lets an alert see a Degraded service. The readiness probe keeps the ready checks current: no check runs
+  more often.
+
+### Fixed
+
+- **The outbox check no longer counts a message due later as waiting** (Resrcify.SharedKernel.UnitOfWork): an outbox
+  message never tried whose `NextAttemptOnUtc` is ahead (a saga's timeout) is `Scheduled`, not waiting, and once due it
+  waits from its due time, not from when it was written. Before, a saga's timeout due in a week made the outbox check
+  Degraded five minutes after it was written, until it went out. A message tried before still waits from when it
+  occurred. The health check's data and the meter gain the count (`scheduled`, `outbox.messages.scheduled`).
+- **Sagas (review before the first release):** a request carries its ask's ticket in the item key, so a reply to an
+  earlier ask of an item asked again is late and no longer settles the newer ask (`SagaRequests.Ticket`); a timeout's
+  outbox message occurs at its due time and names its messages without the assembly version (a rollback still
+  resolves them); `TakeExpiredAsync` called twice in one message doesn't take a request twice; `FreeSlotsAsync`
+  counts an item asked again in the message once; `Schedule` at a local time converts it to UTC; the sagas' lane is
+  the package's own registration (a service's `OutboxLaneEvent` can move it); a second `AddSagas`, or a message type
+  two sagas handle, fails the registration.
+
 ## 4.14.0 (2026-11-15)
 
 ### Added

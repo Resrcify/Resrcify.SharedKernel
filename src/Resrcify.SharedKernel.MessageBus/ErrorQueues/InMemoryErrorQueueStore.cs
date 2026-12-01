@@ -51,7 +51,7 @@ internal sealed class InMemoryErrorQueueStore(InMemNetwork network) : IErrorQueu
                         results.Add(new ScanResult(message, step.Action));
                         break;
                     case ScanAction.MoveBack when network.HasQueue(step.Destination):
-                        var moved = new TransportMessage(StoredMessageHeaders.WithoutErrorHeaders(next.Headers), next.Body);
+                        var moved = new TransportMessage(StoredMessageHeaders.MovedBack(next.Headers, step.AddedHeaders), next.Body);
                         network.Deliver(step.Destination, new InMemTransportMessage(moved));
                         results.Add(new ScanResult(message, step.Action));
                         break;

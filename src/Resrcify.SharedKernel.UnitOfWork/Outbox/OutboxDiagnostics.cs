@@ -64,6 +64,10 @@ public static class OutboxDiagnostics
             () => Observe(backlog => backlog.Waiting),
             description: "Outbox messages waiting to be processed (not given up).");
         Meter.CreateObservableGauge(
+            "outbox.messages.scheduled",
+            () => Observe(backlog => backlog.Scheduled),
+            description: "Outbox messages written to go out later and not due yet (a saga's timeouts).");
+        Meter.CreateObservableGauge(
             "outbox.messages.poison",
             () => Observe(backlog => backlog.Poison),
             description: "Outbox messages that gave up (failed their last try).");
@@ -96,7 +100,7 @@ public static class OutboxDiagnostics
     /// <summary>The short name of a stored event type (<c>Shard.Domain.Events.RankChanged</c> → <c>RankChanged</c>).</summary>
     internal static string EventName(string storedType)
     {
-        var lastDot = storedType.LastIndexOf('.');
+        var lastDot = storedType.LastIndexOf('.', StringComparison.Ordinal);
         return lastDot < 0 ? storedType : storedType[(lastDot + 1)..];
     }
 
@@ -116,14 +120,19 @@ public static class OutboxDiagnostics
 }
 
 /// <summary>The outbox's backlog when it was last measured.</summary>
-/// <param name="Waiting">Unprocessed messages that will be tried (again).</param>
+/// <param name="Waiting">Unprocessed messages due, that will be tried (again): not the scheduled ones.</param>
 /// <param name="Poison">Messages that failed their last try (marked given up, or unprocessed and out of tries).</param>
 /// <param name="OldestWaitingAge">How long the oldest waiting message had waited; zero when none waits.</param>
 /// <param name="MeasuredAt">When it was measured.</param>
 /// <param name="WaitingForLaterTry">Of the waiting, those tried again later, after a failed try (their <c>NextAttemptOnUtc</c> is ahead).</param>
+/// <param name="Scheduled">
+/// Messages written to go out later and not due yet (never tried, their <c>NextAttemptOnUtc</c> ahead: a saga's
+/// timeouts). Not waiting: they count as waiting from their due time.
+/// </param>
 internal sealed record OutboxBacklog(
     long Waiting,
     long Poison,
     TimeSpan OldestWaitingAge,
     DateTimeOffset MeasuredAt,
-    long WaitingForLaterTry = 0);
+    long WaitingForLaterTry = 0,
+    long Scheduled = 0);

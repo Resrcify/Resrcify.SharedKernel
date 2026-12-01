@@ -1,3 +1,4 @@
+using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading.Tasks;
 using Resrcify.SharedKernel.IntegrationTesting.Waiting;
@@ -19,7 +20,7 @@ public sealed class AwaitableLogTests
         log.Add("ping");
         log.Add("pong");
 
-        var found = log.WaitForAsync(entry => entry.StartsWith('p') && entry.EndsWith('g'));
+        var found = log.WaitForAsync(entry => entry.StartsWith('p', StringComparison.Ordinal) && entry.EndsWith('g', StringComparison.Ordinal));
 
         found.IsCompletedSuccessfully.ShouldBeTrue();
         (await found).ShouldBe("ping");

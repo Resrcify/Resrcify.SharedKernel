@@ -66,7 +66,7 @@ Override `SharedKernelPackageRestrictions` (keyed by the `SharedKernelPackage` e
 
 ## Prerequisites
 
-- .NET 10 SDK.
+- .NET 11 SDK.
 - Optional Docker tooling for the sample application.
 
 ## Repository layout

@@ -49,6 +49,10 @@ namespace Resrcify.SharedKernel.MessageBus.Diagnostics;
 /// <list type="bullet">
 /// <item><c>messagebus.messages.dead_lettered</c>, also by <c>queue</c>: messages that kept failing and were moved to an
 /// error queue. Alert on it: someone has to look at them.</item>
+/// <item><c>messagebus.messages.redelivered</c>, also by <c>queue</c> (the queue it failed on): messages the error
+/// queue's redelivery (<c>WithErrorQueueRedelivery</c>) moved back.</item>
+/// <item><c>messagebus.messages.given_up</c>, also by <c>queue</c>: messages the redelivery gave up on after their last
+/// redelivery (counted once by each instance that sees one); they stay in the error queue. Alert on it.</item>
 /// <item><c>messagebus.messages.unknown</c>: messages of a type this service doesn't receive (e.g. an event whose
 /// handler was deleted while the subscription stayed: see <c>RemoveSubscription</c>).</item>
 /// <item><c>messagebus.events.name_clashes</c>, by <c>event</c>: events of the same name arriving from two services
@@ -118,6 +122,16 @@ public static class MessageBusDiagnostics
         "messagebus.messages.dead_lettered",
         unit: "{message}",
         description: "Messages that kept failing and were moved to an error queue.");
+
+    private static readonly Counter<long> MessagesRedelivered = Meter.CreateCounter<long>(
+        "messagebus.messages.redelivered",
+        unit: "{message}",
+        description: "Messages the error queue's redelivery moved back to the queue they failed on.");
+
+    private static readonly Counter<long> MessagesGivenUp = Meter.CreateCounter<long>(
+        "messagebus.messages.given_up",
+        unit: "{message}",
+        description: "Messages the error queue's redelivery gave up on after their last redelivery: they stay in the error queue.");
 
     private static readonly Counter<long> MessagesUnknown = Meter.CreateCounter<long>(
         "messagebus.messages.unknown",
@@ -222,6 +236,12 @@ public static class MessageBusDiagnostics
 
     internal static void RecordDeadLettered(string queue, string message)
         => MessagesDeadLettered.Add(1, Tag("queue", queue), Tag("message", message));
+
+    internal static void RecordRedelivered(string queue, string message)
+        => MessagesRedelivered.Add(1, Tag("queue", queue), Tag("message", message));
+
+    internal static void RecordGivenUp(string queue, string message)
+        => MessagesGivenUp.Add(1, Tag("queue", queue), Tag("message", message));
 
     internal static void RecordNameClash(string integrationEvent, string firstPublisher, string otherPublisher)
         => EventNameClashes.Add(1, Tag("event", integrationEvent), Tag("publishers", $"{firstPublisher},{otherPublisher}"));

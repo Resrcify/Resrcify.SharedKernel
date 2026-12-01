@@ -41,7 +41,7 @@ internal static partial class BindingFailure
             return null;
 
         var declaration = match.Groups["declaration"].Value.Trim();
-        var name = declaration[(declaration.LastIndexOf(' ') + 1)..];
+        var name = declaration[(declaration.LastIndexOf(' ', StringComparison.Ordinal) + 1)..];
         return name.Length > 0 ? name : null;
     }
 

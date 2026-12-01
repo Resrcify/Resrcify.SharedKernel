@@ -22,7 +22,7 @@ internal sealed class PlayerId
 
     public static Result<PlayerId> Create(string value)
     {
-        if (string.IsNullOrEmpty(value) || !value.StartsWith('P'))
+        if (string.IsNullOrEmpty(value) || !value.StartsWith('P', StringComparison.Ordinal))
             return Result.Failure<PlayerId>(Error.Validation("PlayerId.Invalid", $"'{value}' is not a player id."));
         if (value.Length > MaxLength)
             return Result.Failure<PlayerId>(Error.Validation("PlayerId.TooLong", $"'{value}' is too long."));

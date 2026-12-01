@@ -17,6 +17,9 @@ public enum SharedKernelPackage
     Caching,
     Web,
     Observability,
+
+    /// <summary><c>Resrcify.SharedKernel.Sagas</c> (and its <c>.Testing</c>): sagas on the message bus.</summary>
+    Sagas,
     ArchitectureTesting,
     IntegrationTesting,
 }

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net10.0</TargetFrameworks>
+    <TargetFrameworks>net11.0</TargetFrameworks>
     <PackageId>Resrcify.SharedKernel.UnitOfWork.Postgres</PackageId>
     <Title>Resrcify.SharedKernel.UnitOfWork.Postgres</Title>
     <Description>PostgreSQL wiring for the unit of work: a DbContext from the services' Database section with the SharedKernel interceptors, retries, an xmin concurrency token, a design-time factory for dotnet ef, and an outbox woken by NOTIFY.</Description>
@@ -18,7 +18,6 @@
          (a Persistence project gets them from here for dotnet ef). -->
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <!-- The wake-up listener is a hosted service that logs. -->
-    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Logging" />
     <!-- AddPostgres<TContext> extends IHealthChecksBuilder. -->
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" />

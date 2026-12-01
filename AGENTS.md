@@ -11,6 +11,7 @@ domain-driven design primitives, result handling, messaging behaviors, repositor
 - `src/Resrcify.SharedKernel.Results` for result types, errors, and helper extensions.
 - `src/Resrcify.SharedKernel.Mediator` for the in-process mediator: dispatch, pipeline behaviors, notification publishing.
 - `src/Resrcify.SharedKernel.MessageBus` for the message bus (Rebus on RabbitMQ, or in memory): scatter-gather through the outbox, rate-limited request queues (with a mediator-forwarding default responder), publish/subscribe integration events (duplicate skipping, partitions, clash detection), health check, metrics, message contracts. It depends only on `Abstractions` (it reaches the outbox through `IOutboxLaneEvent` / `IOutboxMessageContext`), never on `UnitOfWork`.
+- `src/Resrcify.SharedKernel.Sagas` for sagas on the message bus: Rebus' saga pipeline with declared state machines (`StateMachineSaga`, `SagaDefinition`), the EF saga storage on the message's own DbContext (`EfSagaStorage`, through the scope Rebus.ServiceProvider keeps in the incoming step context), sends and timeouts through the outbox (`SagaMessagesDue`, the `sagas` lane), requests with a deadline and their reply handlers, the monitor (gauges, stuck sagas, retention) and its health check. It builds on MessageBus and UnitOfWork (it is the one package that references both); `src/Resrcify.SharedKernel.Sagas.Testing` holds its test harness.
 - `src/Resrcify.SharedKernel.ArchitectureTesting` for the conventional NetArchTest rules services inherit, including which layer may use which SharedKernel package (`ConventionalLayerDependencyTests.SharedKernelPackageRestrictions`).
 - `src/Resrcify.SharedKernel.Repository` for repository abstractions and query helpers.
 - `src/Resrcify.SharedKernel.Caching` for cache abstractions and cache helpers.
@@ -98,7 +99,7 @@ Never as a debug step. If you don't have a passing test at rungs 2–4, you don'
 - `dotnet build Resrcify.SharedKernel.slnx --no-restore` — clean, 0 warnings, 0 errors.
 - `dotnet test Resrcify.SharedKernel.slnx --no-build` — all test projects pass, no `Test Run Aborted`.
 - New library packages need `<IsTestProject>false</IsTestProject>` in the csproj — `dotnet test` otherwise treats any project that references `xunit` as a test project and aborts when it finds no tests, blocking the CI publish step.
-- Confirm the repo still builds on .NET 10.
+- Confirm the repo still builds on .NET 11.
 ## Operations & runbook
 
 - Production/deployment incident findings for this project live in [`docs/OPERATIONS.md`](docs/OPERATIONS.md) — read it before debugging a prod issue, and add a section (Symptom -> Root cause -> Fix -> Verification) whenever you resolve one.
@@ -114,7 +115,7 @@ Things that have bitten past agents and don't surface in an error message until 
 - The user pushes directly to `master` (single-maintainer). The harness blocks default-branch pushes by default; expect a permission prompt.
 
 ### Build is the lint step
-- `TreatWarningsAsErrors` + `AnalysisMode=all` + SonarAnalyzer.CSharp are on globally (`Directory.Build.props`). **Resolve warnings, don't suppress.** CA1873 (potentially-expensive log args) is an error in .NET 10 — wrap chained `.Value`/`?.X` log calls in `if (_logger.IsEnabled(LogLevel.X))` guards.
+- `TreatWarningsAsErrors` + `AnalysisMode=all` + SonarAnalyzer.CSharp are on globally (`Directory.Build.props`). **Resolve warnings, don't suppress.** CA1873 (potentially-expensive log args) is an error since .NET 10 — wrap chained `.Value`/`?.X` log calls in `if (_logger.IsEnabled(LogLevel.X))` guards.
 - Prefer **tall code**: small methods, explicit vertical flow, one parameter per line for multi-param methods — over dense one-liners.
 - After touching the mediator pipeline, repository contracts, or EF configuration, build the full solution and run the domain tests.
 

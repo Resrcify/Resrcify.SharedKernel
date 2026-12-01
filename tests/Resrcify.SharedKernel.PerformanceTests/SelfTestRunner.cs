@@ -28,7 +28,6 @@ internal static class SelfTestRunner
         using var messagingBenchmarks = new MediatorComparisonBenchmarks();
         messagingBenchmarks.GlobalSetup().GetAwaiter().GetResult();
         _ = messagingBenchmarks.Custom_Send_Typed_Task().GetAwaiter().GetResult();
-        _ = messagingBenchmarks.MediatR_Send_Typed().GetAwaiter().GetResult();
 
         using var matrixBenchmarks = new MediatorPipelineMatrixBenchmarks
         {
@@ -66,7 +65,6 @@ internal static class SelfTestRunner
 
         polymorphicBenchmarks.GlobalSetup().GetAwaiter().GetResult();
         _ = polymorphicBenchmarks.Custom_Send_Object_Polymorphic().GetAwaiter().GetResult();
-        _ = polymorphicBenchmarks.MediatR_Send_Object_Polymorphic().GetAwaiter().GetResult();
 
 #pragma warning disable CA1303
         var completionMessage = "Performance self-test completed.";

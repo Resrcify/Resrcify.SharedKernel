@@ -39,6 +39,7 @@ outbox messages.
   - [Responding: rate-limited queues](#responding-rate-limited-queues)
   - [Publish/subscribe: integration events](#publishsubscribe-integration-events)
   - [The error queue: show, delete, move back](#the-error-queue-show-delete-move-back)
+    - [Redelivery: moving failed messages back by itself](#redelivery-moving-failed-messages-back-by-itself)
   - [Running on a RabbitMQ cluster](#running-on-a-rabbitmq-cluster)
   - [Running without RabbitMQ: in memory](#running-without-rabbitmq-in-memory)
   - [Checking that two copies of a message agree](#checking-that-two-copies-of-a-message-agree)
@@ -70,6 +71,7 @@ ArchitectureTesting package's `ConventionalLayerDependencyTests` enforces it (se
 | `ScatterGather/` | The requester side: reply queue, pending batches, the mediator adapter |
 | `RateLimitedQueues/` | The responder side: one bus per queue, limiters, the health gate, request deadlines |
 | `PublishSubscribe/` | `IEventBus`, the event handler registration and dispatch, `SubscriptionOptions` |
+| `ErrorQueues/` | `IErrorQueue` on RabbitMQ or in memory, and its redelivery (`ErrorQueueRedeliveryOptions`) |
 | `Serialization/` | The wire JSON and its default strategy; the gzip of large bodies (`MessageCompression` and its two pipeline steps) |
 | `Diagnostics/` | `MessageBusDiagnostics` (metrics), the health check, the transport's start-up log, Rebus logging |
 
@@ -585,6 +587,59 @@ The **Resrcify.SharedKernel.Web** package maps it to admin endpoints (`app.MapEr
   quorum queue has them back. A message moved back is published (mandatory, confirmed) before it leaves the error queue.
 - It works on the in-memory network too (`UseInMemory`, the test harness).
 
+### Redelivery: moving failed messages back by itself
+
+A message whose handler fails its tries in place (5, at once for commands; 0.5 to 4 s apart for events) goes to the
+error queue for good, so a short outage (the database down for 30 s) would leave every message handled during it
+there. `WithErrorQueueRedelivery()` moves them back by itself: it looks at the error queue every minute and moves each
+message back to the queue it failed on once its wait is over, a few times, each wait longer than the last.
+
+```csharp
+services.AddMessageBus(bus => bus
+    .UseRabbitMqFromConfiguration()
+    .WithInputQueue("discordmanagement")
+    .AddEventHandlers()
+    .WithErrorQueueRedelivery());   // or .WithErrorQueueRedelivery(redelivery => redelivery.Waits = [TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(10)])
+```
+
+| `ErrorQueueRedeliveryOptions` | Default | What |
+|---|---|---|
+| `Waits` | 1 min, 5 min, 15 min, 1 h | The wait before each redelivery, from when the message went to the error queue (the first time, or again after the previous redelivery failed). One redelivery per wait. |
+| `LookInterval` | 1 min | How often the error queue is looked at: a message goes back at the first look after its wait. |
+| `MessagesPerLook` | 100 | How many of the oldest messages a look reads (and holds while it looks). |
+
+They follow the options pattern (`services.AddOptions<ErrorQueueRedeliveryOptions>().Configure(...)` after
+`AddMessageBus` wins over `configure`) and are validated when the host starts: at least one wait, none negative, a
+positive `LookInterval`, `MessagesPerLook` at least 1 (`The error queue redelivery's MessagesPerLook must be at least 1;
+it is 0.`). A service without an input queue has no error queue, so it does nothing there.
+
+- **Given up.** A message that fails again after its last redelivery stays in the error queue: logged once at Warning
+  (`Error queue discordmanagement.error: message … (RankChanged) from discordmanagement given up after 4 redeliveries;
+  it stays in the error queue`) and counted in `messagebus.messages.given_up`, next to `messagebus.messages.dead_lettered`
+  (which counts each failure, redeliveries' included). It is then the error queue's as before: shown, deleted or moved
+  back with `IErrorQueue` and the admin endpoints. Each redelivery is logged at Information (`… moved message … back to
+  discordmanagement, redelivery 2 of 4`) and counted in `messagebus.messages.redelivered`. A message that doesn't say
+  which queue it failed on is never moved (logged once).
+- **The schedule is in the message's headers**, so it survives restarts and holds across instances:
+  `resrcify-redelivery-count` (how many times the redelivery moved it back), `resrcify-redelivered-on` (when it last
+  did), and `resrcify-dead-lettered-on`, stamped by the bus each time the message goes to the error queue (the wait is
+  measured from it, and it is dropped when the message is moved back). A message without the stamp (put there before
+  this version) waits from when the instance first saw it: a restart only starts that wait again. Moving a message back
+  by hand (`RetryAsync`) keeps its count, so if it fails again it isn't redelivered more than the schedule allows.
+- **Several instances.** Each looks every interval. A look reads the error queue once, holding what it reads
+  (unacknowledged) until it is done, so instances looking at the same time take different messages, and a message is
+  published to its queue (confirmed) before it leaves the error queue: none is lost, and its count is read from the
+  message and written on the copy moved back, never kept by an instance. Only a connection lost between the publish and
+  the removal can move a message twice (both copies carry the same count): delivery is at-least-once, as everywhere on
+  the bus (`SkipDuplicateEvents()` handles it once). "Given up" is logged and counted once by each instance that sees it.
+- **A look reads the oldest `MessagesPerLook` messages.** Messages given up stay at the head of the queue, so once that
+  many have piled up, those behind them aren't read: a Warning says so (`its 100 oldest messages are all given up or
+  can't be moved, so the 12 behind them aren't redelivered until those are deleted or moved back`). Deal with the given
+  up ones (the alert on `given_up` is for that).
+- **A failing look** (the broker unreachable) is logged at Warning and the next one is tried an interval later; it never
+  stops the host, and it stops with it. The waits and the looks run on the container's `TimeProvider` (a
+  `FakeTimeProvider` in tests).
+
 ## Running on a RabbitMQ cluster
 
 With more than one node, make the queues quorum queues and lift their delivery limit, on the broker: quorum as the
@@ -766,6 +821,8 @@ The package's own metrics (`MessageBusDiagnostics.MeterName`):
 | `messagebus.events.published` | `event`, `via_outbox` | Integration events published; `via_outbox=false` marks one published outside the outbox (a command handler, a callback), which nothing retries if the publish fails |
 | `messagebus.events.handled`, `messagebus.events.duration` (s) | `event`, `outcome`: success / rejected / error / duplicate | Integration events handled: `rejected` = a failure that is the event's fault (not retried), `error` = moved to the error queue after its tries, `duplicate` = skipped |
 | `messagebus.messages.dead_lettered` | `queue`, `message` | Messages moved to an error queue after failing: **alert on it** |
+| `messagebus.messages.redelivered` | `queue` (where it failed), `message` | Messages the error queue's redelivery moved back (`WithErrorQueueRedelivery`) |
+| `messagebus.messages.given_up` | `queue`, `message` | Messages the redelivery gave up on after their last redelivery: they stay in the error queue, **alert on it** |
 | `messagebus.messages.unknown` | `message` | Messages of a type this service doesn't receive (e.g. a deleted handler's event) |
 | `messagebus.events.name_clashes` | `event`, `publishers` | One event name arriving from two services: rename one (owner prefix) |
 
@@ -797,6 +854,7 @@ The histograms in seconds are bucketed by `DurationBuckets.Seconds` (Abstraction
 | A service's host is stopped twice at once, and its container disposed meanwhile (a test host, as above) | The service's own bus is disposed once (Rebus' `BusDisposing` fires once). A stop or disposal that arrives while it is being disposed waits until it is, then returns (logged at `Debug`: `... is being disposed by another caller: waiting until it is`), so none returns early and none disposes it again: Rebus' own guards don't stop two callers at once, and the second then threw `ObjectDisposedException` from a periodic task's disposal. A production host stops once. |
 | An integration event's handler keeps failing | After 5 attempts (or the strategy's `RetryStrategy`) it moves to the service's `<input queue>.error` queue, counted in `messagebus.messages.dead_lettered`. |
 | A message is moved back from the error queue (`IErrorQueue.RetryAsync`) | It is handled again from the handler that failed: the handlers that had finished with it don't run twice. |
+| A message lands in the error queue during a short outage, with `WithErrorQueueRedelivery()` | It is moved back after 1 min, then 5, 15 and 60 min after each further failure, and handled once the outage is over; after the last it stays, logged and counted as given up. |
 | An outbox message is retried after its handler published | The event goes out again under the same message ID; a subscriber with `SkipDuplicateEvents()` handles it once. |
 | A handler is deleted but its subscription stays | Its events fail and go to the error queue (`messagebus.messages.unknown`); `RemoveSubscription` unbinds them. |
 | A streamed batch's caller reads slowly | Only unread replies are held; a reply is released once read. |

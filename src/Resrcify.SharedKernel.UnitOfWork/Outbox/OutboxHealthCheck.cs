@@ -38,6 +38,7 @@ internal sealed class OutboxHealthCheck<TDbContext>(
             ["waiting"] = backlog.Waiting,
             ["poison"] = backlog.Poison,
             ["waiting_for_later_try"] = backlog.WaitingForLaterTry,
+            ["scheduled"] = backlog.Scheduled,
             ["oldest_waiting_age_seconds"] = Math.Round(oldestAge.TotalSeconds),
             ["measured_seconds_ago"] = Math.Round(sinceMeasured.TotalSeconds),
         };

@@ -20,6 +20,7 @@ using Resrcify.SharedKernel.MessageBus.ScatterGather;
 using Resrcify.SharedKernel.MessageBus.RateLimitedQueues;
 using Resrcify.SharedKernel.MessageBus.Abstractions;
 using Resrcify.SharedKernel.MessageBus.Diagnostics;
+using Resrcify.SharedKernel.MessageBus.ErrorQueues;
 
 namespace Resrcify.SharedKernel.MessageBus.Configuration;
 
@@ -210,6 +211,38 @@ public sealed class MessageBusBuilder
         ArgumentNullException.ThrowIfNull(retries);
         Settings.EventRetries = retries;
         Settings.EventRetriesSet = true;
+        return this;
+    }
+
+    /// <summary>
+    /// Moves the messages that failed back from the error queue to the queue they failed on, after a growing wait, a few
+    /// times (default: after 1 min, 5 min, 15 min and 1 h, looking every minute at the 100 oldest), so a short outage
+    /// (the database down for a minute) doesn't leave them there. A message that fails again after the last wait is
+    /// given up: it stays in the error queue, logged once at Warning and counted in
+    /// <c>messagebus.messages.given_up</c>. Only a service with an input queue has an error queue; without one this does
+    /// nothing.
+    /// </summary>
+    /// <remarks>
+    /// The schedule travels in the message's headers (<c>resrcify-redelivery-count</c>, <c>resrcify-redelivered-on</c>,
+    /// and <c>resrcify-dead-lettered-on</c>, stamped as it goes to the error queue), so it survives restarts and holds with
+    /// several instances looking at the same queue. The <see cref="ErrorQueueRedeliveryOptions"/> follow the
+    /// options pattern and are validated when the host starts.
+    /// </remarks>
+    /// <example>
+    /// <code>
+    /// bus.WithInputQueue("discordmanagement")
+    ///    .WithErrorQueueRedelivery(redelivery =&gt; redelivery.Waits = [TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(10)]);
+    /// </code>
+    /// </example>
+    /// <param name="configure">The first <c>Configure</c> of the options; <see langword="null"/>: the defaults.</param>
+    public MessageBusBuilder WithErrorQueueRedelivery(Action<ErrorQueueRedeliveryOptions>? configure = null)
+    {
+        var options = Services.AddOptions<ErrorQueueRedeliveryOptions>();
+        if (configure is not null)
+            options.Configure(configure);
+        options.ValidateOnStart();
+        Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<ErrorQueueRedeliveryOptions>, ErrorQueueRedeliveryOptionsValidator>());
+        Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, ErrorQueueRedelivery>());
         return this;
     }
 

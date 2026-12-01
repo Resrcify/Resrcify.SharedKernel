@@ -2,7 +2,6 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using BenchmarkDotNet.Attributes;
-using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Resrcify.SharedKernel.Mediator.Extensions;
 using CustomAbstractions = Resrcify.SharedKernel.Abstractions.Mediator;
@@ -50,15 +49,11 @@ public class MediatorPolymorphicBenchmarks : IDisposable
     public WorkloadDistribution Distribution { get; set; }
 
     private ServiceProvider _customProvider = default!;
-    private ServiceProvider _mediatRProvider = default!;
 
     private CustomAbstractions.ISender _customSender = default!;
-    private IMediator _mediatRMediator = default!;
 
     private object[] _customRequests = default!;
-    private object[] _mediatRRequests = default!;
     private int _customIndex;
-    private int _mediatRIndex;
 
     private bool _disposed;
 
@@ -66,17 +61,14 @@ public class MediatorPolymorphicBenchmarks : IDisposable
     public async Task GlobalSetup()
     {
         _customProvider = BuildCustomProvider();
-        _mediatRProvider = BuildMediatRProvider();
 
         _customSender = _customProvider.GetRequiredService<CustomAbstractions.ISender>();
-        _mediatRMediator = _mediatRProvider.GetRequiredService<IMediator>();
 
         BuildRequestArrays();
 
         for (var i = 0; i < RequestTypeCount; i++)
         {
             _ = await _customSender.Send(_customRequests[i], CancellationToken.None).ConfigureAwait(false);
-            _ = await _mediatRMediator.Send(_mediatRRequests[i], CancellationToken.None).ConfigureAwait(false);
         }
     }
 
@@ -85,13 +77,6 @@ public class MediatorPolymorphicBenchmarks : IDisposable
     {
         var index = GetNextIndex(ref _customIndex, _customRequests.Length);
         return _customSender.Send(_customRequests[index], CancellationToken.None);
-    }
-
-    [Benchmark]
-    public Task<object?> MediatR_Send_Object_Polymorphic()
-    {
-        var index = GetNextIndex(ref _mediatRIndex, _mediatRRequests.Length);
-        return _mediatRMediator.Send(_mediatRRequests[index], CancellationToken.None);
     }
 
     public void Dispose()
@@ -108,7 +93,6 @@ public class MediatorPolymorphicBenchmarks : IDisposable
         if (disposing)
         {
             _customProvider.Dispose();
-            _mediatRProvider.Dispose();
         }
 
         _disposed = true;
@@ -128,7 +112,6 @@ public class MediatorPolymorphicBenchmarks : IDisposable
     {
         var sequenceLength = 4096;
         _customRequests = new object[sequenceLength];
-        _mediatRRequests = new object[sequenceLength];
 
         uint state = 12345;
         var hotsetCount = Math.Max(1, RequestTypeCount / 5);
@@ -153,10 +136,6 @@ public class MediatorPolymorphicBenchmarks : IDisposable
             _customRequests[i] = Activator.CreateInstance(
                 typeof(CustomPolyRequest<>).MakeGenericType(markerType),
                 i) ?? throw new InvalidOperationException("Failed to create custom polymorphic request instance.");
-
-            _mediatRRequests[i] = Activator.CreateInstance(
-                typeof(MediatRPolyRequest<>).MakeGenericType(markerType),
-                i) ?? throw new InvalidOperationException("Failed to create MediatR polymorphic request instance.");
         }
     }
 
@@ -184,25 +163,6 @@ public class MediatorPolymorphicBenchmarks : IDisposable
         return services.BuildServiceProvider();
     }
 
-    private static ServiceProvider BuildMediatRProvider()
-    {
-        var services = new ServiceCollection();
-
-        services.AddMediatR(configuration => configuration
-            .RegisterServicesFromAssemblies(typeof(IMediator).Assembly)
-            .AddOpenBehavior(typeof(MediatRNoopBehavior<,>)));
-
-        foreach (var markerType in MarkerTypes)
-        {
-            var requestType = typeof(MediatRPolyRequest<>).MakeGenericType(markerType);
-            var handlerType = typeof(MediatRPolyRequestHandler<>).MakeGenericType(markerType);
-            var serviceType = typeof(IRequestHandler<,>).MakeGenericType(requestType, typeof(int));
-            services.AddTransient(serviceType, handlerType);
-        }
-
-        return services.BuildServiceProvider();
-    }
-
 #pragma warning disable S2326
     private sealed record CustomPolyRequest<TMarker>(int Value) : CustomAbstractions.IRequest<int>;
 
@@ -220,25 +180,7 @@ public class MediatorPolymorphicBenchmarks : IDisposable
             CancellationToken cancellationToken)
             => next(request, cancellationToken);
     }
-
-    private sealed record MediatRPolyRequest<TMarker>(int Value) : IRequest<int>;
 #pragma warning restore S2326
-
-    private sealed class MediatRPolyRequestHandler<TMarker> : IRequestHandler<MediatRPolyRequest<TMarker>, int>
-    {
-        public Task<int> Handle(MediatRPolyRequest<TMarker> request, CancellationToken cancellationToken)
-            => Task.FromResult(request.Value + 1);
-    }
-
-    private sealed class MediatRNoopBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
-        where TRequest : notnull
-    {
-        public Task<TResponse> Handle(
-            TRequest request,
-            RequestHandlerDelegate<TResponse> next,
-            CancellationToken cancellationToken)
-            => next(cancellationToken);
-    }
 
 #pragma warning disable S101
     private interface Marker001; private interface Marker002; private interface Marker003; private interface Marker004; private interface Marker005;

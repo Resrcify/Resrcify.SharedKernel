@@ -83,6 +83,42 @@ public sealed class OutboxBacklogMonitorTests
     }
 
     [Fact]
+    public async Task MeasureOnceAsync_ShouldCountAMessageDueLater_AsScheduled_NotWaiting()
+    {
+        // A saga's timeout: written an hour ago, due in a week, never tried.
+        await using var host = await CreateAsync();
+        var timeout = Message(occurredAgo: TimeSpan.FromHours(1));
+        timeout.NextAttemptOnUtc = Start.UtcDateTime.AddDays(7);
+        await host.SeedAsync(timeout, Message(occurredAgo: TimeSpan.FromMinutes(2)));
+
+        await host.Monitor.MeasureOnceAsync(CancellationToken.None);
+
+        var backlog = host.Monitor.Latest.ShouldNotBeNull();
+        backlog.Waiting.ShouldBe(1);
+        backlog.Scheduled.ShouldBe(1);
+        backlog.Poison.ShouldBe(0);
+        backlog.WaitingForLaterTry.ShouldBe(0);
+        backlog.OldestWaitingAge.ShouldBe(TimeSpan.FromMinutes(2));
+    }
+
+    [Fact]
+    public async Task MeasureOnceAsync_ShouldAgeAScheduledMessageFromItsDueTime_OnceDue()
+    {
+        // Written a day ago, due three minutes ago, not sent yet: it has waited three minutes.
+        await using var host = await CreateAsync();
+        var timeout = Message(occurredAgo: TimeSpan.FromDays(1));
+        timeout.NextAttemptOnUtc = Start.UtcDateTime.AddMinutes(-3);
+        await host.SeedAsync(timeout);
+
+        await host.Monitor.MeasureOnceAsync(CancellationToken.None);
+
+        var backlog = host.Monitor.Latest.ShouldNotBeNull();
+        backlog.Waiting.ShouldBe(1);
+        backlog.Scheduled.ShouldBe(0);
+        backlog.OldestWaitingAge.ShouldBe(TimeSpan.FromMinutes(3));
+    }
+
+    [Fact]
     public async Task MeasureOnceAsync_ShouldReportNoBacklog_WhenEverythingIsProcessed()
     {
         await using var host = await CreateAsync();

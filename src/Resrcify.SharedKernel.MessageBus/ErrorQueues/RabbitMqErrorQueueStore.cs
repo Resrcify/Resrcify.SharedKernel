@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -78,7 +77,7 @@ internal sealed class RabbitMqErrorQueueStore(
                 }
 
                 if (step.Action == ScanAction.MoveBack
-                    && await PublishAsync(channel, step.Destination!, delivery.BasicProperties, message.Body, cancellationToken) is { } failure)
+                    && await PublishAsync(channel, step, delivery.BasicProperties, message.Body, cancellationToken) is { } failure)
                 {
                     lastKept = delivery.DeliveryTag;
                     keptCount++;
@@ -136,19 +135,21 @@ internal sealed class RabbitMqErrorQueueStore(
         }
     }
 
-    /// <summary>Publishes a copy without its error headers; why it failed, or <see langword="null"/>.</summary>
+    /// <summary>
+    /// Publishes a copy without its error headers, with the step's added headers, to the step's destination; why it
+    /// failed, or <see langword="null"/>.
+    /// </summary>
     private static async Task<string?> PublishAsync(
         IChannel channel,
-        string destination,
+        ScanStep step,
         IReadOnlyBasicProperties original,
         ReadOnlyMemory<byte> body,
         CancellationToken cancellationToken)
     {
+        var destination = step.Destination!;
         var properties = new BasicProperties(original)
         {
-            Headers = original.Headers?
-                .Where(header => !StoredMessageHeaders.IsErrorHeader(header.Key))
-                .ToDictionary(header => header.Key, header => header.Value, StringComparer.Ordinal),
+            Headers = MovedBackHeaders(original.Headers, step.AddedHeaders),
         };
         try
         {
@@ -167,6 +168,29 @@ internal sealed class RabbitMqErrorQueueStore(
                 ? $"queue {destination} doesn't exist"
                 : $"the broker refused it for queue {destination}";
         }
+    }
+
+    /// <summary>
+    /// The AMQP headers of a copy moved back: the original's without its error headers, and the added ones (as UTF-8
+    /// bytes, as the broker hands string headers back), replacing any of the same name. <see langword="null"/> when there are none.
+    /// </summary>
+    private static Dictionary<string, object?>? MovedBackHeaders(
+        IDictionary<string, object?>? original,
+        IReadOnlyDictionary<string, string>? added)
+    {
+        if (original is null && added is null)
+            return null;
+
+        var headers = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var (name, value) in original ?? new Dictionary<string, object?>())
+        {
+            if (!StoredMessageHeaders.IsErrorHeader(name))
+                headers[name] = value;
+        }
+
+        foreach (var (name, value) in added ?? new Dictionary<string, string>())
+            headers[name] = Encoding.UTF8.GetBytes(value);
+        return headers;
     }
 
     /// <summary>

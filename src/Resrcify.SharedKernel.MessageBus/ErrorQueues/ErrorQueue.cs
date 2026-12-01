@@ -23,9 +23,7 @@ internal sealed partial class ErrorQueue(
 {
     // Read when used: the test harness moves the service to the in-memory network after it is registered.
     private IErrorQueueStore Store
-        => settings.InMemoryNetwork is { } network
-            ? new InMemoryErrorQueueStore(network)
-            : new RabbitMqErrorQueueStore(settings, provider);
+        => ErrorQueueStores.For(settings, provider);
 
     public async Task<Result<ErrorQueueContents>> ListAsync(
         int max = 100,
