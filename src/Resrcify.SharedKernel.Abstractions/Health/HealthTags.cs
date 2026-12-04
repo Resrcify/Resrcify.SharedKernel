@@ -16,4 +16,17 @@ public static class HealthTags
     /// Healthy as long as the process serves requests.
     /// </summary>
     public const string Live = "live";
+
+    /// <summary>The prefix of the tag naming a check's module (<see cref="Module"/>).</summary>
+    public const string ModulePrefix = "module:";
+
+    /// <summary>
+    /// The tag naming the module a check belongs to, <c>module:&lt;name&gt;</c>, in an app hosting modules (a module's
+    /// database tags its checks with it), so a probe or a dashboard can select one module's checks.
+    /// </summary>
+    public static string Module(string moduleName)
+    {
+        System.ArgumentException.ThrowIfNullOrWhiteSpace(moduleName);
+        return ModulePrefix + moduleName;
+    }
 }

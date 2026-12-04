@@ -73,6 +73,18 @@ internal static class BehaviorCheck
             HandledRequests(assemblies),
             configuredBehaviorTypes);
 
+    /// <summary>Checks the requests the handlers of <paramref name="assemblies"/> that <paramref name="includes"/> accepts handle.</summary>
+    /// <exception cref="InvalidOperationException">A request asks for a behavior that isn't registered.</exception>
+    public static void Run(
+        IServiceCollection services,
+        IReadOnlyCollection<Assembly> assemblies,
+        Func<Type, bool> includes,
+        IEnumerable<Type> configuredBehaviorTypes)
+        => RunFor(
+            services,
+            HandledRequests(assemblies, includes),
+            configuredBehaviorTypes);
+
     /// <summary>Checks <paramref name="requests"/>, each with the kind of handler it has.</summary>
     /// <exception cref="InvalidOperationException">A request asks for a behavior that isn't registered.</exception>
     internal static void RunFor(
@@ -107,10 +119,13 @@ internal static class BehaviorCheck
     }
 
     /// <summary>The requests the scanned assemblies have a handler for, with the handler's kind.</summary>
-    internal static List<(Type Request, PipelineKind Kind)> HandledRequests(IReadOnlyCollection<Assembly> assemblies)
+    internal static List<(Type Request, PipelineKind Kind)> HandledRequests(
+        IReadOnlyCollection<Assembly> assemblies,
+        Func<Type, bool>? includes = null)
         => [.. assemblies
             .SelectMany(assembly => assembly.GetTypes())
             .Where(type => type is { IsClass: true, IsAbstract: false, ContainsGenericParameters: false })
+            .Where(type => includes is null || includes(type))
             .SelectMany(type => type.GetInterfaces())
             .Where(implemented => implemented.IsGenericType
                 && HandlerKinds.ContainsKey(implemented.GetGenericTypeDefinition()))

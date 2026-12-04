@@ -34,6 +34,7 @@ The contracts live in `Resrcify.SharedKernel.Abstractions.Mediator`, so the Doma
     - [Non-concurrent requests](#non-concurrent-requests)
     - [Pre- and post-processors](#pre--and-post-processors)
   - [Tracing and metrics](#tracing-and-metrics)
+  - [Modules](#modules)
   - [How it works internally](#how-it-works-internally)
     - [Registration phase](#registration-phase)
     - [Runtime dispatch phase](#runtime-dispatch-phase)
@@ -618,8 +619,28 @@ The mediator itself (whatever behaviors are registered) records every `Send`:
 - **Metrics**: `.AddMeter(MediatorDiagnostics.MeterName)`. `mediator.request.duration` (s), tagged `request` (the
   request type's name) and `outcome` (`success`, the first error's `ErrorType`, `exception` or `cancelled`), bucketed by
   `DurationBuckets.Seconds` (5 ms to 1 h).
+- **In an app hosting modules**, a module's request also carries `module` (the module's name) on its span and on
+  `mediator.request.duration`, and its behaviors and handler log in a scope with the `Module` property.
 
 When nothing listens, a send costs one check: no span, no clock reading, no tags.
+
+## Modules
+
+In an app hosting modules (5.1.0; the Web package's `builder.AddModules(...)` registers the `ModuleScope` before
+`AddMediator`, see its README, "Modules"):
+
+- **The scan keeps the modules' types:** `cfg.RegisterServicesFromAssemblies(modules.Owns, assemblies)` registers the
+  handlers, feature steps and validators the filter accepts (any `Func<Type, bool>`), and the behavior check looks at
+  their requests only. A module that isn't listed has no handler in the container.
+- **Each module's own behaviors**, after the app's, module by module in the list's order: a module implementing
+  `IMediatorModule` adds them in `ConfigureMediator(ModuleBehaviors behaviors)` (`behaviors.AddOpenBehavior(...)`). An
+  open behavior runs for every request its constraints admit, another module's too: constrain it to the module's own.
+- **The unit of work of the request's module:** the unit-of-work and transaction behaviors save through the
+  `IUnitOfWork` keyed by the module's name (a module's database registers it: UnitOfWork.Postgres'
+  `AddModuleDatabase`) when the request's module has one, else the app's single `IUnitOfWork`. A request with neither
+  fails, naming its module. Modules never share a transaction: one module's command saves its own database, and tells
+  the others through integration events (its outbox).
+- **The module on telemetry:** the `module` tag and the `Module` log scope (above).
 
 ## How it works internally
 

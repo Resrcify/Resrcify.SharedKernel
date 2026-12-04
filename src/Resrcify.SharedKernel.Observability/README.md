@@ -37,6 +37,12 @@ lead to their trace.
   and a destructured property (`{@...}`) bounded to 4 levels, 20 items a collection and 1,024 characters a string.
   Each host logs through its own logger: see [One logger per host](#one-logger-per-host).
 
+**Modules** (5.1.0, an app hosting modules: the Web package's `AddModules`): the work a module's types do is marked
+with the module's name by the packages that do it, and this package exports it as it is: a module's mediator request
+carries the `module` tag on its span and on `mediator.request.duration`; its behaviors, its handler and a module's
+integration event handler log in a logging scope whose `Module` property Serilog writes on every line; a module's
+database health checks are tagged `module:<name>`. Nothing to configure.
+
 `app.MapServiceMetrics(path = "/metrics")` maps the Prometheus scrape endpoint, open to anonymous callers whatever the
 authorization fallback policy.
 

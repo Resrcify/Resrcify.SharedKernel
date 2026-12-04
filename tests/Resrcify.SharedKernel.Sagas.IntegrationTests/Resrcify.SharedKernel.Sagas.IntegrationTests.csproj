@@ -32,5 +32,7 @@
     <ProjectReference Include="..\..\src\Resrcify.SharedKernel.UnitOfWork.Postgres\Resrcify.SharedKernel.UnitOfWork.Postgres.csproj" />
     <ProjectReference Include="..\..\src\Resrcify.SharedKernel.Mediator\Resrcify.SharedKernel.Mediator.csproj" />
     <ProjectReference Include="..\..\src\Resrcify.SharedKernel.IntegrationTesting\Resrcify.SharedKernel.IntegrationTesting.csproj" />
+    <!-- The module tests host their modules as a web app does (AddModules). -->
+    <ProjectReference Include="..\..\src\Resrcify.SharedKernel.Web\Resrcify.SharedKernel.Web.csproj" />
   </ItemGroup>
 </Project>

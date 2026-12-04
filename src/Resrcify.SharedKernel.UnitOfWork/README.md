@@ -219,6 +219,16 @@ builder.Property(x => x.PlayerId)
     .HasMaxLength(PlayerId.MaxLength);   // a property with nothing else to say needs no line at all
 ```
 
+A module's context (an app hosting modules) converts its own value objects only, with a filter
+(`AddSingleValueObjectConversions(typeFilter, assemblies)`, 5.1.0):
+
+```csharp
+protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    => configurationBuilder.AddSingleValueObjectConversions(
+        type => type.Namespace?.StartsWith("Shop.Orders", StringComparison.Ordinal) == true,
+        typeof(OrderId).Assembly);
+```
+
 Every property of an opted-in type gets `SingleValueObjectConverter<TSelf, TValue>`: nullable ones, keys, composite
 and alternate keys, foreign keys, indexed ones, and those of owned and complex types. Switching changes nothing a
 service can see, and the tests prove it against the hand-written conversions (`SingleValueObjectConventionExtensionsTests`):
@@ -517,6 +527,10 @@ services.AddQuartz(quartz => quartz
 `ProcessOutboxMessagesJob-ShardDbContext`) with a trigger repeating every `interval`, first `startAfter` after the
 scheduler is built, on the container's `TimeProvider`. Runs never overlap (the job is registered as `DisallowConcurrentExecution`; mark the class too,
 so it says so where it is written). It replaces a `*JobSetup` class per job.
+
+In an app hosting modules (5.1.0, the Web package's `AddModules`), the interval and cron jobs, command jobs included, are
+scheduled only when a listed module owns them (a command job: its command), so a module the app doesn't list runs no
+jobs, wherever they are registered.
 
 ### Cron jobs
 

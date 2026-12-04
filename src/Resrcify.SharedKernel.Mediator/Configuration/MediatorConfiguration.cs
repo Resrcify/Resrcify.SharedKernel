@@ -11,12 +11,21 @@ namespace Resrcify.SharedKernel.Mediator.Configuration;
 public sealed class MediatorConfiguration
 {
     private readonly List<Assembly> _assemblies = [];
+    private readonly Dictionary<Assembly, List<Func<Type, bool>?>> _typeFilters = [];
     private readonly List<Type> _openBehaviorTypes = [];
     private readonly List<OpenBehaviorRegistration> _openBehaviorRegistrations = [];
     private readonly List<ServiceDescriptor> _processorRegistrations = [];
 
     /// <summary>The assemblies whose handlers are registered (behaviors and processors are registered explicitly).</summary>
     internal IReadOnlyCollection<Assembly> Assemblies => _assemblies;
+
+    /// <summary>
+    /// Whether the scan registers <paramref name="type"/> of one of <see cref="Assemblies"/>: one of its assembly's
+    /// registrations has no filter, or a filter that accepts it.
+    /// </summary>
+    internal bool Includes(Type type)
+        => _typeFilters.TryGetValue(type.Assembly, out var filters)
+            && filters.Exists(filter => filter is null || filter(type));
 
     internal IReadOnlyCollection<Type> OpenBehaviorTypes => _openBehaviorTypes;
 
@@ -77,9 +86,43 @@ public sealed class MediatorConfiguration
         ArgumentNullException.ThrowIfNull(assemblies);
 
         foreach (var assembly in assemblies)
-            _assemblies.Add(assembly);
+            AddScan(assembly, filter: null);
 
         return this;
+    }
+
+    /// <summary>
+    /// <see cref="RegisterServicesFromAssemblies(Assembly[])"/> for the types <paramref name="typeFilter"/> accepts only:
+    /// their handlers, feature steps and validators are registered, the others' are not, and the behavior check looks at
+    /// their requests only. An app hosting modules passes its scope's <c>Owns</c>
+    /// (<c>cfg.RegisterServicesFromAssemblies(modules.Owns, assemblies)</c>), so its container holds its modules'
+    /// handlers and no others. An assembly registered again without a filter is scanned whole.
+    /// </summary>
+    public MediatorConfiguration RegisterServicesFromAssemblies(
+        Func<Type, bool> typeFilter,
+        params Assembly[] assemblies)
+    {
+        ArgumentNullException.ThrowIfNull(typeFilter);
+        ArgumentNullException.ThrowIfNull(assemblies);
+
+        foreach (var assembly in assemblies)
+            AddScan(assembly, typeFilter);
+
+        return this;
+    }
+
+    private void AddScan(
+        Assembly assembly,
+        Func<Type, bool>? filter)
+    {
+        _assemblies.Add(assembly);
+        if (!_typeFilters.TryGetValue(assembly, out var filters))
+        {
+            filters = [];
+            _typeFilters[assembly] = filters;
+        }
+
+        filters.Add(filter);
     }
 
     /// <summary>

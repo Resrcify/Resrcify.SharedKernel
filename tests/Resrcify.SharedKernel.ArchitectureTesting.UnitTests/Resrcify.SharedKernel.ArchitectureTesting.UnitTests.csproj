@@ -24,6 +24,8 @@
     <PackageReference Include="Microsoft.Extensions.Logging" />
     <!-- The validator rule's samples: AbstractValidator<T>, IValidator<T>. -->
     <PackageReference Include="FluentValidation" />
+    <!-- The module rules' samples: a module's DbContext. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
   </ItemGroup>
 
   <ItemGroup>

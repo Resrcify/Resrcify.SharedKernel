@@ -40,6 +40,14 @@ It exists to keep dependency direction explicit and prevent circular references 
       in seconds advises, for a service's own too:
       `advice: new InstrumentAdvice<double> { HistogramBucketBoundaries = DurationBuckets.Seconds }`. Without advice,
       OpenTelemetry buckets a histogram for milliseconds, and durations in seconds all land in the first bucket.
+    - `Modules/` (5.1.0): `IAppModule` (`Name`, `Namespaces`: the prefixes of the types it owns) and `ModuleScope`, the
+      modules an app hosts, in order (`Owns(Type)`, `ModuleOf(Type)`: the longest prefix that is the type's namespace or
+      starts it up to a dot; `Find(name)`), kept in the service collection (`AddModuleScope`, `FindModuleScope`; at run
+      time, resolve `ModuleScope`), where every package reads it: the mediator's scan and its unit of work, the endpoint
+      scan, the bus' consumers, the jobs, the sagas, a module's database. `ModuleTelemetry` names the `module` tag and the
+      `Module` log property; `HealthTags.Module(name)` the `module:<name>` health check tag. The hooks a module has
+      come with the packages: `IWebAppModule` (Web), `IMediatorModule` (Mediator). How-to: the Web package's README,
+      "Modules".
 - Interfaces/contracts only, but for the resilience registration and its default classifier, and the duration buckets. (Some interfaces carry a
   default: `ISingleValueObject`'s static `FromPersisted` is `Create(value).Value` unless the value object implements
   it; `IIdempotentRequest.IdempotencyScope` and `INonConcurrentRequest.ConcurrencyKey` are `null` unless the request

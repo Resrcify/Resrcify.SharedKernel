@@ -12,6 +12,8 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Resrcify.SharedKernel.Mediator.Runtime;
 using Resrcify.SharedKernel.Mediator.Configuration;
 using Resrcify.SharedKernel.Mediator.Abstractions;
+using Resrcify.SharedKernel.Mediator.Modules;
+using Resrcify.SharedKernel.Abstractions.Modules;
 
 namespace Resrcify.SharedKernel.Mediator.Extensions;
 
@@ -33,16 +35,28 @@ public static class ServiceCollectionExtensions
         var configuration = new MediatorConfiguration();
         configure(configuration);
 
-        services.RegisterMediatorTypes(configuration.Assemblies);
+        // In an app hosting modules: the module's logging scope around its requests, the unit of work of the request's
+        // module, and each module's own behaviors after the app's. Without modules, the behaviors as configured.
+        var modules = services.FindModuleScope();
+        IReadOnlyCollection<OpenBehaviorRegistration> behaviorRegistrations = modules is null
+            ? configuration.OpenBehaviorRegistrations
+            : ModuleMediatorRegistration.Behaviors(
+                configuration.OpenBehaviorRegistrations,
+                modules,
+                withLogScope: !services.Any(descriptor =>
+                    descriptor.ImplementationType == typeof(ModuleLogScopePipelineBehavior<,>)));
+
+        services.RegisterMediatorTypes(configuration.Assemblies, configuration.Includes);
         if (configuration.ScansValidators)
-            services.RegisterValidators(configuration.Assemblies);
+            services.RegisterValidators(configuration.Assemblies, configuration.Includes);
         if (configuration.ChecksBehaviors)
             BehaviorCheck.Run(
                 services,
                 configuration.Assemblies,
-                configuration.OpenBehaviorTypes);
+                configuration.Includes,
+                behaviorRegistrations.Select(registration => registration.BehaviorType));
 
-        foreach (var behaviorRegistration in configuration.OpenBehaviorRegistrations)
+        foreach (var behaviorRegistration in behaviorRegistrations)
         {
             foreach (var serviceType in OpenBehaviorServiceCollectionExtensions.GetOpenBehaviorServiceTypes(behaviorRegistration.BehaviorType))
             {
@@ -122,13 +136,15 @@ public static class ServiceCollectionExtensions
 
     private static IServiceCollection RegisterMediatorTypes(
         this IServiceCollection services,
-        IReadOnlyCollection<Assembly> assemblies)
+        IReadOnlyCollection<Assembly> assemblies,
+        Func<Type, bool> includes)
     {
         foreach (var assembly in assemblies)
         {
             var types = assembly
                 .GetTypes()
-                .Where(type => type is { IsClass: true, IsAbstract: false });
+                .Where(type => type is { IsClass: true, IsAbstract: false })
+                .Where(includes);
 
             foreach (var type in types)
             {
@@ -198,13 +214,14 @@ public static class ServiceCollectionExtensions
     /// </summary>
     private static void RegisterValidators(
         this IServiceCollection services,
-        IReadOnlyCollection<Assembly> assemblies)
+        IReadOnlyCollection<Assembly> assemblies,
+        Func<Type, bool> includes)
     {
         // Only an assembly that references FluentValidation can hold a validator: the others aren't scanned.
         var withValidators = assemblies
             .Where(ReferencesFluentValidation)
             .ToList();
-        RegisterValidatorsOf(services, withValidators);
+        RegisterValidatorsOf(services, withValidators, includes);
     }
 
     private static bool ReferencesFluentValidation(Assembly assembly)
@@ -216,11 +233,15 @@ public static class ServiceCollectionExtensions
 
     private static void RegisterValidatorsOf(
         IServiceCollection services,
-        List<Assembly> assemblies)
+        List<Assembly> assemblies,
+        Func<Type, bool> includes)
     {
         foreach (var assembly in assemblies)
         {
-            foreach (var validator in AssemblyScanner.FindValidatorsInAssembly(assembly, includeInternalTypes: true))
+            var validators = AssemblyScanner
+                .FindValidatorsInAssembly(assembly, includeInternalTypes: true)
+                .Where(validator => includes(validator.ValidatorType));
+            foreach (var validator in validators)
             {
                 services.TryAddEnumerable(
                     ServiceDescriptor.Scoped(validator.InterfaceType, validator.ValidatorType));

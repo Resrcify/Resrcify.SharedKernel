@@ -63,6 +63,34 @@ public static class SingleValueObjectConventionExtensions
                 .SelectMany(assembly => assembly.GetTypes()));
     }
 
+    /// <summary>
+    /// <see cref="AddSingleValueObjectConversions(ModelConfigurationBuilder, Assembly[])"/> for the types
+    /// <paramref name="typeFilter"/> accepts only. A module's DbContext passes what its module owns (e.g.
+    /// <c>new ModuleScope([module]).Owns</c>, or a namespace check), so it converts its own value objects and no other
+    /// module's.
+    /// </summary>
+    /// <exception cref="ArgumentException">No assembly is given.</exception>
+    /// <exception cref="InvalidOperationException">A type implements the interface for more than one value type.</exception>
+    public static ModelConfigurationBuilder AddSingleValueObjectConversions(
+        this ModelConfigurationBuilder configurationBuilder,
+        Func<Type, bool> typeFilter,
+        params Assembly[] assemblies)
+    {
+        ArgumentNullException.ThrowIfNull(configurationBuilder);
+        ArgumentNullException.ThrowIfNull(typeFilter);
+        ArgumentNullException.ThrowIfNull(assemblies);
+        if (assemblies.Length == 0)
+            throw new ArgumentException(
+                "Name at least one assembly to look for single-value value objects in.",
+                nameof(assemblies));
+
+        return configurationBuilder.AddSingleValueObjectConversions(
+            assemblies
+                .Distinct()
+                .SelectMany(assembly => assembly.GetTypes())
+                .Where(typeFilter));
+    }
+
     /// <summary>The convention for the opted-in types among <paramref name="candidates"/>.</summary>
     internal static ModelConfigurationBuilder AddSingleValueObjectConversions(
         this ModelConfigurationBuilder configurationBuilder,

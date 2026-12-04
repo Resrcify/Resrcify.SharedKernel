@@ -12,6 +12,7 @@ architecture-test project and xUnit runs its tests there; no rules to write.
 | `ConventionalApplicationTests` | Commands, queries, requests and their handlers are sealed and named by convention (`…Command`, `…CommandHandler`, `…Query`, `…QueryHandler`, `…Request`, `…RequestHandler`); handlers return `Task<Result>`. In every layer, a request handler doesn't depend on `ISender` or `IMediator` ([below](#handlers-dont-send-requests)) nor on another handler, and a feature step is internal, sealed and depends on neither ([below](#handlers-dont-take-handlers-feature-steps-dont-send)); nor do validators or the app's own behaviors depend on `ISender` or `IMediator` ([below](#nothing-else-in-the-pipeline-sends)). |
 | `ConventionalConfigurationTests` | In every layer, no type takes `IConfiguration` in a constructor: services get validated options (`IOptions<T>`); configuration is read at registration ([below](#configuration-is-read-at-registration)). |
 | `ConventionalPresentationTests` | Endpoints implement `IEndpoint`, are sealed, expose a single map method and go through the mediator; so do controllers. |
+| `ConventionalModuleTests` | In an app of modules: a module reaches another only through its public surface (`Contracts`), never another module's DbContext, and the app's container holds only its modules' handlers and consumers ([below](#modules-keep-to-their-boundaries)). |
 
 The service's layer assemblies are found by name: a test project called `Titan.Shard.ArchitectureTests` uses every
 referenced assembly named `Titan.Shard.<Layer>`. A layer the service doesn't have is skipped.
@@ -177,6 +178,44 @@ options validated at start-up (`AddOptions<T>().BindConfiguration(…).ValidateO
 hands a class its options without building a configuration. Only constructors are checked: a registration extension
 method taking `IConfiguration` as a parameter is where configuration belongs. The generated `Program` class of a
 top-level program is left out.
+
+## Modules keep to their boundaries
+
+`ConventionalModuleTests` (5.1.0) checks an app of modules (the Web package's `AddModules`, see its README,
+"Modules"). It isn't found by layer: give it the app's modules and the assemblies their types are in, and, for the
+container rule, the app's registrations:
+
+```csharp
+public sealed class ModuleTests : ConventionalModuleTests
+{
+    protected override ModuleScope Modules { get; } = new([new OrdersModule(), new BillingModule()]);
+
+    protected override IReadOnlyCollection<Assembly> Assemblies { get; } =
+        [typeof(OrdersModule).Assembly, typeof(PlaceOrderCommand).Assembly];
+
+    protected override IServiceCollection? AppServices()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.AddShop();                // the host's own registration: its modules, mediator, bus
+        return builder.Services;
+    }
+}
+```
+
+- **`Modules_Should_ReachAnotherModuleOnlyThroughItsPublicSurface`**: a type of one module depends on another module's
+  types only in its public surface, the namespaces `<module namespace>.Contracts` (`PublicSurface` changes the names):
+  its integration events, what it offers others.
+- **`Modules_Should_NotReferenceAnotherModulesDbContext`**: no module references another module's `DbContext`, not even
+  one in its contracts. Modules don't share data or a transaction: one tells another through integration events.
+- **`AppContainer_Should_HoldOnlyItsModulesHandlersAndConsumers`**: every request and notification handler, integration
+  event handler and bus message handler (a saga's included) of the app's own types in the registrations is owned by a
+  listed module. Skipped without `AppServices()`.
+
+```text
+Shop.Shipping.Application.ShipOrderCommandHandler → reaches module 'Orders' beyond its public surface
+```
+
+A type no listed module owns (shared code, the host's own) isn't checked by the first two.
 
 ## Sample project
 

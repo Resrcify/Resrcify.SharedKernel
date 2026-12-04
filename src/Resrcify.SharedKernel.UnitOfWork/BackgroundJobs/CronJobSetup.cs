@@ -10,7 +10,7 @@ namespace Resrcify.SharedKernel.UnitOfWork.BackgroundJobs;
 /// <summary>
 /// Registers a job that runs on a cron schedule on a Quartz scheduler: the job, its key (from its type, as
 /// <see cref="IntervalJobSetup"/> gives it) and a cron trigger, in one call instead of a <c>*JobSetup</c> class per job.
-/// The cron counterpart of <see cref="IntervalJobSetup"/>.
+/// The cron counterpart of <see cref="IntervalJobSetup"/>; in an app hosting modules, likewise only a listed module's jobs.
 /// </summary>
 /// <example>
 /// <code>
@@ -179,6 +179,10 @@ public static class CronJobSetup
         TimeZoneInfo zone)
         where TJob : class, IJob
     {
+        // In an app hosting modules, a job no listed module owns is not the app's: it isn't scheduled.
+        if (!ModuleJobs.IsHosted<TJob>(quartz))
+            return quartz;
+
         // The clock the trigger's start is read from, the container's (as Quartz 4 runs the scheduler on it).
         quartz.Services.TryAddSingleton(TimeProvider.System);
         return quartz

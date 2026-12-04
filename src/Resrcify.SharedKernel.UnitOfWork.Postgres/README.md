@@ -21,6 +21,8 @@ factory `dotnet ef` needs and an `xmin` concurrency token.
     - [The service's own options](#the-services-own-options)
   - [Design-time factory](#design-time-factory)
   - [Optimistic concurrency with xmin](#optimistic-concurrency-with-xmin)
+  - [A context in its own schema](#a-context-in-its-own-schema)
+  - [A module's database](#a-modules-database)
   - [Moving a service to it: before and after](#moving-a-service-to-it-before-and-after)
   - [Related modules](#related-modules)
 
@@ -32,8 +34,10 @@ factory `dotnet ef` needs and an `xmin` concurrency token.
   - `UpdateAuditableEntitiesInterceptor` and `UpdateDeletableEntitiesInterceptor` built by the container, so they read
     the registered `TimeProvider` (a `FakeTimeProvider` in tests);
   - `IUnitOfWork` as `UnitOfWork<TContext>` (unless one is registered);
-  - opt-ins: `.WithOutbox()`, `.WithOutboxWakeUp()`, `.RetryOnFailure()`, `.ConfigureNpgsql(...)`,
-    `.ConfigureDbContext(...)`, `.ConfigureConnection(...)`, `.FromSection(...)`.
+  - opt-ins: `.WithOutbox()`, `.WithOutboxWakeUp()`, `.RetryOnFailure()`, `.WithDefaultSchema(...)`,
+    `.ConfigureNpgsql(...)`, `.ConfigureDbContext(...)`, `.ConfigureConnection(...)`, `.FromSection(...)`.
+- `builder.AddModuleDatabase<TContext>("schema")`: a module's own database, in an app hosting modules (see
+  [A module's database](#a-modules-database)).
 - `AddHealthChecks().AddPostgres<TContext>()`: the database's health check (a connection from the pool and
   `SELECT 1`, tagged `HealthTags.Ready` unless given tags), on the connection `AddPostgresDbContext` built, without
   `AspNetCore.HealthChecks.NpgSql`. Without `AddPostgresDbContext<TContext>` the host fails to start, with a message
@@ -206,6 +210,51 @@ don't create it). A save that updates or deletes a row someone changed since it 
 `Conflict`, 409), and the mediator returns it as the command's result with
 `cfg.ConfigureUnitOfWork(uow => uow.ReturnPersistenceFailures = true)`. Adding it changes the model snapshot only:
 add a migration (it is empty).
+
+## A context in its own schema
+
+```csharp
+services.AddPostgresDbContext<OrdersDbContext>(configuration, db => db.WithOutbox().WithDefaultSchema("orders"));
+```
+
+`WithDefaultSchema(schema)` (5.1.0) makes `schema` the model's default schema (set by a convention before
+`OnModelCreating`, so a context's own `HasDefaultSchema` still wins): every table not mapped to another schema is in
+it, the outbox's (`ApplyOutboxMessageConfiguration()` without a schema) and the sagas' (`ApplySagaConfiguration()`)
+included. The migrations history table (`__EFMigrationsHistory`) is in it too, so contexts sharing one database each
+migrate on their own. Configure it in the design-time factory as well (`Configure(builder)`), so the migrations
+`dotnet ef` adds create their tables in the schema.
+
+## A module's database
+
+In an app hosting modules (the Web package's `builder.AddModules(...)`, see its README, "Modules"), a module that owns
+its data calls, from its registration:
+
+```csharp
+public void Register(IHostApplicationBuilder builder)
+{
+    builder.AddModuleDatabase<OrdersDbContext>("orders");       // the module that owns OrdersDbContext gets it
+    builder.Services.AddOrders();
+}
+```
+
+`AddModuleDatabase<TContext>(schema, configureDb?, configureOutbox?)` (5.1.0) registers, for the listed module whose
+namespaces `TContext` is in:
+
+- the context on PostgreSQL (`AddPostgresDbContext`, the `Database` section unless `configureDb` reads another with
+  `FromSection`), in `schema` (`WithDefaultSchema`) with its own outbox (`WithOutbox()`; map its table with
+  `ApplyOutboxMessageConfiguration()`);
+- its outbox processing (`AddOutboxProcessing`, tuned by `configureOutbox`) and its migrations when the host starts
+  (`AddMigrationsOnStartup`, `Migrations:Run`);
+- its health checks, `postgres-<module>` and `outbox-<module>`, tagged `ready` and `module:<module>`
+  (`HealthTags.Module`);
+- its unit of work: `IUnitOfWork` keyed by the module's name (`UnitOfWork<TContext>`). The mediator's unit-of-work and
+  transaction behaviors save the module's commands through it; the app's single `IUnitOfWork` (an app database of its
+  own, `AddPostgresDbContext`) is left as it is, and a module's database never becomes it.
+
+It throws when the app hosts no modules, no listed module owns `TContext`, or the module has a database already.
+Modules never share a transaction: a module tells another what happened through an integration event its domain event
+handler publishes (its outbox), and the other consumes it. A module's sagas are stored in its database
+(`AddSagas<OrdersDbContext>`).
 
 ## Moving a service to it: before and after
 

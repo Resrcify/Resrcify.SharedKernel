@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Resrcify.SharedKernel.Abstractions.Mediator;
+using Resrcify.SharedKernel.Abstractions.Modules;
 using Resrcify.SharedKernel.Mediator.Abstractions;
 using Resrcify.SharedKernel.Mediator.Diagnostics;
 
@@ -168,14 +169,16 @@ internal sealed partial class Mediator
     {
         var time = serviceProvider.GetRequiredService<TimeProvider>();
         var started = time.GetTimestamp();
-        using var activity = MediatorDiagnostics.StartSend(typeof(TRequest));
+        // In an app hosting modules, the request's module tags its span and its duration.
+        var module = serviceProvider.GetService<ModuleScope>()?.ModuleOf(typeof(TRequest))?.Name;
+        using var activity = MediatorDiagnostics.StartSend(typeof(TRequest), module);
         try
         {
             var response = await SendInternal<TRequest, TResponse>(request, cancellationToken).ConfigureAwait(false);
-            MediatorDiagnostics.RecordSent(activity, typeof(TRequest), response, time.GetElapsedTime(started));
+            MediatorDiagnostics.RecordSent(activity, typeof(TRequest), response, time.GetElapsedTime(started), module);
             return response;
         }
-        catch (Exception exception) when (RecordThrown(activity, typeof(TRequest), exception, time.GetElapsedTime(started), cancellationToken))
+        catch (Exception exception) when (RecordThrown(activity, typeof(TRequest), exception, time.GetElapsedTime(started), module, cancellationToken))
         {
             throw;   // never reached: the filter records and lets the exception go on unchanged
         }
@@ -186,11 +189,12 @@ internal sealed partial class Mediator
         Type requestType,
         Exception exception,
         TimeSpan elapsed,
+        string? module,
         CancellationToken cancellationToken)
     {
         // Cancelled by its caller: the caller's token was cancelled and the request stopped for it, not a failure.
         var cancelledByCaller = exception is OperationCanceledException && cancellationToken.IsCancellationRequested;
-        MediatorDiagnostics.RecordThrown(activity, requestType, exception, cancelledByCaller, elapsed);
+        MediatorDiagnostics.RecordThrown(activity, requestType, exception, cancelledByCaller, elapsed, module);
         return false;
     }
 

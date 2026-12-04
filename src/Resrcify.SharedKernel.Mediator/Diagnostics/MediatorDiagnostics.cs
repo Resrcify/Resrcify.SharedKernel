@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Linq;
 using Resrcify.SharedKernel.Abstractions.Metrics;
+using Resrcify.SharedKernel.Abstractions.Modules;
 using Resrcify.SharedKernel.Results.Primitives;
 
 namespace Resrcify.SharedKernel.Mediator.Diagnostics;
@@ -59,9 +60,17 @@ public static class MediatorDiagnostics
 
     /// <summary>Starts the span of a request; <see langword="null"/> when no trace listener samples it.</summary>
     internal static Activity? StartSend(Type requestType)
+        => StartSend(requestType, module: null);
+
+    /// <summary>The request's span, tagged <c>module</c> with its module's name in an app hosting modules.</summary>
+    internal static Activity? StartSend(
+        Type requestType,
+        string? module)
     {
         var activity = ActivitySource.StartActivity(requestType.Name, ActivityKind.Internal);
         activity?.SetTag("mediator.request.type", requestType.FullName);
+        if (module is not null)
+            activity?.SetTag(ModuleTelemetry.Tag, module);
         return activity;
     }
 
@@ -71,6 +80,15 @@ public static class MediatorDiagnostics
         Type requestType,
         object? response,
         TimeSpan elapsed)
+        => RecordSent(activity, requestType, response, elapsed, module: null);
+
+    /// <summary>Records a request of a module that returned <paramref name="response"/>.</summary>
+    internal static void RecordSent(
+        Activity? activity,
+        Type requestType,
+        object? response,
+        TimeSpan elapsed,
+        string? module)
     {
         if (response is Result { IsFailure: true } failure)
         {
@@ -80,12 +98,12 @@ public static class MediatorDiagnostics
             activity?.SetTag("mediator.error.type", error.Type.ToString());
             if (failure.Errors.Any(e => e.IsTransient()))
                 activity?.SetStatus(ActivityStatusCode.Error, error.Code);
-            RecordDuration(requestType, error.Type.ToString(), elapsed);
+            RecordDuration(requestType, error.Type.ToString(), elapsed, module);
             return;
         }
 
         activity?.SetTag("mediator.outcome", SuccessOutcome);
-        RecordDuration(requestType, SuccessOutcome, elapsed);
+        RecordDuration(requestType, SuccessOutcome, elapsed, module);
     }
 
     /// <summary>
@@ -99,11 +117,21 @@ public static class MediatorDiagnostics
         Exception exception,
         bool cancelledByCaller,
         TimeSpan elapsed)
+        => RecordThrown(activity, requestType, exception, cancelledByCaller, elapsed, module: null);
+
+    /// <summary>Records a request of a module that threw <paramref name="exception"/>.</summary>
+    internal static void RecordThrown(
+        Activity? activity,
+        Type requestType,
+        Exception exception,
+        bool cancelledByCaller,
+        TimeSpan elapsed,
+        string? module)
     {
         if (cancelledByCaller)
         {
             activity?.SetTag("mediator.outcome", CancelledOutcome);
-            RecordDuration(requestType, CancelledOutcome, elapsed);
+            RecordDuration(requestType, CancelledOutcome, elapsed, module);
             return;
         }
 
@@ -114,20 +142,26 @@ public static class MediatorDiagnostics
             activity.SetStatus(ActivityStatusCode.Error, exception.Message);
         }
 
-        RecordDuration(requestType, ExceptionOutcome, elapsed);
+        RecordDuration(requestType, ExceptionOutcome, elapsed, module);
     }
 
-    private static void RecordDuration(Type requestType, string outcome, TimeSpan elapsed)
+    // The module tag only in an app hosting modules: without them, the series are as they were.
+    private static void RecordDuration(
+        Type requestType,
+        string outcome,
+        TimeSpan elapsed,
+        string? module)
     {
         if (!Duration.Enabled)
             return;
 
-        Duration.Record(
-            elapsed.TotalSeconds,
-            new TagList
-            {
-                { "request", requestType.Name },
-                { "outcome", outcome },
-            });
+        var tags = new TagList
+        {
+            { "request", requestType.Name },
+            { "outcome", outcome },
+        };
+        if (module is not null)
+            tags.Add(ModuleTelemetry.Tag, module);
+        Duration.Record(elapsed.TotalSeconds, tags);
     }
 }

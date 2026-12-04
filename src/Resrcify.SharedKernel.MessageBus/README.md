@@ -497,6 +497,12 @@ internal sealed class RankChangedEventHandler(IEventBus eventBus) : IDomainEvent
 `IIntegrationEventHandler<TEvent>` in the assemblies the mediator scans is found, and the input queue subscribes to
 its event when the service starts.
 
+**In an app hosting modules** (5.1.0; the Web package's `AddModules` before `AddMessageBus`, see its README, "Modules"),
+`AddEventHandlers` and `AddScatterGather` register and subscribe the handlers of the listed modules only: a module the
+app doesn't list never consumes its queues. A module's handler handles in a logging scope with the `Module` property. A
+module publishes what others need as integration events from its domain event handlers (through its own outbox), and
+another module consumes them like any service would.
+
 ```csharp
 services.AddMessageBus(bus => bus
     .UseRabbitMq(...)
