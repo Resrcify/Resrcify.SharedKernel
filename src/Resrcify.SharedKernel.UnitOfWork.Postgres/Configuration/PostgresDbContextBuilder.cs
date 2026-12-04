@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
 using Resrcify.SharedKernel.UnitOfWork.Postgres.Outbox;
@@ -34,6 +36,9 @@ public sealed class PostgresDbContextBuilder
 
     /// <summary>The retries, when <see cref="RetryOnFailure"/> was called.</summary>
     internal (int MaxRetryCount, TimeSpan MaxRetryDelay)? Retry { get; private set; }
+
+    /// <summary>The context's default schema, when <see cref="WithDefaultSchema"/> was called.</summary>
+    public string? DefaultSchema { get; private set; }
 
     /// <summary>Reads the connection settings from <paramref name="sectionName"/> instead of <c>Database</c>.</summary>
     public PostgresDbContextBuilder FromSection(string sectionName)
@@ -97,6 +102,21 @@ public sealed class PostgresDbContextBuilder
         return this;
     }
 
+    /// <summary>
+    /// Puts the context in <paramref name="schema"/>: it is the model's default schema (every table not mapped to another
+    /// schema, the outbox's and the sagas' included; set before <c>OnModelCreating</c>, so the context's own
+    /// <c>HasDefaultSchema</c> still wins) and the schema of its migrations history table (<c>__EFMigrationsHistory</c>),
+    /// so contexts sharing one database each migrate on their own. It applies at design time too (a
+    /// <c>PostgresDesignTimeFactory</c> configuring it), so the migrations <c>dotnet ef</c> adds create their tables in
+    /// it. A module's database (<c>AddModuleDatabase</c>) is set up with it.
+    /// </summary>
+    public PostgresDbContextBuilder WithDefaultSchema(string schema)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(schema);
+        DefaultSchema = schema;
+        return this;
+    }
+
     /// <summary>Changes the connection string built from the section (pooling, timeouts, an application name, ...).</summary>
     public PostgresDbContextBuilder ConfigureConnection(Action<NpgsqlConnectionStringBuilder> configure)
     {
@@ -148,9 +168,14 @@ public sealed class PostgresDbContextBuilder
         {
             if (Retry is { } retry)
                 npgsql.EnableRetryOnFailure(retry.MaxRetryCount, retry.MaxRetryDelay, errorCodesToAdd: null);
+            // Before the service's own options, so its MigrationsHistoryTable(...) still wins.
+            if (DefaultSchema is { } schema)
+                npgsql.MigrationsHistoryTable(HistoryRepository.DefaultTableName, schema);
             foreach (var configure in _npgsql)
                 configure(npgsql);
         });
+        if (DefaultSchema is { } defaultSchema)
+            ((IDbContextOptionsBuilderInfrastructure)options).AddOrUpdateExtension(new DefaultSchemaOptionsExtension(defaultSchema));
         foreach (var configure in _dbContext)
             configure(options);
     }

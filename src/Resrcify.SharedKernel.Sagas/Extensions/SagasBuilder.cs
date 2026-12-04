@@ -39,7 +39,10 @@ public sealed class SagasBuilder<TDbContext>
 
     /// <summary>
     /// Registers <typeparamref name="TSaga"/>: a Rebus saga handler for every message type its state machine names,
-    /// on the service's input queue. <typeparamref name="TSaga"/> is resolved from each message's DI scope.
+    /// on the service's input queue. <typeparamref name="TSaga"/> is resolved from each message's DI scope. In an app
+    /// hosting modules, a saga no listed module owns is not registered (a module that isn't listed handles nothing), and
+    /// a saga whose module has its own database (<c>AddModuleDatabase</c>) is stored there: <typeparamref name="TDbContext"/>
+    /// must be that module's context, or this throws.
     /// </summary>
     /// <param name="name">The name its rows, logs and metrics carry; its class name when <see langword="null"/>. Keep it once stored.</param>
     /// <param name="stuckAfter">Its own <see cref="SagaOptions.StuckAfter"/>.</param>
@@ -53,6 +56,8 @@ public sealed class SagasBuilder<TDbContext>
         if (stuckAfter is { } quiet && quiet <= TimeSpan.Zero)
             throw new ArgumentOutOfRangeException(nameof(stuckAfter), stuckAfter, "A saga's StuckAfter must be positive.");
         var sagaName = name ?? typeof(TSaga).Name;
+        if (!ModuleSagas.IsHosted<TSaga, TDbContext>(Services))
+            return this;
 
         // Declarations only (StateMachineSaga.Define): the message types, without the saga's dependencies.
         var definition = ((TSaga)RuntimeHelpers.GetUninitializedObject(typeof(TSaga))).Describe();

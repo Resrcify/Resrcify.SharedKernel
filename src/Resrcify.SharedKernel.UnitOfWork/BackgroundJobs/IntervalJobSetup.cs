@@ -10,7 +10,8 @@ namespace Resrcify.SharedKernel.UnitOfWork.BackgroundJobs;
 
 /// <summary>
 /// Registers a job that runs every so often on a Quartz scheduler: the job, its key (from its type) and a repeating
-/// trigger, in one call instead of a <c>*JobSetup</c> class per job.
+/// trigger, in one call instead of a <c>*JobSetup</c> class per job. In an app hosting modules, a job is scheduled only
+/// when a listed module owns it (a command job: its command), so a module that isn't listed runs no jobs.
 /// </summary>
 /// <example>
 /// <code>
@@ -180,6 +181,10 @@ public static class IntervalJobSetup
         if (startAfter < TimeSpan.Zero)
             throw new ArgumentOutOfRangeException(nameof(startAfter), startAfter, "The first run can't be in the past.");
         var delay = startAfter ?? DefaultStartAfter;
+        // In an app hosting modules, a job no listed module owns is not the app's: it isn't scheduled.
+        if (!ModuleJobs.IsHosted<TJob>(quartz))
+            return quartz;
+
         // The clock the first run is computed from, the container's (as Quartz 4 runs the scheduler on it).
         quartz.Services.TryAddSingleton(TimeProvider.System);
 
