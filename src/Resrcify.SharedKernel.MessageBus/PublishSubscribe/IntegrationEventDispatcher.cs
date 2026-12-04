@@ -14,6 +14,7 @@ using Rebus.Messages;
 using Rebus.Pipeline;
 using Rebus.Transport;
 using Resrcify.SharedKernel.Abstractions.MessageBus;
+using Resrcify.SharedKernel.Abstractions.Modules;
 using Resrcify.SharedKernel.Abstractions.Resilience;
 using Resrcify.SharedKernel.MessageBus.Configuration;
 using Resrcify.SharedKernel.MessageBus.Diagnostics;
@@ -64,6 +65,7 @@ internal sealed partial class IntegrationEventDispatcher<TEvent>(
     where TEvent : class
 {
     private readonly ITransientFailureClassifier? _transientFailures = serviceProvider.GetService<ITransientFailureClassifier>();
+    private readonly ModuleScope? _modules = serviceProvider.GetService<ModuleScope>();
 
     public async Task Handle(TEvent message)
     {
@@ -218,6 +220,7 @@ internal sealed partial class IntegrationEventDispatcher<TEvent>(
 
             var name = types[index].Name;
             var retries = settings.EventRetries;
+            using var moduleScope = BeginModuleScope(types[index]);
             for (var attempt = 1; attempt <= retries.MaxAttempts; attempt++)
             {
                 var failure = await TryHandleAsync(index, message, cancellationToken);
@@ -249,6 +252,15 @@ internal sealed partial class IntegrationEventDispatcher<TEvent>(
         }
         return outcome;
     }
+
+    /// <summary>
+    /// In an app hosting modules, a logging scope naming the module of <paramref name="handlerType"/>
+    /// (<see cref="ModuleTelemetry.LogProperty"/>), around its tries: what it and the dispatcher log about it carry it.
+    /// </summary>
+    private IDisposable? BeginModuleScope(Type handlerType)
+        => _modules?.ModuleOf(handlerType) is { } module
+            ? logger.BeginScope(new Dictionary<string, object?> { [ModuleTelemetry.LogProperty] = module.Name })
+            : null;
 
     /// <summary>
     /// One try, of the handler at <paramref name="index"/> in a DI scope of its own and a Rebus transaction of its own:

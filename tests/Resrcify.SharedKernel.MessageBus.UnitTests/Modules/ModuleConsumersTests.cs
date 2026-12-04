@@ -2,13 +2,18 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Rebus.Handlers;
+using Rebus.Transport.InMem;
 using Resrcify.SharedKernel.Abstractions.MessageBus;
 using Resrcify.SharedKernel.Abstractions.Modules;
 using Resrcify.SharedKernel.Mediator.Extensions;
 using Resrcify.SharedKernel.MessageBus.Extensions;
 using Resrcify.SharedKernel.MessageBus.PublishSubscribe;
+using Resrcify.SharedKernel.MessageBus.UnitTests.Hosting;
 using Resrcify.SharedKernel.MessageBus.UnitTests.Modules.Archive;
 using Resrcify.SharedKernel.MessageBus.UnitTests.Modules.Ledger;
 using Shouldly;
@@ -22,6 +27,32 @@ namespace Resrcify.SharedKernel.MessageBus.UnitTests.Modules;
     Justification = "xUnit analyzer requires test classes to remain public for discovery in this project")]
 public sealed class ModuleConsumersTests
 {
+    [Fact]
+    public async Task AModulesConsumer_RunsInALoggingScopeNamingItsModule()
+    {
+        using var logs = new FakeLoggerProvider();
+        var network = new InMemNetwork();
+        using var subscriber = await InMemoryServices.StartAsync(
+            network,
+            bus => bus.WithInputQueue($"ledger-{Guid.NewGuid():N}").AddEventHandlers(typeof(ModuleConsumersTests).Assembly),
+            services =>
+            {
+                services.AddModuleScope(new ModuleScope([new LedgerModule()]));
+                services.AddSingleton<ILoggerProvider>(logs);
+            });
+        using var publisher = await InMemoryServices.StartAsync(network, _ => { });
+
+        await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(new AccountOpened("a-1"));
+        await InMemoryServices.WaitUntilAsync(() => logs.Collector.GetSnapshot()
+            .Any(entry => entry.Message == LedgerAccountOpenedHandler.Message));
+
+        var line = logs.Collector.GetSnapshot().Single(entry => entry.Message == LedgerAccountOpenedHandler.Message);
+        line.Scopes
+            .OfType<IEnumerable<KeyValuePair<string, object?>>>()
+            .SelectMany(scope => scope)
+            .ShouldContain(new KeyValuePair<string, object?>(ModuleTelemetry.LogProperty, "Ledger"));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

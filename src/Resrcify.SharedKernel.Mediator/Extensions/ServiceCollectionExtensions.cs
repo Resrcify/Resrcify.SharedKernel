@@ -35,12 +35,16 @@ public static class ServiceCollectionExtensions
         var configuration = new MediatorConfiguration();
         configure(configuration);
 
-        // In an app hosting modules: the unit of work of the request's module, and each module's own behaviors after
-        // the app's. Without modules, the behaviors as configured.
+        // In an app hosting modules: the module's logging scope around its requests, the unit of work of the request's
+        // module, and each module's own behaviors after the app's. Without modules, the behaviors as configured.
         var modules = services.FindModuleScope();
         IReadOnlyCollection<OpenBehaviorRegistration> behaviorRegistrations = modules is null
             ? configuration.OpenBehaviorRegistrations
-            : ModuleMediatorRegistration.Behaviors(configuration.OpenBehaviorRegistrations, modules);
+            : ModuleMediatorRegistration.Behaviors(
+                configuration.OpenBehaviorRegistrations,
+                modules,
+                withLogScope: !services.Any(descriptor =>
+                    descriptor.ImplementationType == typeof(ModuleLogScopePipelineBehavior<,>)));
 
         services.RegisterMediatorTypes(configuration.Assemblies, configuration.Includes);
         if (configuration.ScansValidators)

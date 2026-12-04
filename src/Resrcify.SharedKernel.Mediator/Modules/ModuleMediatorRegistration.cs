@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.Extensions.DependencyInjection;
 using Resrcify.SharedKernel.Abstractions.Modules;
 using Resrcify.SharedKernel.Mediator.Behaviors;
 using Resrcify.SharedKernel.Mediator.Configuration;
@@ -18,21 +19,26 @@ internal static class ModuleMediatorRegistration
     };
 
     /// <summary>
-    /// The behaviors to register: the app's own, the unit of work and transaction ones in their module-aware form, then
-    /// each listed module's own behaviors (<see cref="IMediatorModule"/>), module by module in the app's order.
+    /// The behaviors to register: the module log scope first (the outermost, once: <paramref name="withLogScope"/> is
+    /// false when an earlier <c>AddMediator</c> registered it), the app's own, the unit of work and transaction ones in
+    /// their module-aware form, then each listed module's own behaviors (<see cref="IMediatorModule"/>), module by
+    /// module in the app's order.
     /// </summary>
     public static List<OpenBehaviorRegistration> Behaviors(
         IReadOnlyCollection<OpenBehaviorRegistration> configured,
-        ModuleScope modules)
+        ModuleScope modules,
+        bool withLogScope)
     {
         ArgumentNullException.ThrowIfNull(configured);
         ArgumentNullException.ThrowIfNull(modules);
 
-        var behaviors = configured
+        List<OpenBehaviorRegistration> behaviors = withLogScope
+            ? [new OpenBehaviorRegistration(typeof(ModuleLogScopePipelineBehavior<,>), ServiceLifetime.Transient)]
+            : [];
+        behaviors.AddRange(configured
             .Select(registration => ModuleAware.TryGetValue(registration.BehaviorType, out var moduleAware)
                 ? registration with { BehaviorType = moduleAware }
-                : registration)
-            .ToList();
+                : registration));
         foreach (var module in modules.Modules.OfType<IMediatorModule>())
         {
             var own = new ModuleBehaviors();
