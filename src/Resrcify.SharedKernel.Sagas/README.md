@@ -40,6 +40,12 @@ services.AddMessageBus(bus => bus
 services.AddHealthChecks().AddSagas<TournamentDbContext>();
 ```
 
+**In an app hosting modules** (5.1.0, the Web package's `AddModules`): a saga no listed module owns is not registered
+(a module the app doesn't list handles nothing), and the sagas of a module with its own database
+(UnitOfWork.Postgres' `AddModuleDatabase`) are stored in it: `AddSagas<ThatModulesDbContext>`, whose saga tables are
+then in the module's schema; another context throws at registration. `AddSagas` is still called once per bus, so one
+module's database holds the app's sagas.
+
 ## Writing a saga
 
 ```csharp

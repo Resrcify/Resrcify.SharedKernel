@@ -27,6 +27,7 @@
     - [Accepting Resrcify.Identity's tokens](#accepting-resrcifyidentitys-tokens)
     - [API versioning and the OpenAPI documents](#api-versioning-and-the-openapi-documents)
     - [The CORS policy](#the-cors-policy)
+    - [Modules](#modules)
   - [Common issues](#common-issues)
   - [Sample project](#sample-project)
 
@@ -53,6 +54,8 @@
 - `AddResultResilience()`: retries, timeouts and a circuit breaker for an `HttpClient`, retrying what the result
   pattern calls transient.
 - `AddResrcifyJwtBearer(configuration)`: JWT bearer authentication against Resrcify.Identity.
+- `IWebAppModule`, `builder.AddModules(...)`, `endpoints.MapModules()`: an app as a list of modules (see
+  [Modules](#modules)).
 
 ## Prerequisites
 
@@ -583,6 +586,54 @@ A named policy allowing any origin, header and method, without credentials: the 
 the authorization boundary: bearer tokens, which a browser never attaches on its own, guard every non-anonymous route,
 and `AllowAnyOrigin` excludes `AllowCredentials`, so no cookie or credentialed cross-site request rides it. A service
 that restricts its origins registers a policy of its own.
+
+### Modules
+
+An app can be a list of modules (5.1.0, opt-in): each a named set of features owning every type in its namespaces, with
+its registration and its endpoints. The list's order is the only order (registration, the mediator's module behaviors,
+mapping), and a module that isn't listed isn't there at all: the packages read the app's `ModuleScope` and leave its
+handlers, validators, feature steps, endpoints, consumers, jobs and sagas out. Without `AddModules`, nothing changes.
+
+```csharp
+internal sealed class OrdersModule : IWebAppModule, IMediatorModule
+{
+    public string Name => "Orders";
+    public IReadOnlyList<string> Namespaces { get; } = ["Shop.Orders"];   // Shop.Orders.Application, .Infrastructure, ...
+
+    public void Register(IHostApplicationBuilder builder)
+    {
+        builder.AddModuleDatabase<OrdersDbContext>("orders");             // UnitOfWork.Postgres: its own schema and outbox
+        builder.Services.AddOrders();                                     // its own services, validated options
+    }
+
+    public void ConfigureMediator(ModuleBehaviors behaviors)              // optional: behaviors of its own
+        => behaviors.AddOpenBehavior(typeof(OrderAuditPipelineBehavior<,>));
+
+    public void Map(IEndpointRouteBuilder endpoints)
+        => endpoints.MapOrders();
+}
+
+// Program.cs
+var modules = builder.AddModules(new OrdersModule(), new BillingModule());   // the scope first, then each module
+builder.Services.AddMediator(cfg => cfg
+    .RegisterServicesFromAssemblies(modules.Owns, typeof(OrdersModule).Assembly)
+    .AddStandardBehaviors());                                             // UnitOfWork: the request's module's database
+builder.Services.AddMessageBus(bus => bus.UseRabbitMqFromConfiguration().WithInputQueue("shop").AddEventHandlers());
+...
+app.MapModules();                                                         // each module's endpoints, in order
+```
+
+- `AddModules` registers the `ModuleScope` before any module registers, so whatever a module and the packages after it
+  register sees it; call it before `AddMediator` and `AddMessageBus`. It returns the scope (`Owns`, `ModuleOf`).
+- `AddEndpoints` / `MapEndpoints` keep the `IEndpoint`s a listed module owns.
+- A type belongs to the module whose namespace prefix is its namespace or starts it up to a dot (the longest, when they
+  nest). Shared code (a module of no types) and the host's own types belong to no module: give the host's handlers and
+  endpoints a module of their own if it has any.
+- A module reaches another only through its public surface, e.g. `Shop.Orders.Contracts` (its integration events),
+  never its DbContext: `ConventionalModuleTests` (ArchitectureTesting) checks it, and that the container holds only the
+  listed modules' handlers and consumers.
+- Telemetry: a module's requests carry the `module` tag (span, `mediator.request.duration`) and log with a `Module`
+  scope property; a module's database health checks are tagged `module:<name>`.
 
 ## Common issues
 

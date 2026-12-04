@@ -3,6 +3,55 @@
 All notable changes to the Resrcify.SharedKernel packages. Versions follow [Semantic Versioning](https://semver.org/);
 every package in the repository is released together under one version.
 
+## 5.1.0 (2026-12-04)
+
+### Added
+
+- **Modules: one app as a list of modules, across the packages (opt-in).** A module is a named set of features owning
+  every type in its namespaces; an app hosting modules lists them, and the list's order is the only order (no
+  dependency graph). A module that isn't listed is not there: its handlers, endpoints, consumers, jobs and sagas are
+  not registered. Modules reach each other through integration events (the outbox) or another module's public
+  contract, never a shared transaction. **Without modules, every package behaves exactly as in 5.0.0**, and the public
+  API is only added to. How-to: the Web package's README, "Modules".
+  - **Abstractions** (`Resrcify.SharedKernel.Abstractions.Modules`): `IAppModule` (`Name`, `Namespaces`: the
+    namespace prefixes it owns); `ModuleScope`, the app's modules in order (`Modules`, `Owns(Type)`, `ModuleOf(Type)`:
+    the module whose prefix is the type's namespace or starts it up to a dot, the longest one when prefixes nest,
+    `Find(name)`; a name used twice, an empty prefix or one listed by two modules is refused); `AddModuleScope` /
+    `FindModuleScope` on the service collection, where every package reads it; `ModuleTelemetry` (`Tag` = `module`,
+    `LogProperty` = `Module`); `HealthTags.Module(name)` (`module:<name>`). No new package reference.
+  - **Web** (`Resrcify.SharedKernel.Web.Modules`): `IWebAppModule` (an `IAppModule` with `Register(IHostApplicationBuilder)`
+    and `Map(IEndpointRouteBuilder)`); `builder.AddModules(params IWebAppModule[])` registers the scope first, then each
+    module in order, and returns the scope; `endpoints.MapModules()` maps them in the same order. `AddEndpoints` and
+    `MapEndpoints` keep only the `IEndpoint`s a listed module owns (`MapEndpoints` also when the endpoints were added
+    before the modules).
+  - **Mediator**: `cfg.RegisterServicesFromAssemblies(Func<Type, bool> typeFilter, params Assembly[])`: the handlers,
+    feature steps and validators the filter accepts, and the behavior check over their requests only (a host passes
+    `modules.Owns`). `IMediatorModule` (`Resrcify.SharedKernel.Mediator.Modules`): a module's own open behaviors
+    (`ModuleBehaviors.AddOpenBehavior`), added after the app's, module by module in list order, also when the app calls
+    `AddMediator` more than once. In an app hosting modules (the scope registered before `AddMediator`), the
+    unit-of-work and transaction behaviors save through the unit of work of the module that owns the request when it
+    has its own database (the `IUnitOfWork` keyed by the module's name), else the app's single one; a request without
+    either fails naming its module.
+  - **MessageBus**: `AddEventHandlers` and `AddScatterGather` register and subscribe the listed modules' handlers only,
+    so a module that isn't listed never consumes its queues (the scope registered before the scan).
+  - **UnitOfWork + Postgres**: `builder.AddModuleDatabase<TContext>("schema", configureDb?, configureOutbox?)`, called
+    from a module's registration: the context (of the module that owns it) on PostgreSQL with `schema` as its default
+    schema and its migrations history table's, its own outbox and outbox processing, migrations on start, the
+    `postgres-<module>` and `outbox-<module>` health checks (tagged `ready` and `module:<name>`), and its unit of work
+    keyed by the module's name, never the app's single one. `PostgresDbContextBuilder.WithDefaultSchema(schema)` (also
+    without modules, and at design time: the migrations `dotnet ef` adds create their tables in it; the context's own
+    `HasDefaultSchema` still wins). `AddSingleValueObjectConversions(typeFilter, assemblies)` for a module's context.
+    Interval and cron jobs (command jobs: by their command) are scheduled only when a listed module owns them.
+  - **Sagas**: a saga no listed module owns is not registered; one whose module has its own database is stored in it
+    (`AddSagas<ThatModulesContext>`; another context throws at registration). One `AddSagas` per bus still holds.
+  - **Observability**: a module's mediator request carries the `module` tag on its span and on
+    `mediator.request.duration`, and its behaviors and handler log in a scope with the `Module` property (the outermost
+    behavior); a module's integration event handler logs in that scope too; a module's database health checks are
+    tagged with the module.
+  - **ArchitectureTesting**: `ConventionalModuleTests`: a module reaches another only through its public surface
+    (`<module namespace>.Contracts` by default, `PublicSurface`), never references another module's DbContext, and the
+    app's container (`AppServices()`) holds only its modules' handlers and consumers.
+
 ## 5.0.0 (2026-12-01)
 
 ### Breaking changes
