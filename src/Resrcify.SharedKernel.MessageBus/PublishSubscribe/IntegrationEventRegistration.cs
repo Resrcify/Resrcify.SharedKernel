@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Rebus.Handlers;
 using Resrcify.SharedKernel.Abstractions.Mediator;
+using Resrcify.SharedKernel.Abstractions.Modules;
 using Resrcify.SharedKernel.Abstractions.MessageBus;
 using Resrcify.SharedKernel.MessageBus.Configuration;
 
@@ -25,10 +26,13 @@ internal static class IntegrationEventRegistration
     /// </summary>
     internal static void RegisterIntegrationEventHandlers(this IServiceCollection services, IEnumerable<Assembly> assemblies)
     {
+        // In an app hosting modules, its modules' handlers only: a module that isn't listed never consumes.
+        var modules = services.FindModuleScope();
         var types = assemblies
             .Distinct()
             .SelectMany(assembly => assembly.GetTypes())
-            .Where(type => type is { IsClass: true, IsAbstract: false, ContainsGenericParameters: false });
+            .Where(type => type is { IsClass: true, IsAbstract: false, ContainsGenericParameters: false })
+            .Where(type => modules is null || modules.Owns(type));
 
         foreach (var type in types)
             services.RegisterIntegrationEventHandler(type);

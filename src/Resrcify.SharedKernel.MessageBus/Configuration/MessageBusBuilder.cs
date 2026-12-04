@@ -294,7 +294,9 @@ public sealed class MessageBusBuilder
     /// the assemblies the mediator scans (whether <c>AddMediator</c> is called before or after this). It subscribes to
     /// each event by its wire name (its class name, unless <see cref="AddMessage{TMessage}"/> gave it another), on the
     /// service's input queue (<see cref="WithInputQueue"/>): its instances share it, so each event is handled once per
-    /// service. Publishing (<see cref="IEventBus"/>) needs neither this nor an input queue.
+    /// service. Publishing (<see cref="IEventBus"/>) needs neither this nor an input queue. In an app hosting modules
+    /// (their scope registered before the scan: the Web package's <c>AddModules</c> first), only the handlers of its
+    /// listed modules are registered and subscribed: a module that isn't listed never consumes its queues.
     /// </summary>
     /// <param name="additionalAssemblies">Assemblies to scan for handlers besides the mediator's; usually none.</param>
     public MessageBusBuilder AddEventHandlers(params Assembly[] additionalAssemblies)
@@ -410,7 +412,8 @@ public sealed class MessageBusBuilder
     /// handlers are found in the assemblies the mediator scans, whether <c>AddMediator</c> is called before
     /// or after this, and their events are put in the outbox's scatter-gather lane. Needs the mediator and,
     /// for durability, the outbox (<c>AddOutboxProcessing</c>, or <c>AddOutboxLanes</c> next to a directly
-    /// registered outbox job).
+    /// registered outbox job). In an app hosting modules (their scope registered before the scan), only its listed
+    /// modules' handlers.
     /// </summary>
     /// <param name="additionalAssemblies">Assemblies to scan for handlers besides the mediator's; usually none.</param>
     public MessageBusBuilder AddScatterGather(params Assembly[] additionalAssemblies)
