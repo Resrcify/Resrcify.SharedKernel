@@ -641,6 +641,42 @@ In an app hosting modules (5.1.0; the Web package's `builder.AddModules(...)` re
   fails, naming its module. Modules never share a transaction: one module's command saves its own database, and tells
   the others through integration events (its outbox).
 - **The module on telemetry:** the `module` tag and the `Module` log scope (above).
+- **Behaviors placed by name among the standard ones (5.2.0, opt-in):** a module implementing
+  `IMediatorPipelineModule` asks for the standard behaviors its requests need and places its own between them, in
+  `ConfigurePipeline(ModulePipeline pipeline)`; the app calls `cfg.AddModuleStandardBehaviors(modules)` in place of
+  `cfg.AddStandardBehaviors()`. Logging and Validation always run; a standard behavior no module `Use`s is left out;
+  each module adds its part in the list's order, so behaviors placed at one anchor run in the modules' order. The
+  log scope, the module-aware unit of work and each `IMediatorModule`'s appended behaviors are as above.
+
+```csharp
+internal sealed class GameCallsModule : IWebAppModule, IMediatorPipelineModule
+{
+    public void ConfigurePipeline(ModulePipeline pipeline)
+        => pipeline
+            .Use(StandardBehavior.NonConcurrent)
+            .Use(StandardBehavior.Caching)
+            .InsertAfter(StandardBehavior.Validation, typeof(GuestAuthPipelineBehavior<,>))
+            .InsertAfter(StandardBehavior.NonConcurrent, typeof(ClientVersionPipelineBehavior<,>));
+    ...
+}
+
+internal sealed class DatabaseModule : IWebAppModule, IMediatorPipelineModule
+{
+    public void ConfigurePipeline(ModulePipeline pipeline)
+        => pipeline.Use(StandardBehavior.UnitOfWork);                     // every command saves
+    ...
+}
+
+var modules = builder.AddModules(new GameCallsModule(), new DatabaseModule());
+builder.Services.AddMediator(cfg => cfg
+    .RegisterServicesFromAssemblies(modules.Owns, typeof(GameCallsModule).Assembly)
+    .AddModuleStandardBehaviors(modules));
+// Logging → Validation → GuestAuth → NonConcurrent → ClientVersion → UnitOfWork → Caching
+// (with the module log scope outermost and the module-aware unit of work)
+```
+
+  A composition without a scope (a tool's or a test's container) builds the `ModulePipeline` itself and passes
+  `cfg.AddStandardBehaviors(pipeline.Apply)`; `ModuleScope.IsWithin(type, features)` is its scan filter.
 
 ## How it works internally
 

@@ -109,6 +109,38 @@ public sealed class ModuleScopeTests
     public void ANullModule_IsRefused()
         => Should.Throw<ArgumentException>(() => new ModuleScope([Orders, null!]));
 
+    [Theory]
+    [InlineData("Shop.Orders", true)]
+    [InlineData("Shop.Orders.Features.Place", true)]
+    [InlineData("Shop.Payments.Cards", true)]
+    [InlineData("Shop.OrdersArchive", false)]
+    [InlineData("Shop", false)]
+    [InlineData("Other.Shop.Orders", false)]
+    public void IsWithin_IsTheScopesRule_WithoutAScope(
+        string typeNamespace,
+        bool expected)
+    {
+        string[] namespaces = ["Shop.Orders", "Shop.Payments"];
+
+        ModuleScope.IsWithin(TypeIn(typeNamespace), namespaces).ShouldBe(expected);
+        new ModuleScope([new TestModule("Shop", namespaces)]).Owns(TypeIn(typeNamespace)).ShouldBe(expected);
+    }
+
+    [Fact]
+    public void IsWithin_IsFalse_ForATypeWithoutANamespace_OrNoPrefixes_OrAnEmptyOne()
+    {
+        ModuleScope.IsWithin(new NamespacedType(null), ["Shop.Orders"]).ShouldBeFalse();
+        ModuleScope.IsWithin(TypeIn("Shop.Orders"), []).ShouldBeFalse();
+        ModuleScope.IsWithin(TypeIn("Shop.Orders"), [""]).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IsWithin_RefusesNulls()
+    {
+        Should.Throw<ArgumentNullException>(() => ModuleScope.IsWithin(null!, ["Shop.Orders"]));
+        Should.Throw<ArgumentNullException>(() => ModuleScope.IsWithin(typeof(ModuleScopeTests), null!));
+    }
+
     private static NamespacedType TypeIn(string typeNamespace)
         => new NamespacedType(typeNamespace);
 

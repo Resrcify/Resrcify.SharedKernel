@@ -3,6 +3,32 @@
 All notable changes to the Resrcify.SharedKernel packages. Versions follow [Semantic Versioning](https://semver.org/);
 every package in the repository is released together under one version.
 
+## 5.2.0 (unreleased)
+
+### Added
+
+- **Modules: a module's own endpoints, its behaviors among the standard ones, its telemetry (opt-in).** Three hooks
+  an app hosting modules had to write itself, and the namespace rule without a scope. Only added to: an app that uses
+  none of them builds and behaves exactly as with 5.1.0. How-to: the Web package's README, "Modules".
+  - **Web** (`Resrcify.SharedKernel.Web.Modules.ModuleEndpointExtensions`): `services.AddModuleEndpoints(module,
+    assemblies)` registers the `IEndpoint`s of the assemblies that `module` owns (its owner in the app's
+    `ModuleScope`; without a scope, within its namespaces), and `endpoints.MapModuleEndpoints(module)` maps the
+    registered ones it owns into the builder given, so a module's `Map` can put all of its routes in a group (a prefix,
+    or `RequireAuthorization(policy)` for every one) without listing them. Both refuse a module the app doesn't list.
+  - **Mediator** (`Resrcify.SharedKernel.Mediator.Modules`): `IMediatorPipelineModule` (`ConfigurePipeline(ModulePipeline)`)
+    and `ModulePipeline` (`Use(StandardBehavior)`, `InsertAfter` / `InsertBefore(StandardBehavior, params Type[])`,
+    `Apply(StandardBehaviorsOptions)`): a module asks for the standard behaviors its requests need and places its own
+    by name among them; `cfg.AddModuleStandardBehaviors(ModuleScope)` adds the standard set as the listed modules ask,
+    in their order, Logging and Validation always, a standard behavior no module uses left out. `IMediatorModule`
+    (appended behaviors) is unchanged; a module can be both. A composition without a scope passes
+    `cfg.AddStandardBehaviors(pipeline.Apply)`.
+  - **Observability** (`Resrcify.SharedKernel.Observability.Modules`): `ITelemetryModule`
+    (`ConfigureTelemetry(ServiceTelemetryOptions)`): `AddServiceTelemetry` asks each listed one, in the app's order,
+    after the app's own `configure` (the modules registered before it). The package now references
+    `Resrcify.SharedKernel.Abstractions` (same version).
+  - **Abstractions**: `ModuleScope.IsWithin(Type, IEnumerable<string>)`, the scope's namespace rule (the prefix, or
+    below it up to a dot) for a composition without a scope, e.g. a tool's or a test's mediator scan filter.
+
 ## 5.1.0 (2026-12-04)
 
 ### Added

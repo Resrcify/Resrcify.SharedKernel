@@ -40,6 +40,12 @@
     <ProjectReference Include="..\Resrcify.SharedKernel.Results\Resrcify.SharedKernel.Results.csproj" />
   </ItemGroup>
 
+  <!-- The app's modules (ModuleScope, 5.2.0): AddServiceTelemetry asks each ITelemetryModule for its part. Abstractions
+       references nothing but Results and the shared framework. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Resrcify.SharedKernel.Abstractions\Resrcify.SharedKernel.Abstractions.csproj" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Resrcify.SharedKernel.Observability.UnitTests" />
   </ItemGroup>

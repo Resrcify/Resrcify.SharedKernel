@@ -113,7 +113,7 @@ public sealed class StandardBehaviorsOptions
     // The standard behaviors are IPipelineBehaviors; the runtime runs the request behaviors (IRequestPipelineBehavior)
     // inside all of them and the ValueTask ones only for ValueTask handlers, so such a type would land elsewhere than
     // asked, silently.
-    private static void EnsureRunsAmongTheStandardBehaviors(Type behaviorType)
+    internal static void EnsureRunsAmongTheStandardBehaviors(Type behaviorType)
     {
         var runsAmongThem = behaviorType
             .GetInterfaces()
@@ -145,7 +145,7 @@ public sealed class StandardBehaviorsOptions
             _ => throw new ArgumentOutOfRangeException(nameof(behavior), behavior, "Not a standard behavior."),
         };
 
-    private static void ValidateStandardBehavior(StandardBehavior behavior)
+    internal static void ValidateStandardBehavior(StandardBehavior behavior)
     {
         if (!Enum.IsDefined(behavior))
             throw new ArgumentOutOfRangeException(nameof(behavior), behavior, "Not a standard behavior.");
