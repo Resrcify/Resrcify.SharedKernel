@@ -43,6 +43,23 @@ carries the `module` tag on its span and on `mediator.request.duration`; its beh
 integration event handler log in a logging scope whose `Module` property Serilog writes on every line; a module's
 database health checks are tagged `module:<name>`. Nothing to configure.
 
+A module with a part in the telemetry of its own (5.2.0, opt-in: a meter, a tracing source, a log filter, an
+instrumentation) implements `ITelemetryModule` (`Resrcify.SharedKernel.Observability.Modules`):
+`AddServiceTelemetry` asks each listed one, in the app's order, after the app's own `configure`, so the host needs no
+loop. The modules are read when `AddServiceTelemetry` runs: call it after `AddModules`.
+
+```csharp
+internal sealed class CacheModule : IWebAppModule, ITelemetryModule
+{
+    public void ConfigureTelemetry(ServiceTelemetryOptions telemetry)
+        => telemetry.ConfigureTracing += tracing => tracing.AddRedisInstrumentation();
+    ...
+}
+
+builder.AddModules(new CacheModule(), ...);
+builder.Services.AddServiceTelemetry("shop", builder.Configuration);
+```
+
 `app.MapServiceMetrics(path = "/metrics")` maps the Prometheus scrape endpoint, open to anonymous callers whatever the
 authorization fallback policy.
 

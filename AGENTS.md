@@ -27,8 +27,9 @@ domain-driven design primitives, result handling, messaging behaviors, repositor
 - Prefer behavior implemented once in the shared kernel over duplicate logic in downstream apps.
 - Modules (5.1.0) are opt-in: the app's `ModuleScope` (`Abstractions/Modules`) is read from the service collection
   (`FindModuleScope()`) while registering, or resolved at run time, and with none registered a package behaves exactly as
-  without modules. A package's module hook (`IWebAppModule`, `IMediatorModule`) lives in that package; a type belongs to a
-  module by its namespace (`ModuleScope.ModuleOf`).
+  without modules. A package's module hook (`IWebAppModule`, `IMediatorModule`; 5.2.0: `IMediatorPipelineModule`,
+  `ITelemetryModule`) lives in that package; a type belongs to a module by its namespace (`ModuleScope.ModuleOf`;
+  without a scope, `ModuleScope.IsWithin`).
 - Validation, result handling, and pipeline behaviors should remain framework-agnostic where possible.
 
 ## Editing guidance

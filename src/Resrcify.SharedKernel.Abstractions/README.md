@@ -46,8 +46,9 @@ It exists to keep dependency direction explicit and prevent circular references 
       time, resolve `ModuleScope`), where every package reads it: the mediator's scan and its unit of work, the endpoint
       scan, the bus' consumers, the jobs, the sagas, a module's database. `ModuleTelemetry` names the `module` tag and the
       `Module` log property; `HealthTags.Module(name)` the `module:<name>` health check tag. The hooks a module has
-      come with the packages: `IWebAppModule` (Web), `IMediatorModule` (Mediator). How-to: the Web package's README,
-      "Modules".
+      come with the packages: `IWebAppModule` (Web), `IMediatorModule` and `IMediatorPipelineModule` (Mediator, the
+      latter 5.2.0), `ITelemetryModule` (Observability, 5.2.0). `ModuleScope.IsWithin(type, namespaces)` (5.2.0) is the
+      scope's namespace rule without a scope. How-to: the Web package's README, "Modules".
 - Interfaces/contracts only, but for the resilience registration and its default classifier, and the duration buckets. (Some interfaces carry a
   default: `ISingleValueObject`'s static `FromPersisted` is `Create(value).Value` unless the value object implements
   it; `IIdempotentRequest.IdempotencyScope` and `INonConcurrentRequest.ConcurrencyKey` are `null` unless the request

@@ -635,6 +635,62 @@ app.MapModules();                                                         // eac
 - Telemetry: a module's requests carry the `module` tag (span, `mediator.request.duration`) and log with a `Module`
   scope property; a module's database health checks are tagged `module:<name>`.
 
+#### A module's own endpoints, its behaviors among the standard ones, its telemetry (5.2.0, opt-in)
+
+A module can register and map its endpoints itself, e.g. to put all of its routes behind a policy in one image and not
+in another; place its mediator behaviors between the standard ones; and add its part to the app's telemetry. Each is
+an opt-in hook; an app that uses none of them behaves as with 5.1.0.
+
+```csharp
+internal sealed class GameCallsModule(Action<AuthorizationPolicyBuilder>? policy = null)
+    : IWebAppModule, IMediatorPipelineModule, ITelemetryModule
+{
+    public string Name => "GameCalls";
+    public IReadOnlyList<string> Namespaces { get; } = ["Shop.GameCalls"];
+
+    public void Register(IHostApplicationBuilder builder)
+        => builder.Services.AddModuleEndpoints(this, typeof(GameCallsModule).Assembly);   // its IEndpoints only
+
+    public void ConfigurePipeline(ModulePipeline pipeline)                // Mediator: placed by name
+        => pipeline
+            .Use(StandardBehavior.NonConcurrent)
+            .InsertAfter(StandardBehavior.Validation, typeof(GuestAuthPipelineBehavior<,>));
+
+    public void ConfigureTelemetry(ServiceTelemetryOptions telemetry)     // Observability: its meter
+        => telemetry.Meters.Add(GameCallsMetrics.MeterName);
+
+    public void Map(IEndpointRouteBuilder endpoints)
+    {
+        if (policy is null)
+        {
+            endpoints.MapModuleEndpoints(this);
+            return;
+        }
+
+        var group = endpoints.MapGroup(string.Empty);                     // no prefix: every route requires the policy
+        group.RequireAuthorization(policy);
+        group.MapModuleEndpoints(this);
+    }
+}
+
+// Program.cs
+var modules = builder.AddModules(new GameCallsModule(admins), new UsersModule());
+builder.Services.AddMediator(cfg => cfg
+    .RegisterServicesFromAssemblies(modules.Owns, typeof(GameCallsModule).Assembly)
+    .AddModuleStandardBehaviors(modules));                                 // Logging, Validation + what the modules use
+builder.Services.AddServiceTelemetry("shop", builder.Configuration);       // asks each ITelemetryModule, after AddModules
+```
+
+- `services.AddModuleEndpoints(module, assemblies)` registers the `IEndpoint`s of the assemblies that the module owns
+  (by the app's scope; without one, by the module's namespaces), and `endpoints.MapModuleEndpoints(module)` maps the
+  registered ones it owns into the builder given: the app, or a group (a prefix, a policy for all of them). Both refuse
+  a module the app doesn't list. Registered module by module, the endpoints keep the modules' order.
+- `IMediatorPipelineModule` (Mediator) and `cfg.AddModuleStandardBehaviors(modules)`: see the Mediator package's README,
+  "Modules". `ITelemetryModule` (Observability): see its README.
+- `ModuleScope.IsWithin(type, namespaces)` (Abstractions) is the scope's rule without a scope, for a tool's or a test's
+  container holding some modules' features
+  (`cfg.RegisterServicesFromAssemblies(type => ModuleScope.IsWithin(type, features), assembly)`).
+
 ## Common issues
 
 - If response serialization differs between minimal APIs and controllers, ensure both `JsonOptions` and MVC JSON options are configured.

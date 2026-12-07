@@ -9,8 +9,10 @@ using OpenTelemetry.Exporter;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
+using Resrcify.SharedKernel.Abstractions.Modules;
 using Resrcify.SharedKernel.Observability.Configuration;
 using Resrcify.SharedKernel.Observability.Logging;
+using Resrcify.SharedKernel.Observability.Modules;
 using Serilog;
 using Serilog.Debugging;
 
@@ -30,7 +32,9 @@ public static class ServiceTelemetryServiceCollectionExtensions
     /// <c>Observability:OtlpEndpoint</c> is set, and Serilog from the <c>Serilog</c> section with every event carrying
     /// its <c>TraceId</c> and <c>SpanId</c> (no <c>Serilog.Enrichers.Span</c> / <c>"WithSpan"</c> needed) and
     /// destructuring bounded (4 levels, 20 items, 1,024 characters). Npgsql's spans are traced too. Each part can be
-    /// turned off, and more sources, meters or anything else added, through <paramref name="configure"/>.
+    /// turned off, and more sources, meters or anything else added, through <paramref name="configure"/>. In an app
+    /// hosting modules (their scope registered before this call), each listed <see cref="ITelemetryModule"/> then adds
+    /// its own part, in the app's order.
     /// </summary>
     /// <param name="services">The service collection.</param>
     /// <param name="serviceName">The service's name on its traces and metrics (<c>service.name</c>), e.g. <c>"shardmanagement"</c>.</param>
@@ -51,6 +55,8 @@ public static class ServiceTelemetryServiceCollectionExtensions
 
         var options = new ServiceTelemetryOptions();
         configure?.Invoke(options);
+        // In an app hosting modules (registered before this call): each module's own part, in the app's order.
+        ConfigureModules(services, options);
 
         // Read by the tracing filter below and by UseServiceRequestLogging, so both leave out the same requests.
         var untraced = new UntracedRequests(options.UntracedPaths);
@@ -72,6 +78,18 @@ public static class ServiceTelemetryServiceCollectionExtensions
             AddOpenTelemetry(services, serviceName, section.Get<ObservabilityOptions>(), options, untraced);
 
         return services;
+    }
+
+    private static void ConfigureModules(
+        IServiceCollection services,
+        ServiceTelemetryOptions options)
+    {
+        var modules = services.FindModuleScope();
+        if (modules is null)
+            return;
+
+        foreach (var module in modules.Modules.OfType<ITelemetryModule>())
+            module.ConfigureTelemetry(options);
     }
 
     private static void AddSerilog(

@@ -59,6 +59,28 @@ public sealed class ModuleScope
         return Modules.FirstOrDefault(module => string.Equals(module.Name, name, StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// Whether <paramref name="type"/>'s namespace is one of <paramref name="namespaces"/>, or below one (the start of it
+    /// up to a dot): the rule a scope owns a type by (<see cref="ModuleOf"/>), for a composition that has no scope, e.g.
+    /// a tool's or a test's container holding some modules' features
+    /// (<c>cfg.RegisterServicesFromAssemblies(type =&gt; ModuleScope.IsWithin(type, features), assembly)</c>).
+    /// </summary>
+    /// <remarks>
+    /// Unlike a scope, it doesn't check the prefixes (an empty one is within no namespace) and doesn't tell nested
+    /// prefixes apart: a type below any of them is within.
+    /// </remarks>
+    public static bool IsWithin(
+        Type type,
+        IEnumerable<string> namespaces)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(namespaces);
+
+        var name = type.Namespace;
+        return name is not null
+            && namespaces.Any(prefix => !string.IsNullOrEmpty(prefix) && IsWithinPrefix(name, prefix));
+    }
+
     private IAppModule? FindOwner(Type type)
     {
         var name = type.Namespace;
@@ -67,14 +89,14 @@ public sealed class ModuleScope
 
         foreach (var (prefix, module) in _prefixes)
         {
-            if (IsWithin(name, prefix))
+            if (IsWithinPrefix(name, prefix))
                 return module;
         }
 
         return null;
     }
 
-    private static bool IsWithin(
+    private static bool IsWithinPrefix(
         string name,
         string prefix)
         => name.Length == prefix.Length

@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Resrcify.SharedKernel.Abstractions.Mediator;
+using Resrcify.SharedKernel.Abstractions.Modules;
 using Resrcify.SharedKernel.Mediator.Behaviors;
+using Resrcify.SharedKernel.Mediator.Modules;
 using Resrcify.SharedKernel.Mediator.Publishing;
 
 namespace Resrcify.SharedKernel.Mediator.Configuration;
@@ -162,6 +165,29 @@ public sealed class MediatorConfiguration
             AddOpenBehavior(behaviorType);
 
         return this;
+    }
+
+    /// <summary>
+    /// <see cref="AddStandardBehaviors"/> as the app's modules ask for it: Logging and Validation, the standard behaviors
+    /// a module uses (the others left out), and each module's own behaviors placed among them, module by module in the
+    /// app's order (each <see cref="IMediatorPipelineModule"/> of <paramref name="modules"/>,
+    /// <see cref="IMediatorPipelineModule.ConfigurePipeline"/>). Modules without that hook add nothing.
+    /// </summary>
+    /// <remarks>
+    /// As with <see cref="AddStandardBehaviors"/>, an app hosting modules (the scope registered before
+    /// <c>AddMediator</c>) gets the module log scope outermost and the unit of work of the request's module, and each
+    /// <see cref="IMediatorModule"/>'s behaviors after these. A composition without a scope builds a
+    /// <see cref="ModulePipeline"/> itself and passes <c>pipeline.Apply</c> to <see cref="AddStandardBehaviors"/>.
+    /// </remarks>
+    public MediatorConfiguration AddModuleStandardBehaviors(ModuleScope modules)
+    {
+        ArgumentNullException.ThrowIfNull(modules);
+
+        var pipeline = new ModulePipeline();
+        foreach (var module in modules.Modules.OfType<IMediatorPipelineModule>())
+            module.ConfigurePipeline(pipeline);
+
+        return AddStandardBehaviors(pipeline.Apply);
     }
 
     /// <summary>Sets how <see cref="LoggingPipelineBehavior{TRequest, TResponse}"/> logs.</summary>

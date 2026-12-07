@@ -39,7 +39,10 @@ Release notes, including what each major version breaks and how to upgrade: [CHA
       admin endpoints of the message bus' error queue and of the outbox)
 - Modules (5.1.0, opt-in): one app as a list of modules across the packages (`IAppModule` and `ModuleScope` in
   Abstractions, `AddModules` / `MapModules` in Web, the mediator's scan filter and module behaviors, a module's own
-  database, the `module` tag on telemetry, `ConventionalModuleTests`). How-to: the Web package's README, "Modules".
+  database, the `module` tag on telemetry, `ConventionalModuleTests`); since 5.2.0 a module's own endpoints
+  (`AddModuleEndpoints` / `MapModuleEndpoints`), its behaviors placed among the standard ones (`IMediatorPipelineModule`,
+  `AddModuleStandardBehaviors`) and its part in the telemetry (`ITelemetryModule`). How-to: the Web package's README,
+  "Modules".
 - Unit-test projects under `tests/` for each source module.
 - Benchmark suite in `tests/Resrcify.SharedKernel.PerformanceTests`.
 - Runnable sample in `samples/Resrcify.SharedKernel.WebApiExample`.
