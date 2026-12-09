@@ -492,4 +492,24 @@ public class HttpResponseMessageExtensionsTests
                 Encoding.UTF8,
                 "application/problem+json")
         };
+
+    [Fact]
+    public void CreateJsonOptions_ShouldBeANewCopyEachTime_ThatACallerCanAddTo()
+    {
+        var first = HttpResponseMessageExtensions.CreateJsonOptions();
+        _ = JsonSerializer.Serialize(ErrorType.NotFound, first);
+
+        var second = HttpResponseMessageExtensions.CreateJsonOptions();
+        second.Converters.Insert(0, new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
+
+        second.ShouldNotBeSameAs(first);
+        first.IsReadOnly.ShouldBeTrue();
+        second.IsReadOnly.ShouldBeFalse();
+        JsonSerializer.Serialize(ErrorType.NotFound, second).ShouldBe("\"notFound\"");
+    }
+
+    [Fact]
+    public void CreateJsonOptions_ShouldReadAnErrorTypeThisVersionDoesNotKnow_AsAFailure()
+        => JsonSerializer.Deserialize<ErrorType>("\"Throttled\"", HttpResponseMessageExtensions.CreateJsonOptions())
+            .ShouldBe(ErrorType.Failure);
 }

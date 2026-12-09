@@ -21,15 +21,25 @@ namespace Resrcify.SharedKernel.Web.Extensions;
 /// </summary>
 public static class HttpResponseMessageExtensions
 {
-    private static readonly JsonSerializerOptions _options = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        NumberHandling = JsonNumberHandling.AllowReadingFromString,
-        PropertyNameCaseInsensitive = true,
-        AllowTrailingCommas = true,
-        // An error type this version doesn't know (a newer service's) reads as a Failure instead of failing the read.
-        Converters = { new ErrorTypeJsonConverter(), new JsonStringEnumConverter() }
-    };
+    private static readonly JsonSerializerOptions _options = CreateJsonOptions();
+
+    /// <summary>
+    /// A new copy of the options <c>ToResultAsync</c> reads an answer's body with when given none: camelCase names read
+    /// in any case, numbers also from strings, trailing commas, enums by name or number, and an <c>ErrorType</c> this
+    /// version doesn't know read as a <c>Failure</c>. A client that reads with options of its own starts from these and
+    /// adds to them; a converter it inserts first wins over the enum converter
+    /// (<c>options.Converters.Insert(0, new TolerantEnumConverterFactory())</c>).
+    /// </summary>
+    public static JsonSerializerOptions CreateJsonOptions()
+        => new()
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            NumberHandling = JsonNumberHandling.AllowReadingFromString,
+            PropertyNameCaseInsensitive = true,
+            AllowTrailingCommas = true,
+            // An error type this version doesn't know (a newer service's) reads as a Failure instead of failing the read.
+            Converters = { new ErrorTypeJsonConverter(), new JsonStringEnumConverter() }
+        };
 
     public static async Task<Result<T>> ToResultAsync<T>(
         this HttpResponseMessage response,
