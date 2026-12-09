@@ -56,7 +56,7 @@ It exists to keep dependency direction explicit and prevent circular references 
 
 ## Prerequisites
 
-- .NET 10 SDK.
+- .NET 11 SDK.
 
 ## Install
 

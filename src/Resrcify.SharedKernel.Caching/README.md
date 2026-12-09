@@ -35,7 +35,7 @@
 
 ## Prerequisites
 
-- .NET 10 SDK.
+- .NET 11 SDK.
 - A configured `IDistributedCache` provider (memory, Redis, SQL Server, etc.).
 
 ## Install

@@ -57,12 +57,14 @@ RabbitMQ in Testcontainers, and a host fixture that runs a service's `Program` i
   mediator handled, awaitable, and a request made to throw as if its handler had.
 - `PostgresContainerFixture.DatabaseSettings()`, `RabbitMqContainerFixture.MessageBusSettings()`: the `Database:*` and
   `MessageBus:*` settings for a host the test builds itself.
+- `AddIsolatedDatabaseAsync(postgres, create)` (`Fixtures/`): a database of the host's own, made by the test and named
+  in the host's configuration.
 - With Resrcify.SharedKernel.MessageBus.Testing (which this references): `PublishedEventListener`, a subscriber to
   the integration events a service publishes on a real broker.
 
 ## Prerequisites
 
-- .NET 10 SDK and Docker on the machine running the tests.
+- .NET 11 SDK and Docker on the machine running the tests.
 
 ## Install
 
@@ -442,6 +444,25 @@ needs a type of its own (`public ShardPostgres() => Database = "ShardDb";`). Bot
 runs: leave `Image` alone (a test on another version proves less), and try another version for a whole run with
 `RESRCIFY_TEST_POSTGRES_IMAGE` / `RESRCIFY_TEST_RABBITMQ_IMAGE`. `Configure` (a subclass) still sets any other builder
 option.
+
+A host the test builds itself over a database of its own (one the test makes, migrates and disposes) gets both in
+one call: `AddIsolatedDatabaseAsync` names a fresh database, has the test make it under that name, and writes the
+`Database:*` settings naming it.
+
+```csharp
+var builder = WebApplication.CreateBuilder();
+var database = await builder.Configuration.AddIsolatedDatabaseAsync(
+    postgres,
+    name => IsolatedServiceDatabase.CreateAsync(postgres, name));
+// ... the host's services
+var app = builder.Build();
+await app.StartAsync();
+return new EndpointHost(app, database); // disposes the database with the app
+```
+
+Configuring the host from the database instead (`postgres.DatabaseSettings(database.Name)` after the database is made)
+works the same, but CA2000 then reports the disposable database as never disposed, though the host owns it; the call
+above passes the analyzer with warnings as errors.
 
 ### A production-like broker
 

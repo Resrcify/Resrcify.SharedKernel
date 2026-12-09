@@ -64,7 +64,7 @@ The contracts live in `Resrcify.SharedKernel.Abstractions.Mediator`, so the Doma
 
 ## Prerequisites
 
-- .NET 10 SDK (current target is `net10.0`).
+- .NET 11 SDK (current target is `net11.0`).
 - Dependency injection via `Microsoft.Extensions.DependencyInjection`.
 - `FluentValidation` (the validation behavior and the validator scan) and `Microsoft.Extensions.Logging` (the
   behaviors' logging) come with the package, at least at the versions it was built against: the Application project
@@ -366,44 +366,50 @@ on no sender, mediator or handler, and no handler takes another handler.
 
 ## Pipeline Behaviors
 
-The package includes the following built-in behaviors in `src/Resrcify.SharedKernel.Mediator/Behaviors`:
+The package includes the following built-in behaviors in `src/Resrcify.SharedKernel.Mediator/Behaviors`. Each takes any
+response that is a result: `Result`, `Result<T>`, `Outcome<T, TError>`, or a result type of the service's own that
+implements `IResultState<TSelf>`. A behavior that answers without the handler (a validation failure, a refused save)
+makes its failure with `TResponse.FromFailure(failure)` (Results' `IResultState<TSelf>`), not by reflection. A
+service's own generic behavior constrains the same way: `where TResponse : IResultState<TResponse>` (it was
+`where TResponse : Result` up to 5.x).
+
 
 - `LoggingPipelineBehavior<TRequest, TResponse>`
     - Logs start/end and execution time, a failure (`Warning` when another try may pass, else `Information`), an
       exception (`Error`, from an exception filter: the caller gets it unchanged), and a slow request (`Warning`; see
       [Logging options](#logging-options)).
-    - Constraint: `TResponse : Result`.
+    - Constraint: `TResponse : IResultState<TResponse>`.
 - `ValidationPipelineBehavior<TRequest, TResponse>`
     - Runs the request's `FluentValidation.IValidator<TRequest>`s one at a time (they often share a scoped DbContext) and returns a validation `Result` failure when invalid.
     - The validators are registered by `RegisterServicesFromAssemblies` (see [Registration phase](#registration-phase)):
       no `AddValidatorsFromAssembly` needed.
-    - Constraint: `TResponse : Result`.
+    - Constraint: `TResponse : IResultState<TResponse>`.
 - `IdempotencyPipelineBehavior<TRequest, TResponse>`
     - Answers an `IIdempotentRequest` sent again with its `IdempotencyKey` with the first one's result instead of
       handling it again (see [Idempotent requests](#idempotent-requests)).
-    - Constraint: `TRequest : IIdempotentRequest`, `TResponse : Result`.
+    - Constraint: `TRequest : IIdempotentRequest`, `TResponse : IResultState<TResponse>`.
 - `NonConcurrentPipelineBehavior<TRequest, TResponse>`
     - Handles an `INonConcurrentRequest` one at a time per request type and `ConcurrencyKey`: another waits until it
       has finished, then is handled itself (see [Non-concurrent requests](#non-concurrent-requests)).
-    - Constraint: `TRequest : INonConcurrentRequest`, `TResponse : Result`.
+    - Constraint: `TRequest : INonConcurrentRequest`, `TResponse : IResultState<TResponse>`.
 - `CachingPipelineBehavior<TRequest, TResponse>`
     - Uses `ICachingService` and `ICachingQuery` (`CacheKey`, `Expiration`). A successful result is cached for `Expiration` from the time it was cached (an absolute expiry: reads don't extend it).
-    - Constraint: `TRequest : ICachingQuery`, `TResponse : Result`.
+    - Constraint: `TRequest : ICachingQuery`, `TResponse : IResultState<TResponse>`.
 - `TransactionPipelineBehavior<TRequest, TResponse>`
     - Wraps command execution in unit-of-work transaction, at the command's `IsolationLevel` (read committed when
       `null`) and `CommandTimeout` (the DbContext's own when `null`).
-    - Constraint: `TRequest : ITransactionalCommand`, `TResponse : Result`.
+    - Constraint: `TRequest : ITransactionalCommand`, `TResponse : IResultState<TResponse>`.
 - `UnitOfWorkPipelineBehavior<TRequest, TResponse>`
     - Calls `IUnitOfWork.CompleteAsync` on successful command result. Runs the command through
       `IUnitOfWork.ExecuteAsync`, so when it fails (or its save is refused, or it throws) what it changed is undone in
       the change tracker and a later save in the scope doesn't save half of it.
     - With `cfg.ConfigureUnitOfWork(uow => uow.ReturnPersistenceFailures = true)`, saves with
-      `IUnitOfWork.TryCompleteAsync` instead and returns its failure as the command's result (`ResultFactory.Failure`):
+      `IUnitOfWork.TryCompleteAsync` instead and returns its failure as the command's result (`TResponse.FromFailure`):
       a concurrency conflict, a duplicate or a foreign-key violation is a `Conflict` (409), a not-null or check
       violation or a string too long for its column a `Validation` error (400), a serialization failure or a deadlock
       outside a transaction a transient `Failure`; anything else still throws. Off by default. See
       [Unit-of-work options](#unit-of-work-options).
-    - Constraint: `TRequest : IBaseCommand`, `TResponse : Result`.
+    - Constraint: `TRequest : IBaseCommand`, `TResponse : IResultState<TResponse>`.
 
 The logging, transaction and unit-of-work behaviors log a handler's exception (not a cancellation the caller asked
 for) and let it through unchanged, so callers can catch it by type. It is logged at `Error` (at `Warning` when it is

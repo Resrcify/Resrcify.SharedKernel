@@ -29,7 +29,7 @@
 
 ## Prerequisites
 
-- .NET 10 SDK.
+- .NET 11 SDK.
 - Entity Framework Core in your consuming project.
 
 ## Install

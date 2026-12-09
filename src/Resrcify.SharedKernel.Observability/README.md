@@ -78,7 +78,7 @@ names those libraries publish (`RebusDiagnosticConstants`, `QuartzInstrumentatio
 
 ## Prerequisites
 
-- .NET 10 SDK, an ASP.NET Core host.
+- .NET 11 SDK, an ASP.NET Core host.
 - **The packages it wires come with it**: the OpenTelemetry host, instrumentation and OTLP exporter packages and the
   Serilog host packages (`Serilog.Extensions.Hosting`, `Serilog.Settings.Configuration`, `Serilog.AspNetCore`) are
   dependencies of this package, so NuGet gives the service at least the versions it was built against (a lower one

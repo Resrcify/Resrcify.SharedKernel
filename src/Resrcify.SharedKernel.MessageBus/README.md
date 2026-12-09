@@ -534,8 +534,12 @@ written:
 services.AddMessageBus(bus => bus
     .WithInputQueue("discordmanagement")
     .ForwardEvent<RankChangedEventMessage>(message => new RankChangedEvent(message))          // a notification
-    .ForwardEvent<ShardDeliveryDisabledEventMessage>(message => new DisableDeliveryCommand(message.ShardId)));  // a command
+    .ForwardEvent<ShardDeliveryDisabledEventMessage>(message => new DisableDeliveryCommand(message.ShardId))   // a command
+    .ForwardEvent<RankMovedEventMessage, Result<int>>(message => new CountRanksCommand(message.ShardId)));     // a command answering a value
 ```
+
+A command answering a value (an `ICommand<T>`) names its result type, as above: only whether it succeeded is the
+event's.
 
 **Failures, without exceptions.** A handler (or a forwarded command) returns a `Result`, and the bus reads its errors:
 

@@ -70,7 +70,7 @@
 
 ## Prerequisites
 
-- .NET 10 SDK.
+- .NET 11 SDK.
 - ASP.NET Core dependencies in the consuming application.
 - `Resrcify.SharedKernel.Results` and `Resrcify.SharedKernel.Mediator` referenced by the consuming application.
 
@@ -129,6 +129,11 @@ if (result.IsFailure)
 return Results.Ok();
 ```
 
+`ToProblemDetails` takes every shape a failure comes in, one overload each: a `Result`, a `Result<T>` or an
+`Outcome<T, TError>` (any `IResultState`), a `Failure`, the errors (`ImmutableArray<Error>`) and a single `Error` (an
+outcome's typed error). The status is the dominant `ErrorType` of all the errors, and every error is listed under
+`errors`, whatever the shape.
+
 ### Use Match in controllers
 
 ```csharp
@@ -150,7 +155,7 @@ public sealed class CompanyController(
 
         return result.Match(
             onSuccess: Results.Ok,
-            onFailure: ToProblemDetails);
+            onFailure: HttpResultExtensions.ToProblemDetails);
     }
 }
 ```
@@ -163,7 +168,20 @@ return await Result
     .Bind(request => Sender.Send(request, cancellationToken))
     .Match(
         onSuccess: Results.Ok,
-        onFailure: ToProblemDetails);
+        onFailure: HttpResultExtensions.ToProblemDetails);
+```
+
+`Match` hands a failure over as its errors (`ImmutableArray<Error>`), in this package's `Match` on a
+`Task<Result<T>>` as in the Results package's; a lambda (`failure => HttpResultExtensions.ToProblemDetails(failure)`)
+works as the method group does. The `Task<Result>` form (no value) hands over the `Result`. An `Outcome<T, TError>`
+answers one function per case:
+
+```csharp
+return await sender.Send(new RenameShardCommand(id, name), cancellationToken)   // Task<Outcome<ShardDto, NameTaken>>
+    .Match(
+        Results.Ok,
+        HttpResultExtensions.ToProblemDetails,    // the typed error: 409 when NameTaken is a Conflict
+        HttpResultExtensions.ToProblemDetails);   // any other failure: validation, persistence, ...
 ```
 
 ### Endpoints for a mediator request

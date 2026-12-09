@@ -31,6 +31,12 @@ domain-driven design primitives, result handling, messaging behaviors, repositor
   `ITelemetryModule`) lives in that package; a type belongs to a module by its namespace (`ModuleScope.ModuleOf`;
   without a scope, `ModuleScope.IsWithin`).
 - Validation, result handling, and pipeline behaviors should remain framework-agnostic where possible.
+- The result types (`Result`, `Result<T>`, `Outcome<T, TError>`) are structs and C# 15 custom unions (6.0.0): code
+  taking any result constrains to `IResultState<TResult>` and makes a failure with `TResult.FromFailure`, never a base
+  class or reflection. A result's JSON stays byte for byte 5.x's (`ResultJsonConverterFactoryTests` pins it). Any new
+  overload taking a result, a `Failure` or the errors is checked against the endpoint shapes in
+  `HttpResultExtensionsCallShapeTests`: a plain `Result` converts from an `Error`, an error array and a `Failure`, so a
+  second overload that fits a function of the errors makes a call ambiguous.
 
 ## Editing guidance
 

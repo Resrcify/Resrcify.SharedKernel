@@ -56,7 +56,7 @@ it was built against (NuGet refuses a lower one at restore). The service referen
 
 ## Prerequisites
 
-- .NET 10 SDK.
+- .NET 11 SDK.
 - An EF Core database provider in the consuming project (EF Core and Quartz come with the package).
 
 ## Install
@@ -563,7 +563,10 @@ with `SendCommandJob`, as `AddIntervalCommandJob` does. The liveness check judge
 
 Most jobs send one command. `AddIntervalCommandJob<TCommand>` (or `AddCronCommandJob<TCommand>`) needs no job class at all (`SendCommandJob<TCommand>`
 sends a `new TCommand()`); a job that builds its command derives from `CommandJob<TCommand>` (or
-`CommandJob<TCommand, TResponse>`) and overrides `CreateCommand(context)`.
+`CommandJob<TCommand, TResponse>`) and overrides `CreateCommand(context)`. The one-type forms take a command answering a
+plain `Result` (an `ICommand`); a command answering a value names its result: `AddIntervalCommandJob<CountCommand,
+Result<int>>(...)`, `CommandJob<CountCommand, Result<int>>`. Passing an `ICommand<int>` to a one-type form is a compile
+error (a `Result<int>` is not a `Result`).
 
 A command without a parameterless constructor (a record whose parameters are all optional, so `new()` can't make it), or
 one built from services, takes the overloads with a `createCommand` factory: `AddIntervalCommandJob<TCommand>(interval,

@@ -14,6 +14,12 @@
   - [Quick Start](#quick-start)
   - [Usage guide](#usage-guide)
     - [Basic result flow](#basic-result-flow)
+    - [The result types](#the-result-types)
+    - [Returning without a cast](#returning-without-a-cast)
+    - [Matching with switch](#matching-with-switch)
+    - [A typed failure: Outcome](#a-typed-failure-outcome)
+    - [Code generic over results](#code-generic-over-results)
+    - [Results in JSON](#results-in-json)
     - [Combining results](#combining-results)
     - [Functional chaining](#functional-chaining)
     - [Logging an exception once](#logging-an-exception-once)
@@ -24,8 +30,12 @@
 ## What you get
 
 - Core primitives in `Primitives/`:
-    - `Result`
-    - `Result<TValue>`
+    - `Result` (a union of `Success` and `Failure`) and `Result<TValue>` (a union of `TValue` and `Failure`): structs,
+      matched with a `switch` the compiler checks for every case
+    - `Failure`: why a result failed, at least one `Error`
+    - `Outcome<TValue, TError>`: a union of the value, a typed error of the use case's own and `Failure`
+    - `IResultState` / `IResultState<TSelf>`: what every result answers, and the static `FromFailure` generic code makes
+      a failure of any result type with
     - `Error`
     - `ErrorType`, with `IsTransient()`: `Failure`, `ExternalFailure`, `Timeout` and `RateLimit` may pass next time;
       `NotFound`, `Validation`, `Conflict`, `Unauthorized`, `Forbidden` and `Unprocessable` (well formed, but it breaks
@@ -35,7 +45,8 @@
 - Factory and composition helpers:
     - `Success(...)`, `Failure(...)`, `Create(...)`
     - `Combine(...)`
-    - `Map(...)`, `Bind(...)`, `Tap(...)`, `Ensure(...)`, `Match(...)`
+    - `Map(...)`, `Bind(...)`, `Tap(...)`, `Ensure(...)`, `Match(...)` (and `Map`, `Bind`, `Tap`, `Match` for an
+      `Outcome`)
 - Sync and async extension methods for fluent pipelines.
 - `ErrorCodes`: the code of every error SharedKernel returns or answers with (`ErrorCodes.Http.Unreachable`,
   `ErrorCodes.Persistence.Concurrency`, `ErrorCodes.Request.Unhandled`, `ErrorCodes.Request.Unavailable`, ...), so a
@@ -50,7 +61,7 @@
 
 ## Prerequisites
 
-- .NET 10 SDK.
+- .NET 11 SDK (C# 15, for `switch` over the result types as unions).
 
 ## Install
 
@@ -114,6 +125,167 @@ foreach (Error error in result.Errors)
 
 return Result.Failure<UserDto>(result.Errors);
 ```
+
+### The result types
+
+`Result` and `Result<TValue>` are `readonly struct`s: a success allocates nothing, a failure only its error array. Each
+is a C# 15 union (a custom union type: `[Union]`, matched through its `TryGetValue` members, so a value-type success is
+never boxed) with two cases:
+
+| Type | Cases |
+|---|---|
+| `Result` | `Success` (an empty struct), `Failure` |
+| `Result<TValue>` | `TValue`, `Failure` |
+| `Outcome<TValue, TError>` | `TValue`, `TError`, `Failure` |
+
+`Failure` is a struct over the error array (`ImmutableArray<Error> Errors`): at least one error, never `null`, never
+`Error.None`, in the order they were found (validation and `Combine` collect them all, de-duplicated). Two failures are
+equal when they hold the same errors in the same order. A failure is never a single `Error`: a validation failure has
+every broken rule.
+
+`IsSuccess`, `IsFailure`, `Value` (throws on a failure) and `Errors` (empty on a success) are members of the struct, as
+they were of the 5.x class, and so is every extension (`Map`, `Bind`, `Tap`, `Ensure`, `Match`, `TryCatch`,
+`ToResult`): reading a result by its state still works, and the `switch` below is an option, not a requirement.
+
+**`default` is a failure.** `default(Result)`, `default(Result<T>)` and `default(Outcome<T, TError>)` (a field nobody
+set, `default` in generic code) are failures with `Error.Uninitialized` (code `Error.Uninitialized`), never a success:
+a result nobody made can't pass. `default(Failure)` reads as that error too.
+
+A `Result<TValue>` converts to a `Result` (the same failure, or a success without the value), and an `Outcome` to a
+`Result<TValue>` (its typed error becomes a failure with it). A `Result<T>` is no longer a `Result` (no base class):
+code taking any result takes an `IResultState` or a generic `TResult : IResultState<TResult>`.
+
+### Returning without a cast
+
+A method returning a result returns a value or why it failed, directly:
+
+| Returned | `Result` | `Result<TValue>` | `Outcome<TValue, TError>` |
+|---|---|---|---|
+| the value (`return user;`; `null` is a failure with `Error.NullValue`) | | success | success |
+| a `TError` (`return new NameTaken(name);`) | | | the typed error case |
+| an `Error` (`return DomainErrors.User.NotFound;`) | failure | failure | the typed error case when it is a `TError`, else failure |
+| an `Error[]` | failure | failure | failure |
+| an `ImmutableArray<Error>` (`return other.Errors;`) | failure | failure | failure |
+| a `Failure` | failure | failure | failure |
+| `default(Success)` | success | | |
+
+Each is an implicit conversion declared on the result type itself, because C# applies only one user-defined
+conversion: an `Error` reaching a `Result<T>` through a `Failure` would need a cast. `Result.Success()`,
+`Result.Failure(...)`, `Result.Create(...)` and the other factories still work.
+
+```csharp
+public async Task<Result<UserDto>> Handle(GetUserQuery query, CancellationToken cancellationToken)
+{
+    var user = await users.GetByIdAsync(query.Id, cancellationToken);
+    if (user is null)
+        return DomainErrors.User.NotFound(query.Id);   // an Error
+
+    var profile = await profiles.GetAsync(user, cancellationToken);
+    if (profile.IsFailure)
+        return profile.Errors;                         // another result's errors
+
+    return new UserDto(user, profile.Value);           // the value
+}
+```
+
+### Matching with switch
+
+A `switch` expression over a result names its cases; leaving one out is a compile error (CS8509, an error under
+`TreatWarningsAsErrors`):
+
+```csharp
+IResult answer = result switch
+{
+    UserDto user => Results.Ok(user),
+    Failure failure => failure.ToProblemDetails(),       // Web package
+};
+
+string text = plain switch
+{
+    Success => "done",
+    Failure { Errors: [var first, ..] } => first.Message,
+};
+```
+
+Only a `switch` expression is checked for exhaustiveness; an `if (result.IsFailure)` chain or a `switch` statement is
+not. Moving to `switch` is voluntary, one handler at a time; no analyzer asks for it. A success may hold `null`
+(`Result.Success<string?>(null)`), which the `TValue value` pattern doesn't match: in generic code the compiler asks for
+a `null` arm (CS8655). Property patterns (`result is { IsSuccess: true }`) read the result's own members, as before.
+
+### A typed failure: Outcome
+
+`Outcome<TValue, TError>` is for a use case whose own failure its callers must handle by name. `TError` is a class
+derived from `Error`, so it has its code, message and `ErrorType`:
+
+```csharp
+public sealed class NameTaken(string name)
+    : Error("Shard.NameTaken", $"The name {name} is taken.", ErrorType.Conflict);
+
+public async Task<Outcome<ShardDto, NameTaken>> Handle(RenameShardCommand command, CancellationToken cancellationToken)
+{
+    if (await shards.NameExistsAsync(command.Name, cancellationToken))
+        return new NameTaken(command.Name);    // the typed error case
+    ...
+    return new ShardDto(shard);                // the value
+}
+
+var answer = outcome switch
+{
+    ShardDto shard => ...,
+    NameTaken taken => ...,                    // the use case's own failure
+    Failure failure => ...,                    // anything else: validation, persistence, a behavior's answer
+};
+```
+
+It is a mediator response like any result (every pipeline behavior takes it: they answer with the `Failure` case).
+Its `Errors` holds the typed error alone on that case. `Map`, `Bind` (to another `Outcome` with the same `TError`),
+`Tap` and `Match` (one function per case), sync and async and on a `Task<Outcome<...>>`, pass the typed error and the
+failure on as their own cases. The Web package answers it with `ToProblemDetails`, by the typed error's `ErrorType`.
+`TError` must be a class of its own: with `Outcome<T, Error>` a returned `Error` matches two conversions. For more
+than one typed error, a service declares its own union implementing `IResultState<TSelf>`.
+
+### Code generic over results
+
+Generic code constrains to `IResultState<TResult>` and makes a failure with the type's static `FromFailure`:
+
+```csharp
+internal sealed class AuditBehavior<TRequest, TResponse>(...)
+    : IPipelineBehavior<TRequest, TResponse>
+    where TRequest : IRequest<TResponse>
+    where TResponse : IResultState<TResponse>
+{
+    public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken ct)
+    {
+        if (!allowed)
+            return TResponse.FromFailure(new Failure(Error.Forbidden("Audit.Refused", "...")));
+
+        var response = await next(ct);
+        if (response.IsFailure)
+            log.Failed(response.Errors);
+        return response;
+    }
+}
+```
+
+The call is a constrained call: no boxing, no reflection. `ResultFactory.Failure<TResult>(errors)` does the same and
+stays through 6.x. Code that only reads the state takes `IResultState`.
+
+A behavior for the requests answering one value type (every request answering a `Result<Envelope>`) constrains to
+`IResultState<TResponse, Envelope>`, which `Result<TValue>` and `Outcome<TValue, TError>` implement: it reads
+`response.Value` typed, answers `TResponse.FromValue(envelope)`, and turns a `Result<Envelope>` it made into its
+response with `ResultFactory.From<TResponse, Envelope>(result)`. Keep both type parameters: the container registers a
+behavior as an open `IPipelineBehavior<,>` and leaves it out for a request whose response doesn't fit the constraint;
+a behavior closed on the response (`IPipelineBehavior<TRequest, Result<Envelope>>`, one type parameter) can't be
+registered that way.
+
+### Results in JSON
+
+A result is written as it was by 5.x, byte for byte: `{ "value"?, "isSuccess", "isFailure", "errors": [ { "code",
+"message", "type" } ] }`, names through the serializer's naming policy, `value` only on a success, `type` as a number.
+A 5.x service and a 6.x one read each other's results on the message bus, in the saga outbox, the cache and the
+idempotency records. Reading checks the rules (a failure needs an error), and accepts the names as written or through
+the naming policy. An `Outcome` is written as the `Result<TValue>` it converts to; read back, its typed error is the
+`Failure` case holding that error (the wire carries no error class).
 
 ### Combining results
 
