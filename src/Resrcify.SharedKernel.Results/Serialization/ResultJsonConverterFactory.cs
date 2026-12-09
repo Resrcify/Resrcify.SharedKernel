@@ -7,7 +7,7 @@ using Resrcify.SharedKernel.Results.Primitives;
 namespace Resrcify.SharedKernel.Results.Serialization;
 
 /// <summary>
-/// Writes and reads <see cref="Result"/> and <see cref="Result{TValue}"/> as
+/// Writes and reads <see cref="Result"/>, <see cref="Result{TValue}"/> and <see cref="Outcome{TValue, TError}"/> as
 /// <c>{ "isSuccess", "isFailure", "errors", "value" }</c> (names follow the serializer's naming policy). A failure is
 /// written without a value, so serializing one doesn't touch <see cref="Result{TValue}.Value"/> (which throws on a
 /// failure). Reading matches names case-insensitively, as written (<c>IsSuccess</c>) or as the naming policy writes them
@@ -18,13 +18,20 @@ internal sealed class ResultJsonConverterFactory : JsonConverterFactory
 {
     public override bool CanConvert(Type typeToConvert)
         => typeToConvert == typeof(Result)
-            || typeToConvert.IsGenericType && typeToConvert.GetGenericTypeDefinition() == typeof(Result<>);
+            || typeToConvert.IsGenericType && typeToConvert.GetGenericTypeDefinition() == typeof(Result<>)
+            || typeToConvert.IsGenericType && typeToConvert.GetGenericTypeDefinition() == typeof(Outcome<,>);
 
     public override JsonConverter? CreateConverter(Type typeToConvert, JsonSerializerOptions options)
-        => typeToConvert == typeof(Result)
-            ? new ResultConverter()
+    {
+        if (typeToConvert == typeof(Result))
+            return new ResultConverter();
+
+        return typeToConvert.GetGenericTypeDefinition() == typeof(Outcome<,>)
+            ? (JsonConverter?)Activator.CreateInstance(
+                typeof(OutcomeConverter<,>).MakeGenericType(typeToConvert.GenericTypeArguments))
             : (JsonConverter?)Activator.CreateInstance(
                 typeof(ValueResultConverter<>).MakeGenericType(typeToConvert.GenericTypeArguments[0]));
+    }
 
     private sealed class ResultConverter : JsonConverter<Result>
     {
@@ -62,6 +69,33 @@ internal sealed class ResultJsonConverterFactory : JsonConverterFactory
             writer.WriteEndObject();
         }
     }
+
+    // Written as the Result<TValue> it converts to, so any service reads it as one. The wire carries no error class:
+    // read back, a typed error is a failure holding it (the Failure case), with its code, message and type.
+    private sealed class OutcomeConverter<TValue, TError> : JsonConverter<Outcome<TValue, TError>>
+        where TError : Error
+    {
+        public override Outcome<TValue, TError> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            var (isSuccess, errors) = ResultJson.Read(ref reader, options, out TValue? value);
+            return ResultJson.Create(() => isSuccess
+                ? Outcome<TValue, TError>.FromValue(value!)
+                : Outcome<TValue, TError>.FromFailure(new Failure(errors)));
+        }
+
+        public override void Write(Utf8JsonWriter writer, Outcome<TValue, TError> value, JsonSerializerOptions options)
+        {
+            writer.WriteStartObject();
+            if (value.IsSuccess)
+            {
+                writer.WritePropertyName(ResultJson.Name("Value", options));
+                JsonSerializer.Serialize(writer, value.Value, options);
+            }
+
+            ResultJson.WriteState(writer, value, options);
+            writer.WriteEndObject();
+        }
+    }
 }
 
 internal static class ResultJson
@@ -69,7 +103,8 @@ internal static class ResultJson
     public static string Name(string name, JsonSerializerOptions options)
         => options.PropertyNamingPolicy?.ConvertName(name) ?? name;
 
-    public static void WriteState(Utf8JsonWriter writer, Result result, JsonSerializerOptions options)
+    public static void WriteState<TResult>(Utf8JsonWriter writer, TResult result, JsonSerializerOptions options)
+        where TResult : IResultState
     {
         writer.WriteBoolean(Name("IsSuccess", options), result.IsSuccess);
         writer.WriteBoolean(Name("IsFailure", options), result.IsFailure);

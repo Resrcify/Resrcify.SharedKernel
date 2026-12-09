@@ -3,7 +3,161 @@
 All notable changes to the Resrcify.SharedKernel packages. Versions follow [Semantic Versioning](https://semver.org/);
 every package in the repository is released together under one version.
 
-## 5.2.0 (unreleased)
+## 6.0.0 (unreleased)
+
+### Breaking changes
+
+- **`Result` and `Result<TValue>` are structs, and C# 15 unions** (Results). Each is a `readonly struct` marked as a
+  custom union: `Result` of `Success` and `Failure`, `Result<TValue>` of `TValue` and `Failure`. A `switch` expression
+  over one names its cases and the compiler checks it names them all (CS8509); a value-type success is matched without
+  boxing. A success allocates nothing (was 40-96 B), a `Map`/`Bind` chain nothing (was 160-384 B), a `ValueTask` answer
+  nothing; a failure allocates its error array, as before. `IsSuccess`, `IsFailure`, `Value`, `Errors`, the factories
+  (`Success`, `Failure`, `Create`, `Ensure`, `Combine`) and every extension (`Map`, `Bind`, `Tap`, `Ensure`, `Match`,
+  `TryCatch`, `ToResult`, `ThrowIfTransient`) are unchanged, so code reading a result by its state compiles as it is.
+  What breaks:
+  - **No base class.** A `Result<T>` is no longer a `Result`: it converts to one (a success, or the same failure).
+    Nothing can derive from either. A constraint `where T : Result` (or `: Result<X>`) no longer compiles.
+  - **No covariance.** `IRequest<Result<T>>` is no longer an `IRequest<Result>` (variance needs reference types), so a
+    value command (an `ICommand<T>`) can't be passed where an `IRequest<Result>` is taken. The jobs and the event
+    forwarder name the result instead: `AddIntervalCommandJob<TCommand, Result<T>>`, `AddCronCommandJob<TCommand,
+    Result<T>>`, `CommandJob<TCommand, Result<T>>`, `RunnableJobs.Add<TCommand, Result<T>>` and the new
+    `ForwardEvent<TEvent, TResponse>` (MessageBus). What used to fail at start-up (a value command passed as an
+    `IRequest<Result>`, which the mediator had no handler for) is now a compile error, and the start-up check is gone.
+  - **`default` is a failure** with the new `Error.Uninitialized` (code `ErrorCodes.General.Uninitialized`), never a
+    success and never `null`: `result?.Value`, `result is null` and `result ?? ...` don't compile on a result.
+  - **Identity is gone**: `ReferenceEquals`, `ShouldBeSameAs` or `Assert.Same` on two results is always false (each
+    boxes its own copy). Compare with `==` / `ShouldBe`: results are equal when their values, or their errors in
+    order, are.
+  - **An extension method on `this Result` no longer takes a `Result<T>`** (an extension's receiver converts by identity,
+    reference or boxing only). Add an overload, or make it generic over `TResult : IResultState`.
+  - **A method group of an extension on a result can't make a delegate** (CS1113: `result.ToProblemDetails` as a
+    `Func<IResult>`): write a lambda.
+- **Code generic over results constrains to `IResultState<TResult>`** (new, Results), not `Result`, and makes a failure
+  with its static `TResult.FromFailure(Failure)`. Every SharedKernel API taking any result moved: the pipeline
+  behaviors (Logging, Validation, Idempotency, NonConcurrent, Caching, Transaction, UnitOfWork, the module ones),
+  `IUnitOfWork.ExecuteAsync`, `CommandJob<TCommand, TResponse>`, `AsyncCommandJob<TCommand, TResponse>`,
+  `SendCommandJob<TCommand, TResponse>`, the interval and cron command jobs and `RunnableJobs.Add<TCommand, TResponse>`.
+  `ResultFactory.Failure<TResult>` is now
+  a thin wrapper over `FromFailure` (no reflection), constrained the same way, and stays through 6.x.
+- **`HttpResultExtensions.Match` on a `Task<Result<T>>` hands the failure over as its errors** (Web): `onFailure` is a
+  `Func<ImmutableArray<Error>, IResult>` (was `Func<Result, IResult>`), the type the Results package's `Match` hands
+  over. A plain `Result` now converts from an error array, so with the old signature both `Match`es fit
+  `.Match(Results.Ok, HttpResultExtensions.ToProblemDetails)` and the call was ambiguous; now this package's, typed
+  `IResult`, is the more specific and wins. The method-group and `failure => HttpResultExtensions.ToProblemDetails(failure)`
+  forms compile as they are; a lambda that read the failure as a `Result` (`failure.Errors`) reads the errors
+  directly. The `Task<Result>` form (no value) still hands over the `Result`.
+- **The cache entry of a cached query is written through a wrapper** (Mediator): `CachingPipelineBehavior` stores the
+  response in an internal class (`ICachingService` keeps classes, and a struct miss would read as `default`), written
+  as the response itself, so the cached bytes are the same as 5.x's and either version reads the other's entries.
+
+### Migrating from 5.x
+
+The compiler finds almost every site. Two things change without a compile error: result identity (above), and
+generic code of the service's own that reads `default(TResponse)` or a `TResponse?` as "nothing" (a cache miss): for a
+result that is now a failure with `Error.Uninitialized`, not `null`. Per pattern:
+
+| 5.x | 6.0 |
+|---|---|
+| `where TResponse : Result` (a behavior of the service's own) | `where TResponse : IResultState<TResponse>`; a failure is `TResponse.FromFailure(new Failure(errors))` (or `ResultFactory.Failure<TResponse>(errors)`) |
+| `where TResponse : Result<Envelope>` (a behavior for one value type) | `where TResponse : IResultState<TResponse, Envelope>`: `response.Value` as before, a success `TResponse.FromValue(envelope)`, a `Result<Envelope>` made in the behavior `ResultFactory.From<TResponse, Envelope>(result)` (was a cast `(TResponse)result`). Keep both type parameters: a behavior closed on `Result<Envelope>` (`IPipelineBehavior<TRequest, Result<Envelope>>`) can't be registered as an open `IPipelineBehavior<,>` (the container refuses the arity) |
+| `result?.Value`, `result is null`, `result ?? fallback` | `result.IsSuccess ? result.Value : ...`, or a `switch` |
+| a value command where an `IRequest<Result>` is taken (a job, `ForwardEvent`, a method of the service's own) | the two-type form naming `Result<T>`, or a generic `IRequest<TResponse> where TResponse : IResultState<TResponse>` |
+| `static X Foo(this Result result)` called on a `Result<T>` | an overload for `Result<T>`, or `Foo<TResult>(this TResult result) where TResult : IResultState` |
+| `result.ToProblemDetails` as a delegate | `() => result.ToProblemDetails()` |
+| `ShouldBeSameAs(result)` / `Assert.Same` on results | `ShouldBe(result)` / `Assert.Equal` |
+| `.Match(onSuccess, failure => failure.Errors...)` on a `Task<Result<T>>` with `IResult` answers | `failure` is the errors already |
+| `JsonSerializer.Deserialize<Result>(json)!` | no `!` (a struct is never null) |
+
+Moving from `IsFailure` + `.Value` to a `switch` is voluntary, one handler at a time; no analyzer asks for it.
+Returning a value, an `Error`, an `Error[]`, another result's `Errors` or a `Failure` from a method returning a result
+compiles as before, now for a plain `Result` too (below). The JSON of a result is byte for byte 5.x's, so 5.x and 6.0
+services can be moved one at a time.
+
+### Added
+
+- **`Failure`, `Success`, `IResultState` and `Outcome<TValue, TError>`** (Results).
+  - `Failure`: the failure case, a struct over the error array (at least one error, no `null`, no `Error.None`; equal
+    when the errors are, in order). `default(Failure)` holds `Error.Uninitialized`.
+  - `Success`: the plain `Result`'s success case, an empty struct.
+  - `IResultState` (`IsSuccess`, `IsFailure`, `Errors`) and `IResultState<TSelf>` (`static abstract FromFailure`), for
+    code that reads, or makes a failure of, any result type. `IResultState<TSelf, TValue>` (`Value`, `static abstract
+    FromValue`), which `Result<TValue>` and `Outcome<TValue, TError>` implement, for code over results of one value
+    type: a pipeline behavior for every request answering a `Result<Envelope>`. `ResultFactory.From<TResult,
+    TValue>(Result<TValue>)` turns a `Result<TValue>` into any such `TResult`.
+  - `Outcome<TValue, TError> where TError : Error`: a union of the value, the use case's own typed error and `Failure`,
+    for a failure its callers must handle by name (`switch` names all three). A mediator response like any result:
+    every behavior takes it and answers with the `Failure` case; its `Errors` holds the typed error alone on that case;
+    it converts to `Result<TValue>`. `OutcomeExtensions`: `Map`, `Bind` (to an `Outcome` with the same `TError`),
+    `Tap` and `Match` (one function per case), each sync, async, and on a `Task<Outcome<...>>`; the typed error and the
+    failure pass on as their own cases. In JSON it is written as the `Result<TValue>` it converts to; read back, a
+    typed error is the `Failure` case holding it.
+- **Returning a failure without a cast, for every result type.** `Result`, `Result<TValue>` and `Outcome<TValue,
+  TError>` each convert directly from an `Error`, an `Error[]`, an `ImmutableArray<Error>` (`return other.Errors;`)
+  and a `Failure`; `Result<TValue>` and `Outcome` from the value (`null` is a failure with `Error.NullValue`);
+  `Outcome` from a `TError` (and from an `Error` that is one, whatever type it was held as); `Result` from `Success`.
+  The plain `Result`'s conversions from `Error[]`, `ImmutableArray<Error>` and `Failure` are new.
+- **`ToProblemDetails` for every shape a failure comes in** (Web): a `Failure`, the errors (`ImmutableArray<Error>`),
+  a single `Error` (an outcome's typed error), and any `IResultState` (`Result<T>`, `Outcome`), besides `Result`. So
+  `outcome.Match(Results.Ok, HttpResultExtensions.ToProblemDetails, HttpResultExtensions.ToProblemDetails)` and
+  `result.Match(Results.Ok, HttpResultExtensions.ToProblemDetails)` on a `Result<T>` in hand compile.
+- **`ForwardEvent<TEvent, TResponse>`** (MessageBus): forwards an event to a command answering a value; only whether
+  it succeeded is the event's.
+- **Helpers the services each kept a copy of, now shared.** Only added to: a service that uses none of them builds and
+  behaves as with 5.2.0, except that a migration on start-up now waits for a database that is still starting (below).
+  - **Web**: `MapJobRuns<TRequest, TJob>(pattern, request => request.Job, jobs => jobs.Add<TCommand>(JobType.Name))`,
+    a POST endpoint taking the service's own request body and enum of jobs that sends a job's command now and answers
+    204, the command's problem details when it failed, 400 for a name the enum doesn't have (the body's binding) and
+    404 `Jobs.UnknownJob` for a number it doesn't define. It declares nothing of its own for OpenAPI: the document is
+    that of a hand-written `MapPost` with the same body. `RunnableJobs<TRequest, TJob>` also takes a command made from
+    the request's body, from the body and the request's services, and a command returning `Result<T>`; every value of
+    the enum needs a command. `AddServiceJson(configure)`: the endpoints' `JsonOptions` every service sets (camelCase read
+    in any case, numbers from strings and the named floating-point values, trailing commas), then the service's own
+    hook; `ServiceJson.Configure(options)` sets the same on any options. `HttpResponseMessageExtensions.CreateJsonOptions()`:
+    a new copy of the options `ToResultAsync` reads with, for a client to build on. `RequestErrors.InvalidParameter(name)`:
+    the error the binder answers a value that isn't valid with, for an endpoint filter that checks a value itself.
+    `AddServiceAccountTokens(configuration, sectionName = "ServiceAccount")` (or with an `Action<ServiceAccountOptions>`)
+    and `AddServiceAccountToken()` on a client: calls signed in as the service's own account in Resrcify.Identity
+    (JSON `client_credentials` grant; the token kept until `RenewBeforeExpiry` before it expires, asked for once at a
+    time, forgotten on a 401; no token answers the call with a 503 `ServiceAccount.SignInFailed`). New error codes
+    `ErrorCodes.Jobs.UnknownJob` and `ErrorCodes.ServiceAccount.SignInFailed` (Results).
+  - **UnitOfWork**: `OnSucceededAsync(context, response, cancellationToken)` on `CommandJob<TCommand, TResponse>` and
+    `AsyncCommandJob<TCommand, TResponse>`, called with the answer of a command that succeeded (an exception from it is
+    logged and thrown as a `JobExecutionException`). `IntervalJobSetup.CommandJobKeyFor<TCommand>()` and
+    `CommandJobKeyFor<TCommand, TResponse>()`: the key a command job is scheduled under, whichever overload scheduled
+    it. `AddMigrationsOnStartup` waits for a database that is still starting before it migrates: while opening a
+    connection fails with a transient database error (`DbException.IsTransient`: Npgsql's `57P03`, a refused
+    connection) it tries again every 2 s, up to 60 tries, on the `TimeProvider`; a non-transient failure, or the last
+    try, goes on to the migration as before.
+  - **MessageBus**: `ClockTokenBucketRateLimiter`, a token bucket refilled as a `TimeProvider` moves (the default
+    bucket's tokens per step, the waiting callers served oldest first), built by the new
+    `TokenBucketRateLimiterStrategy(TimeProvider)` constructor and `SharedRateLimiterStrategy.TokenBucket(perSecond,
+    burst, time)`; `TokenBucketRateLimiterStrategy.MinimumRefillStep` is public. Without a clock both build the
+    default bucket, as before.
+  - **IntegrationTesting**: `services.PauseCommandJob<TCommand>()` (also `<TCommand, TResponse>`, `PauseJob<TJob>()`,
+    `PauseJob(JobKey)`): the job paused before the host's scheduler starts, the start refused when the scheduler
+    started first or has no such job. `services.PauseAllJobs()`: every job paused before the scheduler starts, and
+    every trigger added later held (every trigger group, the default one and every job group paused), a one-off run
+    the service asks for itself included. `JobRuns` (`ListenToAsync(services)`, `RunCommandJobAsync<TCommand>()`,
+    `RunJobAsync<TJob>()`, `RunAsync(JobKey)`): one job run now through the host's scheduler, even in a host that
+    paused all its jobs, the wait over when its trigger completes, a run that throws or is vetoed failing it.
+    `PostgresContainerFixture.DatabaseSettings(database)` and `CreateIsolatedDatabaseSettings()`, `RabbitMqContainerFixture.MessageBusSettings(connection)`: the `Database:*`
+    and `MessageBus:*` settings `ServiceHostFixture` writes, for a host a test builds itself;
+    `configuration.AddIsolatedDatabaseAsync(postgres, create)` names a fresh database, has the test make it (`create`,
+    given the name) and writes the settings naming it, so a host owning that disposable database passes CA2000 (handing
+    `database.Name` to `DatabaseSettings` does not). `AddTestAuthentication()`
+    with `TestUser` / `SignedInAs(user)`: requests signed in from `X-Test-User`, `X-Test-Role`, `X-Test-Permission`
+    and `X-Test-Claim`, the test scheme the default over the service's own. `RecordHandledRequests(handled, position)`
+    with `HandledRequests` (`All`, `WaitForAsync<TRequest>(match, count)`, `WaitUntilEnteredAsync<TRequest>()`,
+    `StepsOf<TRequest>()`): what the host's mediator handled, outermost or innermost, `ValueTask` handlers included.
+    `ThrowFor<TRequest>(exception)`: a request made to throw in place of its handler, inside the service's behaviors.
+    `Gate` (`Hold`, `HoldNext`, `WaitUntilHeldAsync`, `Release`, `PassAsync`): a call held in flight until the test
+    lets it go. The package now references `Resrcify.SharedKernel.UnitOfWork` (same version), for Quartz and the
+    command jobs' keys.
+  - **ArchitectureTesting**: `ConventionalPresentationTests.Endpoints_Should_DependOnMediator` also takes an endpoint
+    that maps `MapJobRuns` (it sends through the mediator, as a request endpoint does), and
+    `ConventionalPresentationTests` takes the layer assemblies to check, like the other conventional tests.
+
+## 5.2.0 (2026-12-07)
 
 ### Added
 

@@ -103,6 +103,19 @@ public sealed class IntervalJobSetupTests
             .Message.ShouldContain("A createCommand for StampCommand is registered already");
 
     [Fact]
+    public async Task CommandJobKeyFor_ShouldBeTheKeyOfTheJobSendingTheCommand_WithOrWithoutAFactory()
+    {
+        await using var provider = Build(quartz => quartz
+            .AddIntervalCommandJob<PingCommand>(TimeSpan.FromMinutes(1))
+            .AddIntervalCommandJob<CountingCommand, Result<int>>(TimeSpan.FromMinutes(1), _ => new CountingCommand()));
+        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler();
+
+        (await scheduler.Exists(IntervalJobSetup.CommandJobKeyFor<PingCommand>())).ShouldBeTrue();
+        (await scheduler.Exists(IntervalJobSetup.CommandJobKeyFor<CountingCommand, Result<int>>())).ShouldBeTrue();
+        IntervalJobSetup.CommandJobKeyFor<PingCommand>().ShouldBe(IntervalJobSetup.JobKeyFor<SendCommandJob<PingCommand>>());
+    }
+
+    [Fact]
     public void JobKeyFor_ShouldNameAGenericJobAfterItsTypeArguments()
     {
         IntervalJobSetup.JobKeyFor<NoopJob>().Name.ShouldBe("NoopJob");
@@ -132,12 +145,6 @@ public sealed class IntervalJobSetupTests
         services.AddQuartz(configure);
         return services.BuildServiceProvider();
     }
-
-    [Fact]
-    public void AddIntervalCommandJob_ShouldThrowAtRegistration_ForACommandReturningAValue()
-        => Should.Throw<InvalidOperationException>(() => new ServiceCollection().AddQuartz(quartz =>
-                quartz.AddIntervalCommandJob<CountingCommand>(TimeSpan.FromMinutes(1))))
-            .Message.ShouldContain("AddIntervalCommandJob<CountingCommand, Result<Int32>>");
 
     [Fact]
     public void AddIntervalCommandJob_ShouldRegister_ACommandReturningAValue_WithItsResultType()

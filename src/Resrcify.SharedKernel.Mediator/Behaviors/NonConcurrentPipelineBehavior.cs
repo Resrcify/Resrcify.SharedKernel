@@ -27,7 +27,7 @@ public sealed class NonConcurrentPipelineBehavior<TRequest, TResponse>(
     IServiceProvider services)
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : IRequest<TResponse>, INonConcurrentRequest
-    where TResponse : Result
+    where TResponse : IResultState<TResponse>
 {
     // A singleton the mediator registers (AddMediator); the behavior itself is transient.
     private readonly NonConcurrentLocks _locks = services.GetRequiredService<NonConcurrentLocks>();

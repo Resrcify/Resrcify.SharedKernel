@@ -16,7 +16,7 @@ namespace Resrcify.SharedKernel.Mediator.Modules;
 internal sealed class ModuleTransactionPipelineBehavior<TRequest, TResponse>
     : TransactionPipelineBehavior<TRequest, TResponse>
     where TRequest : IRequest<TResponse>, ITransactionalCommand
-    where TResponse : Result
+    where TResponse : IResultState<TResponse>
 {
     public ModuleTransactionPipelineBehavior(
         IServiceProvider services,

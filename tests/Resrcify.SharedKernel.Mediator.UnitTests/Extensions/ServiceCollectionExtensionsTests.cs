@@ -240,6 +240,29 @@ public sealed class ServiceCollectionExtensionsTests
         inOtherScope.ShouldNotBeSameAs(firstInScope);
     }
 
+    // A behavior for one response type (every request answering a Result<Envelope>) keeps both type parameters, so the
+    // container takes it as an open IPipelineBehavior<,>, and constrains TResponse to IResultState<TResponse, Envelope>:
+    // it runs for those requests and is left out for the others.
+    [Fact]
+    public async Task Send_ShouldRunABehaviorForOneValueType_OnlyForTheRequestsAnsweringIt()
+    {
+        var services = new ServiceCollection();
+        services.AddMediator(config => config
+            .RegisterServicesFromAssemblies(typeof(ServiceCollectionExtensionsTests).Assembly)
+            .AddOpenBehavior(typeof(EnvelopeStampingBehavior<,>)));
+        await using var provider = services.BuildServiceProvider();
+        await using var scope = provider.CreateAsyncScope();
+        var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        var envelope = await sender.Send(new EnvelopeQuery("sent"));
+        var count = await sender.Send(new CountQuery());
+        var refused = await sender.Send(new EnvelopeQuery(string.Empty));
+
+        envelope.Value.Text.ShouldBe("sent, stamped");
+        count.Value.ShouldBe(3);
+        refused.Errors.ShouldHaveSingleItem().Code.ShouldBe("Envelope.Empty");
+    }
+
     [Fact]
     public void AddMediator_WithOpenBehaviorLifetime_RegistersConfiguredBehaviorAsScoped()
     {
@@ -558,6 +581,45 @@ public sealed class ServiceCollectionExtensionsTests
     {
         public ValidatedRequestValidator()
             => RuleFor(request => request.Name).NotEmpty();
+    }
+
+    private sealed record Envelope(string Text);
+
+    private sealed record EnvelopeQuery(string Text) : IQuery<Envelope>;
+
+    private sealed class EnvelopeQueryHandler : IQueryHandler<EnvelopeQuery, Envelope>
+    {
+        public Task<Result<Envelope>> Handle(EnvelopeQuery request, CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success(new Envelope(request.Text)));
+    }
+
+    private sealed record CountQuery : IQuery<int>;
+
+    private sealed class CountQueryHandler : IQueryHandler<CountQuery, int>
+    {
+        public Task<Result<int>> Handle(CountQuery request, CancellationToken cancellationToken)
+            => Task.FromResult(Result.Success(3));
+    }
+
+    private sealed class EnvelopeStampingBehavior<TRequest, TResponse>
+        : IPipelineBehavior<TRequest, TResponse>
+        where TRequest : IRequest<TResponse>
+        where TResponse : IResultState<TResponse, Envelope>
+    {
+        public async Task<TResponse> Handle(
+            TRequest request,
+            RequestHandlerDelegate<TResponse> next,
+            CancellationToken cancellationToken)
+        {
+            var response = await next(cancellationToken);
+            if (response.IsFailure)
+                return response;
+
+            if (response.Value.Text.Length == 0)
+                return ResultFactory.From<TResponse, Envelope>(Error.Validation("Envelope.Empty", "The envelope is empty."));
+
+            return TResponse.FromValue(response.Value with { Text = response.Value.Text + ", stamped" });
+        }
     }
 
     private sealed class ScopedOpenBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>

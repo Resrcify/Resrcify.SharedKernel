@@ -33,5 +33,7 @@
     <!-- Stand-in layer assemblies: Repository uses its own (restricted) namespace, Results nothing restricted. -->
     <ProjectReference Include="..\..\src\Resrcify.SharedKernel.Repository\Resrcify.SharedKernel.Repository.csproj" />
     <ProjectReference Include="..\..\src\Resrcify.SharedKernel.Results\Resrcify.SharedKernel.Results.csproj" />
+    <!-- The presentation rule's samples: endpoints mapping a request endpoint and the job-run endpoint. -->
+    <ProjectReference Include="..\..\src\Resrcify.SharedKernel.Web\Resrcify.SharedKernel.Web.csproj" />
   </ItemGroup>
 </Project>

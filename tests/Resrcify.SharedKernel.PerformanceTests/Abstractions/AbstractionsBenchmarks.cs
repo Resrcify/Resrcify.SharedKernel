@@ -61,7 +61,7 @@ public class AbstractionsBenchmarks : IDisposable
         public Task<TResponse> ExecuteAsync<TResponse>(
             Func<CancellationToken, Task<TResponse>> operation,
             CancellationToken cancellationToken = default)
-            where TResponse : Result
+            where TResponse : IResultState<TResponse>
             => operation(cancellationToken);
 
         public Task BeginTransactionAsync(
@@ -88,7 +88,7 @@ public class AbstractionsBenchmarks : IDisposable
             IsolationLevel isolationLevel = IsolationLevel.ReadCommitted,
             TimeSpan? commandTimeout = null,
             CancellationToken cancellationToken = default)
-            where TResponse : Result
+            where TResponse : IResultState<TResponse>
             => operation(cancellationToken);
 
         public void Dispose()

@@ -71,7 +71,6 @@ public static class CronJobSetup
         TimeZoneInfo? timeZone = null)
         where TCommand : IRequest<Result>, new()
     {
-        CommandJobs.EnsureReturns<TCommand, Result>();
         return quartz.AddCronJob<SendCommandJob<TCommand>>(
             cronExpression,
             timeZone);
@@ -89,9 +88,8 @@ public static class CronJobSetup
         string cronExpression,
         TimeZoneInfo? timeZone = null)
         where TCommand : IRequest<TResponse>, new()
-        where TResponse : Result
+        where TResponse : IResultState<TResponse>
     {
-        CommandJobs.EnsureReturns<TCommand, TResponse>();
         return quartz.AddCronJob<SendCommandJob<TCommand, TResponse>>(
             cronExpression,
             timeZone);
@@ -123,7 +121,7 @@ public static class CronJobSetup
         TimeZoneInfo? timeZone = null)
         where TCommand : IRequest<Result>
         => quartz.AddFactoryCommandJob<TCommand, Result>(
-            IntervalJobSetup.SendCommandJobKeyFor<TCommand>(),
+            IntervalJobSetup.CommandJobKeyFor<TCommand>(),
             cronExpression,
             createCommand,
             timeZone);
@@ -147,9 +145,9 @@ public static class CronJobSetup
         Func<IServiceProvider, TCommand> createCommand,
         TimeZoneInfo? timeZone = null)
         where TCommand : IRequest<TResponse>
-        where TResponse : Result
+        where TResponse : IResultState<TResponse>
         => quartz.AddFactoryCommandJob<TCommand, TResponse>(
-            IntervalJobSetup.SendCommandJobKeyFor<TCommand, TResponse>(),
+            IntervalJobSetup.CommandJobKeyFor<TCommand, TResponse>(),
             cronExpression,
             createCommand,
             timeZone);
@@ -161,7 +159,7 @@ public static class CronJobSetup
         Func<IServiceProvider, TCommand> createCommand,
         TimeZoneInfo? timeZone)
         where TCommand : IRequest<TResponse>
-        where TResponse : Result
+        where TResponse : IResultState<TResponse>
     {
         var zone = timeZone ?? TimeZoneInfo.Utc;
         EnsureFires(cronExpression, zone);

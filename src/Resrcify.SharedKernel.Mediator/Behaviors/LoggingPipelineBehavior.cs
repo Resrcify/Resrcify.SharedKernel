@@ -21,7 +21,7 @@ namespace Resrcify.SharedKernel.Mediator.Behaviors;
 public class LoggingPipelineBehavior<TRequest, TResponse>
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : IRequest<TResponse>
-    where TResponse : Result
+    where TResponse : IResultState<TResponse>
 {
     private readonly ILogger<LoggingPipelineBehavior<TRequest, TResponse>> _logger;
     private readonly TimeProvider _time;
@@ -107,7 +107,7 @@ public class LoggingPipelineBehavior<TRequest, TResponse>
     /// Information for a failure that is the caller's (not found, invalid, ...): an expected answer. Warning for anything
     /// else (a failure, an upstream's failure, a timeout, a rate limit): something may be wrong.
     /// </summary>
-    private static LogLevel FailureLevel(Result result)
+    private static LogLevel FailureLevel(TResponse result)
         => result.IsFailure && result.Errors.Any(error => error.IsTransient())
             ? LogLevel.Warning
             : LogLevel.Information;

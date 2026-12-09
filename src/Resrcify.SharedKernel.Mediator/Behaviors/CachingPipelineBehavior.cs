@@ -11,7 +11,7 @@ namespace Resrcify.SharedKernel.Mediator.Behaviors;
 public class CachingPipelineBehavior<TRequest, TResponse>
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : ICachingQuery
-    where TResponse : Result
+    where TResponse : IResultState<TResponse>
 {
     private readonly ICachingService _cachingService;
     private readonly ILogger _logger;
@@ -44,11 +44,11 @@ public class CachingPipelineBehavior<TRequest, TResponse>
         if (request.Expiration <= TimeSpan.Zero)
             return await next(cancellationToken);
 
-        TResponse? cacheResult = await _cachingService.GetAsync<TResponse>(
+        var cached = await _cachingService.GetAsync<CachedResponse<TResponse>>(
             request.CacheKey,
             cancellationToken: cancellationToken);
 
-        if (cacheResult is not null)
+        if (cached is { Response: { IsSuccess: true } cacheResult })
         {
             if (_logger.IsEnabled(LogLevel.Information))
             {
@@ -76,7 +76,7 @@ public class CachingPipelineBehavior<TRequest, TResponse>
             // TimeSpan.MaxValue, "keep it") is kept for that long: the most there is.
             await _cachingService.SetForAsync(
                 request.CacheKey,
-                result,
+                new CachedResponse<TResponse>(result),
                 request.Expiration > ICachingService.MaxLifetime ? ICachingService.MaxLifetime : request.Expiration,
                 cancellationToken);
         }

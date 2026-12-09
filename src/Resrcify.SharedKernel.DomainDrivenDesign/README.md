@@ -36,7 +36,7 @@
 
 ## Prerequisites
 
-- .NET 10 SDK.
+- .NET 11 SDK.
 
 ## Install
 

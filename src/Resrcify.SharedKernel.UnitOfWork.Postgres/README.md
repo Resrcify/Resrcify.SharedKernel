@@ -52,7 +52,7 @@ factory `dotnet ef` needs and an `xmin` concurrency token.
 
 ## Prerequisites
 
-- .NET 10 SDK, PostgreSQL.
+- .NET 11 SDK, PostgreSQL.
 - **The packages it uses come with it**, at least at the versions it was built against (NuGet refuses a lower one at
   restore):
 

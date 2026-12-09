@@ -16,7 +16,7 @@ namespace Resrcify.SharedKernel.Mediator.Modules;
 internal sealed class ModuleUnitOfWorkPipelineBehavior<TRequest, TResponse>
     : UnitOfWorkPipelineBehavior<TRequest, TResponse>
     where TRequest : IRequest<TResponse>, IBaseCommand
-    where TResponse : Result
+    where TResponse : IResultState<TResponse>
 {
     public ModuleUnitOfWorkPipelineBehavior(
         IServiceProvider services,

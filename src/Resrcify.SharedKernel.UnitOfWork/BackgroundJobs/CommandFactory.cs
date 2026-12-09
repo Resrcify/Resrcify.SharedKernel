@@ -44,11 +44,10 @@ internal static class CommandFactory
         IQuartzBuilder quartz,
         Func<IServiceProvider, TCommand> createCommand)
         where TCommand : IRequest<TResponse>
-        where TResponse : Result
+        where TResponse : IResultState<TResponse>
     {
         ArgumentNullException.ThrowIfNull(quartz);
         ArgumentNullException.ThrowIfNull(createCommand);
-        CommandJobs.EnsureReturns<TCommand, TResponse>();
 
         if (quartz.Services.Any(service => service.ServiceType == typeof(CommandFactory<TCommand>)))
             throw new InvalidOperationException(

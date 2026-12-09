@@ -17,6 +17,15 @@ public class Error
         ErrorCodes.General.EmptyInput,
         "The specified input collection is empty.",
         ErrorType.Failure);
+
+    /// <summary>
+    /// The error of a result that was never made: <c>default(Result)</c> and <c>default(Result&lt;T&gt;)</c> are failures
+    /// with it, so a result nobody set can't pass for a success.
+    /// </summary>
+    public static readonly Error Uninitialized = new(
+        ErrorCodes.General.Uninitialized,
+        "The result was never made: it is the default value of its type.",
+        ErrorType.Failure);
     public static Error Validation(
         string code,
         string message)
@@ -115,9 +124,6 @@ public class Error
     public static implicit operator string(
         Error error)
         => error.ToString();
-    public static implicit operator Result(
-        Error error)
-        => Result.Failure(error);
 
     public static bool operator ==(
         Error? a,

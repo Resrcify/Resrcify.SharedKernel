@@ -31,6 +31,12 @@ domain-driven design primitives, result handling, messaging behaviors, repositor
   `ITelemetryModule`) lives in that package; a type belongs to a module by its namespace (`ModuleScope.ModuleOf`;
   without a scope, `ModuleScope.IsWithin`).
 - Validation, result handling, and pipeline behaviors should remain framework-agnostic where possible.
+- The result types (`Result`, `Result<T>`, `Outcome<T, TError>`) are structs and C# 15 custom unions (6.0.0): code
+  taking any result constrains to `IResultState<TResult>` and makes a failure with `TResult.FromFailure`, never a base
+  class or reflection. A result's JSON stays byte for byte 5.x's (`ResultJsonConverterFactoryTests` pins it). Any new
+  overload taking a result, a `Failure` or the errors is checked against the endpoint shapes in
+  `HttpResultExtensionsCallShapeTests`: a plain `Result` converts from an `Error`, an error array and a `Failure`, so a
+  second overload that fits a function of the errors makes a call ambiguous.
 
 ## Editing guidance
 
@@ -49,6 +55,7 @@ domain-driven design primitives, result handling, messaging behaviors, repositor
 - When moving files between folders, update namespace declarations and related `using` directives in the same change.
 - Preserve existing project style and avoid unrelated refactors while applying namespace corrections.
 - Read the clock through `TimeProvider` from DI, and only from DI: a required constructor parameter (no `= null` defaulting to `TimeProvider.System`, no options property, no registration-time capture), with the registration making `services.TryAddSingleton(TimeProvider.System)` so a clock registered before or after it wins. Never `DateTime.UtcNow` / `DateTimeOffset.UtcNow`, and wait with its overloads (`Task.Delay(delay, timeProvider, ct)`, `new PeriodicTimer(interval, timeProvider)`), so services can test time with `FakeTimeProvider`.
+- Comments, XML summaries and docs say only what matters to understand what they describe; never a lane, stage, ticket or other work-history reference (history lives in git).
 - Record every change a consumer can notice in `CHANGELOG.md`, under the unreleased version: a breaking one under "Breaking changes" with what the consumer must do, the rest under Added / Fixed / Removed.
 
 ## Naming and solution conventions

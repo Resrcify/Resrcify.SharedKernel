@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Net.Http;
@@ -16,6 +17,31 @@ namespace Resrcify.SharedKernel.Web.Extensions;
 /// <summary>Turns a <see cref="Result"/> into an HTTP response: problem details for a failure.</summary>
 public static class HttpResultExtensions
 {
+    /// <summary>Problem details for a failed <see cref="Result{TValue}"/> or <see cref="Outcome{TValue, TError}"/>, as for a <see cref="Result"/>.</summary>
+    /// <exception cref="InvalidOperationException">The result is a success.</exception>
+    public static IResult ToProblemDetails<TResult>(
+        this TResult result)
+        where TResult : IResultState
+        => result.IsSuccess
+            ? throw new InvalidOperationException("Successful result should not be converted to problem details.")
+            : Result.Failure(result.Errors).ToProblemDetails();
+
+    /// <summary>Problem details for a result's failure case.</summary>
+    public static IResult ToProblemDetails(
+        this Failure failure)
+        => Result.Failure(failure.Errors).ToProblemDetails();
+
+    /// <summary>Problem details for a failure with <paramref name="errors"/>: what <c>Match</c> hands its failure over as.</summary>
+    /// <exception cref="ArgumentException"><paramref name="errors"/> is empty.</exception>
+    public static IResult ToProblemDetails(
+        this ImmutableArray<Error> errors)
+        => Result.Failure(errors).ToProblemDetails();
+
+    /// <summary>Problem details for a failure with <paramref name="error"/> alone, e.g. an <see cref="Outcome{TValue, TError}"/>'s typed error.</summary>
+    public static IResult ToProblemDetails(
+        this Error error)
+        => Result.Failure(error).ToProblemDetails();
+
     [SuppressMessage(
         "Globalization",
         "CA1308:Normalize strings to uppercase",
@@ -108,14 +134,22 @@ public static class HttpResultExtensions
             : onFailure(result);
     }
 
+    /// <summary>
+    /// The answer of a <see cref="Result{TValue}"/>'s task: <paramref name="onSuccess"/> with its value, or
+    /// <paramref name="onFailure"/> with its errors, e.g. <c>.Match(Results.Ok, HttpResultExtensions.ToProblemDetails)</c>.
+    /// </summary>
+    /// <remarks>
+    /// The failure is handed over as its errors, the same type the Results package's <c>Match</c> hands over, so the
+    /// two never compete for a call: this one, typed <see cref="IResult"/>, is the more specific and wins.
+    /// </remarks>
     public static async Task<IResult> Match<TIn>(
         this Task<Result<TIn>> resultTask,
         Func<TIn, IResult> onSuccess,
-        Func<Result, IResult> onFailure)
+        Func<ImmutableArray<Error>, IResult> onFailure)
     {
         var result = await resultTask;
         return result.IsSuccess
             ? onSuccess(result.Value)
-            : onFailure(result);
+            : onFailure(result.Errors);
     }
 }

@@ -27,9 +27,8 @@ namespace Resrcify.SharedKernel.UnitOfWork.BackgroundJobs;
 /// see the run failed, and the trigger keeps its schedule (no refire, no unscheduling).</item>
 /// </list>
 /// Runs never overlap (<see cref="DisallowConcurrentExecutionAttribute"/>, which derived jobs inherit).
-/// <typeparamref name="TResponse"/> must be the command's own result type: a command returning <c>Result&lt;int&gt;</c>
-/// also counts as an <c>IRequest&lt;Result&gt;</c> (the interface is covariant), but the mediator has no handler for
-/// it as one, so the job refuses it when made.
+/// <typeparamref name="TResponse"/> is the command's own result type: a command returning <c>Result&lt;int&gt;</c> is
+/// sent by a <c>CommandJob&lt;TCommand, Result&lt;int&gt;&gt;</c>.
 /// </summary>
 /// <typeparam name="TCommand">The command sent.</typeparam>
 /// <typeparam name="TResponse">The command's result type.</typeparam>
@@ -37,7 +36,7 @@ namespace Resrcify.SharedKernel.UnitOfWork.BackgroundJobs;
 public abstract class CommandJob<TCommand, TResponse>
     : IJob
     where TCommand : IRequest<TResponse>
-    where TResponse : Result
+    where TResponse : IResultState<TResponse>
 {
     private readonly CommandJobRun<TCommand, TResponse> _run;
 
@@ -54,7 +53,6 @@ public abstract class CommandJob<TCommand, TResponse>
     {
         ArgumentNullException.ThrowIfNull(sender);
         ArgumentNullException.ThrowIfNull(logger);
-        CommandJobs.EnsureReturns<TCommand, TResponse>();
         _run = new CommandJobRun<TCommand, TResponse>(sender, logger, transientFailures);
     }
 
@@ -66,11 +64,26 @@ public abstract class CommandJob<TCommand, TResponse>
         return _run.ExecuteAsync(
             context,
             _ => ValueTask.FromResult(CommandJobRun<TCommand, TResponse>.Send(CreateCommand(context))),
+            (response, token) => OnSucceededAsync(context, response, token),
             cancellationToken);
     }
 
     /// <summary>The command to send this run.</summary>
     protected abstract TCommand CreateCommand(IJobExecutionContext context);
+
+    /// <summary>
+    /// Runs after the command succeeded, with its result: log what it did (a <c>Result&lt;T&gt;</c>'s value) or act on
+    /// it. Nothing by default; it doesn't run after a failed result. An exception it throws fails the run as one from
+    /// the command does: logged and thrown again as a <see cref="JobExecutionException"/>.
+    /// </summary>
+    /// <param name="context">The run.</param>
+    /// <param name="response">The command's successful result.</param>
+    /// <param name="cancellationToken">Cancelled when the scheduler shuts down or the job is interrupted.</param>
+    protected virtual ValueTask OnSucceededAsync(
+        IJobExecutionContext context,
+        TResponse response,
+        CancellationToken cancellationToken)
+        => ValueTask.CompletedTask;
 }
 
 /// <summary>
@@ -117,7 +130,7 @@ public abstract class CommandJob<TCommand, TResponse>
 public abstract class AsyncCommandJob<TCommand, TResponse>
     : IJob
     where TCommand : class, IRequest<TResponse>
-    where TResponse : Result
+    where TResponse : IResultState<TResponse>
 {
     private readonly CommandJobRun<TCommand, TResponse> _run;
 
@@ -134,7 +147,6 @@ public abstract class AsyncCommandJob<TCommand, TResponse>
     {
         ArgumentNullException.ThrowIfNull(sender);
         ArgumentNullException.ThrowIfNull(logger);
-        CommandJobs.EnsureReturns<TCommand, TResponse>();
         _run = new CommandJobRun<TCommand, TResponse>(sender, logger, transientFailures);
     }
 
@@ -146,6 +158,7 @@ public abstract class AsyncCommandJob<TCommand, TResponse>
         return _run.ExecuteAsync(
             context,
             token => CreateAsync(context, token),
+            (response, token) => OnSucceededAsync(context, response, token),
             cancellationToken);
     }
 
@@ -156,6 +169,13 @@ public abstract class AsyncCommandJob<TCommand, TResponse>
     protected abstract ValueTask<TCommand?> CreateCommandAsync(
         IJobExecutionContext context,
         CancellationToken cancellationToken);
+
+    /// <inheritdoc cref="CommandJob{TCommand, TResponse}.OnSucceededAsync"/>
+    protected virtual ValueTask OnSucceededAsync(
+        IJobExecutionContext context,
+        TResponse response,
+        CancellationToken cancellationToken)
+        => ValueTask.CompletedTask;
 
     private async ValueTask<CommandJobRun<TCommand, TResponse>.CommandToSend> CreateAsync(
         IJobExecutionContext context,
@@ -183,7 +203,7 @@ public abstract class AsyncCommandJob<TCommand>(
 /// </summary>
 internal sealed partial class CommandJobRun<TCommand, TResponse>
     where TCommand : IRequest<TResponse>
-    where TResponse : Result
+    where TResponse : IResultState<TResponse>
 {
     private readonly ISender _sender;
     private readonly ILogger _logger;
@@ -209,6 +229,7 @@ internal sealed partial class CommandJobRun<TCommand, TResponse>
     public async ValueTask ExecuteAsync(
         IJobExecutionContext context,
         Func<CancellationToken, ValueTask<CommandToSend>> createCommand,
+        Func<TResponse, CancellationToken, ValueTask> onSucceeded,
         CancellationToken cancellationToken)
     {
         var job = context.JobDetail.Key.Name;
@@ -236,7 +257,34 @@ internal sealed partial class CommandJobRun<TCommand, TResponse>
         }
 
         if (response.IsFailure)
+        {
             LogFailure(job, response);
+            return;
+        }
+
+        await OnSucceededAsync(job, response, onSucceeded, cancellationToken);
+    }
+
+    // The job's own handling of a successful result; what it throws fails the run as a throwing command does.
+    private async ValueTask OnSucceededAsync(
+        string job,
+        TResponse response,
+        Func<TResponse, CancellationToken, ValueTask> onSucceeded,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await onSucceeded(response, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            LogSuccessHandlingThrew(exception, job, typeof(TCommand).Name);
+            throw new JobExecutionException(exception);
+        }
     }
 
     private void LogSkippedRun(string job)
@@ -292,51 +340,14 @@ internal sealed partial class CommandJobRun<TCommand, TResponse>
     [LoggerMessage(Message = "Job {Job} sent {Command}, which threw")]
     private partial void LogThrew(LogLevel level, Exception exception, string job, string command);
 
+    [LoggerMessage(Level = LogLevel.Error, Message = "Job {Job} sent {Command}, which succeeded; handling its result threw")]
+    private partial void LogSuccessHandlingThrew(Exception exception, string job, string command);
+
     [LoggerMessage(Level = LogLevel.Debug, Message = "Job {Job} sent {Command}, which threw {ExceptionType} (logged already)")]
     private partial void LogThrewLoggedAlready(string job, string command, string exceptionType);
 
     /// <summary>Whether a run has a command to send, and which.</summary>
     internal readonly record struct CommandToSend(bool HasCommand, TCommand Command);
-}
-
-/// <summary>Checks shared by the command jobs and their registration.</summary>
-internal static class CommandJobs
-{
-    /// <summary>
-    /// Throws when <typeparamref name="TCommand"/> isn't an <c>IRequest&lt;TResponse&gt;</c> of its own, only through
-    /// variance (an <c>ICommand&lt;int&gt;</c> passing for an <c>IRequest&lt;Result&gt;</c>): the mediator would find no
-    /// handler for it on every run.
-    /// </summary>
-    public static void EnsureReturns<TCommand, TResponse>()
-        where TCommand : IRequest<TResponse>
-        where TResponse : Result
-    {
-        if (typeof(TCommand).GetInterfaces().Contains(typeof(IRequest<TResponse>)))
-            return;
-
-        var actual = typeof(TCommand)
-            .GetInterfaces()
-            .FirstOrDefault(implemented => implemented.IsGenericType
-                && implemented.GetGenericTypeDefinition() == typeof(IRequest<>))?
-            .GenericTypeArguments[0];
-        var command = typeof(TCommand).Name;
-        var returns = Describe(actual);
-        throw new InvalidOperationException(
-            $"{command} returns {returns}, not {Describe(typeof(TResponse))}: send it as such "
-            + $"(CommandJob<{command}, {returns}>, or AddIntervalCommandJob<{command}, {returns}>), "
-            + "or the mediator finds no handler for it.");
-    }
-
-    private static string Describe(Type? type)
-    {
-        if (type is null)
-            return "nothing";
-        if (!type.IsGenericType)
-            return type.Name;
-
-        var name = type.Name[..type.Name.IndexOf('`', StringComparison.Ordinal)];
-        return $"{name}<{string.Join(", ", type.GenericTypeArguments.Select(Describe))}>";
-    }
 }
 
 /// <summary>A <see cref="CommandJob{TCommand, TResponse}"/> for a command returning a <see cref="Result"/>.</summary>
@@ -360,7 +371,7 @@ public sealed class SendCommandJob<TCommand, TResponse>(
     ITransientFailureClassifier? transientFailures = null)
     : CommandJob<TCommand, TResponse>(sender, logger, transientFailures)
     where TCommand : IRequest<TResponse>, new()
-    where TResponse : Result
+    where TResponse : IResultState<TResponse>
 {
     protected override TCommand CreateCommand(IJobExecutionContext context)
         => new();
@@ -397,7 +408,7 @@ internal sealed class FactoryCommandJob<TCommand, TResponse>(
     ITransientFailureClassifier? transientFailures = null)
     : CommandJob<TCommand, TResponse>(sender, logger, transientFailures)
     where TCommand : IRequest<TResponse>
-    where TResponse : Result
+    where TResponse : IResultState<TResponse>
 {
     protected override TCommand CreateCommand(IJobExecutionContext context)
         => factory.Create(services);

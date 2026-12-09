@@ -19,7 +19,7 @@ namespace Resrcify.SharedKernel.Mediator.Behaviors;
 public class TransactionPipelineBehavior<TRequest, TResponse>
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : IRequest<TResponse>, ITransactionalCommand
-    where TResponse : Result
+    where TResponse : IResultState<TResponse>
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger _logger;

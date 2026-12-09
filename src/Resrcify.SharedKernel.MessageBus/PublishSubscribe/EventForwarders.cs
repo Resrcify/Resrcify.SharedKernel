@@ -27,7 +27,7 @@ internal sealed class NotificationForwarder<TEvent>(
 /// </summary>
 internal sealed class CommandForwarder<TEvent>(
     ISender sender,
-    Func<TEvent, IRequest<Result>> toCommand)
+    Func<TEvent, object> toCommand)
     : IIntegrationEventHandler<TEvent>
     where TEvent : class
 {
@@ -35,7 +35,11 @@ internal sealed class CommandForwarder<TEvent>(
     public async Task<Result> HandleAsync(TEvent integrationEvent, CancellationToken cancellationToken)
     {
         object command = toCommand(integrationEvent);
-        return await sender.Send(command, cancellationToken) as Result
-            ?? throw new InvalidOperationException($"{command.GetType().Name}'s handler returned no result.");
+        return await sender.Send(command, cancellationToken) switch
+        {
+            IResultState { IsSuccess: true } => Result.Success(),
+            IResultState failed => Result.Failure(failed.Errors),
+            _ => throw new InvalidOperationException($"{command.GetType().Name}'s handler returned no result."),
+        };
     }
 }

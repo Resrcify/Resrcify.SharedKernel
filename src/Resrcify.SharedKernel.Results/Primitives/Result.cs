@@ -1,65 +1,50 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.Runtime.InteropServices;
+using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 using Resrcify.SharedKernel.Results.Serialization;
 
 namespace Resrcify.SharedKernel.Results.Primitives;
 
+/// <summary>
+/// The result of an operation that answers no value: a union of <see cref="Primitives.Success"/> and
+/// <see cref="Primitives.Failure"/>. Read it by its state (<see cref="IsSuccess"/>, <see cref="Errors"/>) or match it,
+/// which the compiler checks for every case: <c>result switch { Success =&gt; ..., Failure failure =&gt; ... }</c>.
+/// </summary>
+/// <remarks>
+/// A struct: a success costs no allocation, a failure only its error array. Its <see langword="default"/> is a failure
+/// with <see cref="Error.Uninitialized"/>, so a result nobody made never passes for a success.
+/// </remarks>
+[Union]
 [JsonConverter(typeof(ResultJsonConverterFactory))]
-public class Result
+public readonly struct Result
+    : Result.IUnionMembers,
+    IResultState<Result>,
+    IEquatable<Result>
 {
-    private static readonly Error[] EmptyErrors = [];
-    private static readonly Result SuccessResult = new(
-        true,
-        Error.None);
-
-    protected internal Result(
-        bool isSuccess,
-        Error error)
+    /// <summary>The members the compiler matches a <see cref="Result"/> by; call the result's own members instead.</summary>
+    public interface IUnionMembers : IUnion
     {
-        // A null error isn't "no error" (that is Error.None): every reader of a failure's errors dereferences them.
-        ArgumentNullException.ThrowIfNull(error);
+        static abstract Result Create(Success value);
 
-        if (isSuccess &&
-            error != Error.None)
-            throw new InvalidOperationException();
+        static abstract Result Create(Failure value);
 
-        if (!isSuccess &&
-            error == Error.None)
-            throw new InvalidOperationException();
+        bool HasValue { get; }
 
-        IsSuccess = isSuccess;
-        Errors = error == Error.None
-            ? []
-            : [error];
+        bool TryGetValue(out Success value);
+
+        bool TryGetValue(out Failure value);
     }
 
-    protected internal Result(
-        bool isSuccess,
-        IReadOnlyList<Error> errors)
+    private static readonly Error[] EmptyErrors = [];
+
+    private readonly Failure _failure;
+
+    private Result(bool isSuccess, Failure failure)
     {
-        // Copied: a result can't change after it is made, whatever the caller does with its list.
-        Error[] copy = errors is null || errors.Count == 0
-            ? EmptyErrors
-            : [.. errors];
-
-        if (isSuccess && copy.Length != 0)
-            throw new ArgumentException("A successful result has no errors.", nameof(errors));
-
-        if (!isSuccess && copy.Length == 0)
-            throw new ArgumentException("A failed result needs at least one error.", nameof(errors));
-
-        if (!isSuccess && Array.IndexOf(copy, Error.None) >= 0)
-            throw new ArgumentException("A failed result's errors can't include Error.None.", nameof(errors));
-
-        if (Array.IndexOf(copy, null) >= 0)
-            throw new ArgumentException("A result's errors can't include null.", nameof(errors));
-
         IsSuccess = isSuccess;
-        // The copy is this result's own, so it is handed out as is: nothing else holds the array to change it.
-        Errors = ImmutableCollectionsMarshal.AsImmutableArray(copy);
+        _failure = failure;
     }
 
     public bool IsSuccess { get; }
@@ -69,47 +54,84 @@ public class Result
     /// <summary>Why the result failed: at least one error on a failure, none on a success.</summary>
     /// <remarks>
     /// Immutable, and a concrete type so it converts: <c>return failed.Errors;</c> answers with a failure from a method
-    /// returning <see cref="Result{TValue}"/>. Not to a plain <see cref="Result"/>: a conversion to it makes every
-    /// method taking a <see cref="Result"/> fit a function of the errors, so <c>Match(Results.Ok,
-    /// HttpResultExtensions.ToProblemDetails)</c> turned ambiguous. <c>Result.Failure(failed.Errors)</c> does that.
+    /// returning a <see cref="Result"/>, a <see cref="Result{TValue}"/> or an <see cref="Outcome{TValue, TError}"/>.
     /// </remarks>
-    public ImmutableArray<Error> Errors { get; }
+    public ImmutableArray<Error> Errors => IsSuccess ? [] : _failure.Errors;
 
+    object? IUnion.Value => IsSuccess ? default(Success) : _failure;
 
-    public static Result Success() => SuccessResult;
+    bool IUnionMembers.HasValue => true;
+
+    bool IUnionMembers.TryGetValue(out Success value)
+    {
+        value = default;
+        return IsSuccess;
+    }
+
+    bool IUnionMembers.TryGetValue(out Failure value)
+    {
+        value = _failure;
+        return !IsSuccess;
+    }
+
+    static Result IUnionMembers.Create(Success value) => Success();
+
+    static Result IUnionMembers.Create(Failure value) => new(false, value);
+
+    static Result IResultState<Result>.FromFailure(Failure failure) => new(false, failure);
+
+    public static implicit operator Result(Success _) => Success();
+
+    public static implicit operator Result(Failure failure) => new(false, failure);
+
+    public static implicit operator Result(Error error) => new(false, new Failure(error));
+
+    public static implicit operator Result(Error[] errors) => new(false, new Failure(errors));
+
+    public static implicit operator Result(ImmutableArray<Error> errors) => new(false, new Failure(errors));
+
+    public static bool operator ==(Result left, Result right) => left.Equals(right);
+
+    public static bool operator !=(Result left, Result right) => !left.Equals(right);
+
+    public bool Equals(Result other)
+        => IsSuccess == other.IsSuccess
+            && (IsSuccess || _failure.Equals(other._failure));
+
+    public override bool Equals(object? obj)
+        => obj is Result other && Equals(other);
+
+    public override int GetHashCode()
+        => IsSuccess ? 1 : _failure.GetHashCode();
+
+    public override string ToString()
+        => IsSuccess ? "Success" : $"Failure: {_failure}";
+
+    public static Result Success() => new(true, default);
 
     public static Result<TValue> Success<TValue>(
         TValue value)
-        => new(
-            value,
-            true,
-            Error.None);
+        => Result<TValue>.FromValue(value);
 
     public static Result Failure(
         Error error)
         => new(
             false,
-            error);
+            new Failure(error));
 
     public static Result Failure(
         IReadOnlyList<Error> errors)
         => new(
             false,
-            errors);
+            new Failure(errors));
 
     public static Result<TValue> Failure<TValue>(
         Error error)
-        => new(
-            default,
-            false,
-            error);
+        => Result<TValue>.FromFailure(new Failure(error));
 
     public static Result<TValue> Failure<TValue>(
         IReadOnlyList<Error> errors)
-        => new(
-            default,
-            false,
-            errors);
+        => Result<TValue>.FromFailure(new Failure(errors));
 
     public static Result<TValue> Create<TValue>(
         TValue? value)
@@ -168,7 +190,7 @@ public class Result
         if (results.Length == 0)
             return Failure<T>(Error.EmptyInput);
 
-        var failures = CollectFailures(results);
+        var failures = CollectFailures<Result<T>>(results);
 
         return failures.Length > 0
                 ? Failure<T>(failures)
@@ -572,9 +594,13 @@ public class Result
             : Success((result1.Value, result2.Value, result3.Value, result4.Value, result5.Value, result6.Value, result7.Value, result8.Value, result9.Value, result10.Value, result11.Value, result12.Value, result13.Value, result14.Value, result15.Value));
     }
 
-    private static Error[] CollectFailures(params Result[]? results)
+    private static Error[] CollectFailures(params ReadOnlySpan<Result> results)
+        => CollectFailures<Result>(results);
+
+    private static Error[] CollectFailures<TResult>(ReadOnlySpan<TResult> results)
+        where TResult : IResultState
     {
-        if (results is null || results.Length == 0)
+        if (results.Length == 0)
             return EmptyErrors;
 
         List<Error>? failures = null;

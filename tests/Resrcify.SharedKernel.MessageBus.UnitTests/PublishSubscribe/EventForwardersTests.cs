@@ -72,7 +72,7 @@ public sealed class EventForwardersTests
     [Fact]
     public async Task ForwardEvent_ShouldSendTheCommand_WhenItReturnsAValue()
     {
-        var (log, subscriber, publisher) = await StartAsync(bus => bus.ForwardEvent<RankMoved>(moved => new CountRankCommand(moved.Player)));
+        var (log, subscriber, publisher) = await StartAsync(bus => bus.ForwardEvent<RankMoved, Result<int>>(moved => new CountRankCommand(moved.Player)));
         using (subscriber)
         using (publisher)
         {

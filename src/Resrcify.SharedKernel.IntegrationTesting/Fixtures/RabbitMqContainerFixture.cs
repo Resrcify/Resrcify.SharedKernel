@@ -159,6 +159,29 @@ public class RabbitMqContainerFixture
             BrokerPassword);
 
     /// <summary>
+    /// The broker as a service reads it from configuration, the <c>MessageBus</c> section SharedKernel's message bus
+    /// binds: <c>MessageBus:Host</c>, <c>MessageBus:Port</c>, <c>MessageBus:Username</c> and <c>MessageBus:Password</c>
+    /// (and <c>MessageBus:VirtualHost</c> for another one than <c>/</c>), for a host the test builds itself.
+    /// <c>ServiceHostFixture</c> writes the same.
+    /// </summary>
+    /// <param name="connection">The broker to name instead of <see cref="Connection"/>, e.g. a virtual host of
+    /// <see cref="AddQuorumVirtualHostAsync"/>.</param>
+    public IReadOnlyDictionary<string, string?> MessageBusSettings(RabbitMqConnection? connection = null)
+    {
+        var broker = connection ?? Connection;
+        var settings = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["MessageBus:Host"] = broker.Host,
+            ["MessageBus:Port"] = broker.Port.ToString(CultureInfo.InvariantCulture),
+            ["MessageBus:Username"] = broker.Username,
+            ["MessageBus:Password"] = broker.Password,
+        };
+        if (!string.Equals(broker.VirtualHost, "/", StringComparison.Ordinal))
+            settings["MessageBus:VirtualHost"] = broker.VirtualHost;
+        return settings;
+    }
+
+    /// <summary>
     /// Adds a virtual host of its own (named <paramref name="name"/>, or a new unique one) whose queues are quorum
     /// queues unless declared otherwise, with production's delivery limit, and lets the broker's user use it: a
     /// production-like corner of a shared broker, for one test.

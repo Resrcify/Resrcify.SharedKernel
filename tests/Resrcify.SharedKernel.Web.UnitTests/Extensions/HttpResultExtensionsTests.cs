@@ -24,9 +24,8 @@ namespace Resrcify.SharedKernel.Web.UnitTests.Extensions;
     Justification = "xUnit analyzer requires test classes to remain public for discovery in this project")]
 public class HttpResultExtensionsTests
 {
-    // The endpoint pattern from 3.x, with Results.Primitives imported too (this file does): both are method groups,
-    // and it compiles only while nothing converts the errors to a plain Result (the Results package's Match would
-    // fit as well, and the call turn ambiguous).
+    // The endpoint pattern from 3.x, with Results.Primitives imported too (this file does): both are method groups. The
+    // Results package's Match fits as well; this package's, typed IResult, is the more specific and is picked.
     [Fact]
     public async Task Match_WithMethodGroups_ShouldAnswerTheSuccess()
     {
@@ -176,7 +175,7 @@ public class HttpResultExtensionsTests
         var result = Result.Success();
 
         // Act & Assert
-        var act = result.ToProblemDetails;
+        var act = () => result.ToProblemDetails();
 
         // Verify that an exception is thrown
         var exception = act.ShouldThrow<InvalidOperationException>();

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Reflection;
 using NetArchTest.Rules;
 using Resrcify.SharedKernel.ArchitectureTesting.Extensions;
 using Resrcify.SharedKernel.ArchitectureTesting.Layering;
@@ -37,8 +38,23 @@ public abstract class ConventionalPresentationTests : BaseArchitectureTest
     private const string MapEndpointMethodName = "MapEndpoint";
     private const string MediatorNamespace = "Resrcify.SharedKernel.Abstractions.Mediator";
 
-    // The request endpoints (MapGetRequest, MapPostRequest, ...) send through the mediator for the endpoint.
+    // The request endpoints (MapGetRequest, MapPostRequest, ...) and the job-run endpoint (MapJobRuns) send through the
+    // mediator for the endpoint.
     private const string RequestEndpointsType = "Resrcify.SharedKernel.Web.Extensions.RequestEndpointExtensions";
+    private const string JobRunEndpointType = "Resrcify.SharedKernel.Web.Extensions.JobRunEndpointExtensions";
+
+    /// <summary>Checks the layer assemblies found by naming convention (see <see cref="LayerAssemblyResolver"/>).</summary>
+    protected ConventionalPresentationTests()
+    {
+    }
+
+    /// <summary>
+    /// Checks the given layer assemblies (layer name → assembly) instead of the ones found by naming convention.
+    /// </summary>
+    protected ConventionalPresentationTests(IReadOnlyDictionary<string, Assembly> layerAssemblies)
+        : base(layerAssemblies)
+    {
+    }
 
     [SkippableFact]
     public virtual void Endpoints_Should_ImplementIEndpoint()
@@ -75,7 +91,7 @@ public abstract class ConventionalPresentationTests : BaseArchitectureTest
 
     /// <summary>
     /// Every endpoint goes through the mediator: it sends with <c>ISender</c> itself, or maps a request endpoint
-    /// (<c>MapPostRequest</c>, …), which sends for it.
+    /// (<c>MapPostRequest</c>, …) or the job-run endpoint (<c>MapJobRuns</c>), which send for it.
     /// </summary>
     [SkippableFact]
     public virtual void Endpoints_Should_DependOnMediator()
@@ -87,7 +103,7 @@ public abstract class ConventionalPresentationTests : BaseArchitectureTest
             .That()
             .HaveNameEndingWith("Endpoint", StringComparison.Ordinal)
             .Should()
-            .HaveDependencyOnAny(MediatorNamespace, RequestEndpointsType)
+            .HaveDependencyOnAny(MediatorNamespace, RequestEndpointsType, JobRunEndpointType)
             .Evaluate();
     }
 

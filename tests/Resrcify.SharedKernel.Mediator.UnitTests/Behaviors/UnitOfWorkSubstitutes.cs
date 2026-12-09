@@ -13,7 +13,7 @@ internal static class UnitOfWorkSubstitutes
     /// <summary>Makes <see cref="IUnitOfWork.ExecuteAsync{TResponse}"/> run its operation (it undoes nothing).</summary>
     public static IUnitOfWork RunningOperations<TResponse>(
         this IUnitOfWork unitOfWork)
-        where TResponse : Result
+        where TResponse : IResultState<TResponse>
     {
         unitOfWork
             .ExecuteAsync(

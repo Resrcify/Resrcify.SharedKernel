@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Data.Common;
 using System.Globalization;
 using System.Threading.Tasks;
@@ -130,6 +131,34 @@ public class PostgresContainerFixture
     }
 
     /// <summary>
+    /// The container's database as a service reads it from configuration, the <c>Database</c> section SharedKernel's
+    /// Postgres registration binds: <c>Database:Host</c>, <c>Database:Port</c>, <c>Database:Database</c>,
+    /// <c>Database:Username</c> and <c>Database:Password</c>, for a host the test builds itself (an
+    /// <c>AddInMemoryCollection</c>). <c>ServiceHostFixture</c> writes the same.
+    /// </summary>
+    /// <param name="database">The database to name instead of the container's (one a test creates, or that EF Core will).</param>
+    public IReadOnlyDictionary<string, string?> DatabaseSettings(string? database = null)
+    {
+        var connection = new NpgsqlConnectionStringBuilder(Container.GetConnectionString());
+        return new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Database:Host"] = Host,
+            ["Database:Port"] = Port,
+            ["Database:Database"] = database ?? connection.Database,
+            ["Database:Username"] = connection.Username,
+            ["Database:Password"] = connection.Password,
+        };
+    }
+
+    /// <summary>
+    /// <see cref="DatabaseSettings"/> naming a fresh, uniquely-named database that doesn't exist yet (as
+    /// <see cref="CreateIsolatedConnectionString"/>): EF Core creates it on the first migration, so each host gets a
+    /// database of its own on the shared container.
+    /// </summary>
+    public IReadOnlyDictionary<string, string?> CreateIsolatedDatabaseSettings()
+        => DatabaseSettings(IsolatedDatabaseName());
+
+    /// <summary>
     /// Returns a connection string for the container that targets a fresh,
     /// uniquely-named database. The database does not exist yet — EF Core creates
     /// it (and its schema) on the first <c>EnsureCreated</c> / <c>Migrate</c> call.
@@ -142,7 +171,10 @@ public class PostgresContainerFixture
         {
             ConnectionString = Container.GetConnectionString(),
         };
-        builder["Database"] = $"test_{Guid.NewGuid():N}";
+        builder["Database"] = IsolatedDatabaseName();
         return builder.ConnectionString;
     }
+
+    private static string IsolatedDatabaseName()
+        => $"test_{Guid.NewGuid():N}";
 }

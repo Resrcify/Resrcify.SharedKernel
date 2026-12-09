@@ -2,6 +2,7 @@ using System;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Resrcify.SharedKernel.Results.Primitives;
+using Resrcify.SharedKernel.Web.Endpoints;
 
 namespace Resrcify.SharedKernel.Web.Exceptions;
 
@@ -65,7 +66,7 @@ internal static partial class BindingFailure
             return $"The parameter \"{parameter}\" couldn't be read from the request body.";
 
         if (message.StartsWith("Failed to bind parameter", StringComparison.Ordinal))
-            return $"The value of parameter \"{parameter}\" is not valid.";
+            return RequestErrors.InvalidParameter(parameter).Message;
 
         return $"The parameter \"{parameter}\" couldn't be bound from the request.";
     }

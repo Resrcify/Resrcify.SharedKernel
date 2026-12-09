@@ -36,14 +36,14 @@ public class CachingPipelineBehaviorTests
         var cancellationToken = CancellationToken.None;
         Task<Result> next(CancellationToken cancellationToken = default) => Task.FromResult(response);
 
-        _cachingService.GetAsync<Result>(Arg.Any<string>(), Arg.Any<CancellationToken>())!
-            .Returns(Task.FromResult<Result>(null!));
+        _cachingService.GetAsync<CachedResponse<Result>>(Arg.Any<string>(), Arg.Any<CancellationToken>())!
+            .Returns(Task.FromResult<CachedResponse<Result>>(null!));
 
         // Act
         var result = await _behavior.Handle(request, next, cancellationToken);
 
         // Assert
-        await _cachingService.DidNotReceiveWithAnyArgs().GetAsync<Result>(null!, cancellationToken);
+        await _cachingService.DidNotReceiveWithAnyArgs().GetAsync<CachedResponse<Result>>(null!, cancellationToken);
 
         _logger
             .ReceivedCalls()
@@ -52,7 +52,7 @@ public class CachingPipelineBehaviorTests
             .ShouldBe(1);
 
         result
-            .ShouldBeSameAs(response);
+            .ShouldBe(response);
     }
 
     [Fact]
@@ -63,8 +63,8 @@ public class CachingPipelineBehaviorTests
         var response = Result.Success();
         var cancellationToken = CancellationToken.None;
         Task<Result> next(CancellationToken cancellationToken = default) => Task.FromResult(response);
-        _cachingService.GetAsync<Result>(request.CacheKey!, Arg.Any<CancellationToken>())!
-            .Returns(Task.FromResult(response));
+        _cachingService.GetAsync<CachedResponse<Result>>(request.CacheKey!, Arg.Any<CancellationToken>())!
+            .Returns(Task.FromResult(new CachedResponse<Result>(response)));
 
         // Act
         var result = await _behavior.Handle(request, next, cancellationToken);
@@ -89,8 +89,8 @@ public class CachingPipelineBehaviorTests
         var cancellationToken = CancellationToken.None;
         Task<Result> next(CancellationToken cancellationToken = default) => Task.FromResult(response);
 
-        _cachingService.GetAsync<Result>(request.CacheKey!, Arg.Any<CancellationToken>())!
-            .Returns(Task.FromResult<Result>(null!));
+        _cachingService.GetAsync<CachedResponse<Result>>(request.CacheKey!, Arg.Any<CancellationToken>())!
+            .Returns(Task.FromResult<CachedResponse<Result>>(null!));
 
         //Act
         var result = await _behavior.Handle(request, next, cancellationToken);
@@ -98,12 +98,12 @@ public class CachingPipelineBehaviorTests
         //Assert
         await _cachingService
             .Received(1)
-            .GetAsync<Result>(request.CacheKey!, cancellationToken);
+            .GetAsync<CachedResponse<Result>>(request.CacheKey!, cancellationToken);
 
         // Cached for Expiration from now, not kept alive by reads (sliding).
         await _cachingService
             .Received(1)
-            .SetForAsync(request.CacheKey!, response, request.Expiration, cancellationToken);
+            .SetForAsync(request.CacheKey!, Arg.Is<CachedResponse<Result>>(cached => cached.Response == response), request.Expiration, cancellationToken);
         _cachingService.ReceivedCalls()
             .Count(call => call.GetMethodInfo().Name == nameof(ICachingService.SetSlidingAsync))
             .ShouldBe(0);
@@ -131,8 +131,8 @@ public class CachingPipelineBehaviorTests
             handled++;
             return Task.FromResult(response);
         }
-        _cachingService.GetAsync<Result>(request.CacheKey!, Arg.Any<CancellationToken>())!
-            .Returns(Task.FromResult<Result>(null!));
+        _cachingService.GetAsync<CachedResponse<Result>>(request.CacheKey!, Arg.Any<CancellationToken>())!
+            .Returns(Task.FromResult<CachedResponse<Result>>(null!));
 
         var result = await _behavior.Handle(request, next, CancellationToken.None);
 
@@ -140,7 +140,7 @@ public class CachingPipelineBehaviorTests
         handled.ShouldBe(1);
         await _cachingService
             .Received(1)
-            .SetForAsync(request.CacheKey!, response, ICachingService.MaxLifetime, CancellationToken.None);
+            .SetForAsync(request.CacheKey!, Arg.Is<CachedResponse<Result>>(cached => cached.Response == response), ICachingService.MaxLifetime, CancellationToken.None);
     }
 
     [Theory]

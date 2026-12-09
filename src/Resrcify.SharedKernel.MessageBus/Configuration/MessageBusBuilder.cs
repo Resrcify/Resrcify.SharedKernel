@@ -338,6 +338,18 @@ public sealed class MessageBusBuilder
             toCommand));
     }
 
+    /// <summary>As <see cref="ForwardEvent{TEvent}(Func{TEvent, IRequest{Result}})"/>, for a command answering a value (an <c>ICommand&lt;T&gt;</c>): only whether it succeeded is the event's.</summary>
+    /// <example><c>bus.ForwardEvent&lt;RankMoved, Result&lt;int&gt;&gt;(moved =&gt; new CountRankCommand(moved.Player))</c></example>
+    public MessageBusBuilder ForwardEvent<TEvent, TResponse>(Func<TEvent, IRequest<TResponse>> toCommand)
+        where TEvent : class
+        where TResponse : IResultState<TResponse>
+    {
+        ArgumentNullException.ThrowIfNull(toCommand);
+        return AddForwarder<TEvent>(provider => new CommandForwarder<TEvent>(
+            provider.GetRequiredService<ISender>(),
+            toCommand));
+    }
+
     private MessageBusBuilder AddForwarder<TEvent>(Func<IServiceProvider, IIntegrationEventHandler<TEvent>> forwarder)
         where TEvent : class
     {

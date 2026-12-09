@@ -110,7 +110,6 @@ public static class TransientFailures
     /// <exception cref="TransientFailureException">The result failed transiently.</exception>
     public static Result ThrowIfTransient(this Result result)
     {
-        ArgumentNullException.ThrowIfNull(result);
         if (result.IsFailure && result.Errors.Any(error => error.IsTransient()))
             throw new TransientFailureException(result.Errors);
 

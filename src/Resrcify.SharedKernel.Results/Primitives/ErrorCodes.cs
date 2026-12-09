@@ -17,6 +17,9 @@ public static class ErrorCodes
 
         /// <summary><see cref="Error.EmptyInput"/>: an input collection was empty.</summary>
         public const string EmptyInput = "Error.EmptyInput";
+
+        /// <summary><see cref="Error.Uninitialized"/>: a result that was never made (its type's default) read as a failure.</summary>
+        public const string Uninitialized = "Error.Uninitialized";
     }
 
     /// <summary>
@@ -151,5 +154,22 @@ public static class ErrorCodes
     {
         /// <summary>The caller's user id claim is missing or isn't a <see cref="System.Guid"/>.</summary>
         public const string MissingUserIdClaim = "User.MissingUserIdClaim";
+    }
+
+    /// <summary>The codes of the Web package's job-run endpoint (<c>MapJobRuns</c>).</summary>
+    public static class Jobs
+    {
+        /// <summary>The request's job is a value the service's enum of jobs doesn't define: a 404.</summary>
+        public const string UnknownJob = "Jobs.UnknownJob";
+    }
+
+    /// <summary>The codes of the Web package's service-account token handler (<c>AddServiceAccountToken</c>).</summary>
+    public static class ServiceAccount
+    {
+        /// <summary>
+        /// Identity gave the service account no token, so the call wasn't sent: a 503, its error an
+        /// <see cref="ErrorType.ExternalFailure"/>.
+        /// </summary>
+        public const string SignInFailed = "ServiceAccount.SignInFailed";
     }
 }

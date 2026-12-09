@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
@@ -154,12 +155,6 @@ public sealed class CommandJobTests
     }
 
     [Fact]
-    public void SendCommandJob_ShouldRefuseACommandReturningAValue_SentAsAResult()
-        => Should.Throw<InvalidOperationException>(
-                () => new SendCommandJob<CountCommand>(_sender, new RecordingLogger<SendCommandJob<CountCommand>>()))
-            .Message.ShouldContain("CountCommand returns Result<Int32>");
-
-    [Fact]
     public async Task SendCommandJob_ShouldSendACommandReturningAValue_AsItsOwnResultType()
     {
         _sender.Send<Result<int>>(Arg.Any<CountCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(3));
@@ -174,8 +169,73 @@ public sealed class CommandJobTests
     public void CommandJobs_ShouldNotOverlap_AsQuartzSeesThem()
         => JobBuilder.Create<SendCommandJob<PingCommand>>().Build().ConcurrentExecutionDisallowed.ShouldBeTrue();
 
+    [Fact]
+    public async Task OnSucceededAsync_ShouldGetTheSuccessfulResult()
+    {
+        _sender.Send<Result<int>>(Arg.Any<CountCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(3));
+        var job = new CountReportingJob(_sender);
+
+        await job.Execute(Context());
+
+        job.Reported.ShouldBe([3]);
+    }
+
+    [Fact]
+    public async Task OnSucceededAsync_ShouldNotRun_WhenTheResultFailed()
+    {
+        _sender.Send<Result<int>>(Arg.Any<CountCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Failure<int>(Error.NotFound("Count.None", "Nothing to count.")));
+        var job = new CountReportingJob(_sender);
+
+        await job.Execute(Context());
+
+        job.Reported.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task OnSucceededAsync_ShouldFailTheRun_WhenItThrows()
+    {
+        _sender.Send<Result<int>>(Arg.Any<CountCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(3));
+        var failure = new InvalidOperationException("the report broke");
+        var logger = new RecordingLogger<CountReportingJob>();
+        var job = new CountReportingJob(_sender, logger, failure);
+
+        var thrown = await Should.ThrowAsync<JobExecutionException>(() => job.Execute(Context()).AsTask());
+
+        thrown.InnerException.ShouldBeSameAs(failure);
+        var entry = logger.Entries.ShouldHaveSingleItem();
+        entry.Level.ShouldBe(LogLevel.Error);
+        entry.Exception.ShouldBeSameAs(failure);
+        entry.Message.ShouldContain("handling its result threw");
+    }
+
     /// <summary>A command returning a value: an <c>IRequest&lt;Result&lt;int&gt;&gt;</c>, and so (covariance) an <c>IRequest&lt;Result&gt;</c> too.</summary>
     private sealed class CountCommand : ICommand<int>;
+
+    /// <summary>Sends a <see cref="CountCommand"/> and keeps each successful count (or throws <c>failure</c> on one).</summary>
+    private sealed class CountReportingJob(
+        ISender sender,
+        RecordingLogger<CountReportingJob>? logger = null,
+        Exception? failure = null)
+        : CommandJob<CountCommand, Result<int>>(sender, logger ?? new RecordingLogger<CountReportingJob>())
+    {
+        public List<int> Reported { get; } = [];
+
+        protected override CountCommand CreateCommand(IJobExecutionContext context)
+            => new();
+
+        protected override ValueTask OnSucceededAsync(
+            IJobExecutionContext context,
+            Result<int> response,
+            CancellationToken cancellationToken)
+        {
+            if (failure is not null)
+                throw failure;
+
+            Reported.Add(response.Value);
+            return ValueTask.CompletedTask;
+        }
+    }
 
     private void Sends(Result result)
         => _sender.Send<Result>(Arg.Any<PingCommand>(), Arg.Any<CancellationToken>()).Returns(result);
