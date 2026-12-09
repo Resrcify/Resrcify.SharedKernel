@@ -66,11 +66,26 @@ public abstract class CommandJob<TCommand, TResponse>
         return _run.ExecuteAsync(
             context,
             _ => ValueTask.FromResult(CommandJobRun<TCommand, TResponse>.Send(CreateCommand(context))),
+            (response, token) => OnSucceededAsync(context, response, token),
             cancellationToken);
     }
 
     /// <summary>The command to send this run.</summary>
     protected abstract TCommand CreateCommand(IJobExecutionContext context);
+
+    /// <summary>
+    /// Runs after the command succeeded, with its result: log what it did (a <c>Result&lt;T&gt;</c>'s value) or act on
+    /// it. Nothing by default; it doesn't run after a failed result. An exception it throws fails the run as one from
+    /// the command does: logged and thrown again as a <see cref="JobExecutionException"/>.
+    /// </summary>
+    /// <param name="context">The run.</param>
+    /// <param name="response">The command's successful result.</param>
+    /// <param name="cancellationToken">Cancelled when the scheduler shuts down or the job is interrupted.</param>
+    protected virtual ValueTask OnSucceededAsync(
+        IJobExecutionContext context,
+        TResponse response,
+        CancellationToken cancellationToken)
+        => ValueTask.CompletedTask;
 }
 
 /// <summary>
@@ -146,6 +161,7 @@ public abstract class AsyncCommandJob<TCommand, TResponse>
         return _run.ExecuteAsync(
             context,
             token => CreateAsync(context, token),
+            (response, token) => OnSucceededAsync(context, response, token),
             cancellationToken);
     }
 
@@ -156,6 +172,13 @@ public abstract class AsyncCommandJob<TCommand, TResponse>
     protected abstract ValueTask<TCommand?> CreateCommandAsync(
         IJobExecutionContext context,
         CancellationToken cancellationToken);
+
+    /// <inheritdoc cref="CommandJob{TCommand, TResponse}.OnSucceededAsync"/>
+    protected virtual ValueTask OnSucceededAsync(
+        IJobExecutionContext context,
+        TResponse response,
+        CancellationToken cancellationToken)
+        => ValueTask.CompletedTask;
 
     private async ValueTask<CommandJobRun<TCommand, TResponse>.CommandToSend> CreateAsync(
         IJobExecutionContext context,
@@ -209,6 +232,7 @@ internal sealed partial class CommandJobRun<TCommand, TResponse>
     public async ValueTask ExecuteAsync(
         IJobExecutionContext context,
         Func<CancellationToken, ValueTask<CommandToSend>> createCommand,
+        Func<TResponse, CancellationToken, ValueTask> onSucceeded,
         CancellationToken cancellationToken)
     {
         var job = context.JobDetail.Key.Name;
@@ -236,7 +260,34 @@ internal sealed partial class CommandJobRun<TCommand, TResponse>
         }
 
         if (response.IsFailure)
+        {
             LogFailure(job, response);
+            return;
+        }
+
+        await OnSucceededAsync(job, response, onSucceeded, cancellationToken);
+    }
+
+    // The job's own handling of a successful result; what it throws fails the run as a throwing command does.
+    private async ValueTask OnSucceededAsync(
+        string job,
+        TResponse response,
+        Func<TResponse, CancellationToken, ValueTask> onSucceeded,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await onSucceeded(response, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            LogSuccessHandlingThrew(exception, job, typeof(TCommand).Name);
+            throw new JobExecutionException(exception);
+        }
     }
 
     private void LogSkippedRun(string job)
@@ -291,6 +342,9 @@ internal sealed partial class CommandJobRun<TCommand, TResponse>
 
     [LoggerMessage(Message = "Job {Job} sent {Command}, which threw")]
     private partial void LogThrew(LogLevel level, Exception exception, string job, string command);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Job {Job} sent {Command}, which succeeded; handling its result threw")]
+    private partial void LogSuccessHandlingThrew(Exception exception, string job, string command);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Job {Job} sent {Command}, which threw {ExceptionType} (logged already)")]
     private partial void LogThrewLoggedAlready(string job, string command, string exceptionType);

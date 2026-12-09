@@ -123,7 +123,7 @@ public static class CronJobSetup
         TimeZoneInfo? timeZone = null)
         where TCommand : IRequest<Result>
         => quartz.AddFactoryCommandJob<TCommand, Result>(
-            IntervalJobSetup.SendCommandJobKeyFor<TCommand>(),
+            IntervalJobSetup.CommandJobKeyFor<TCommand>(),
             cronExpression,
             createCommand,
             timeZone);
@@ -149,7 +149,7 @@ public static class CronJobSetup
         where TCommand : IRequest<TResponse>
         where TResponse : Result
         => quartz.AddFactoryCommandJob<TCommand, TResponse>(
-            IntervalJobSetup.SendCommandJobKeyFor<TCommand, TResponse>(),
+            IntervalJobSetup.CommandJobKeyFor<TCommand, TResponse>(),
             cronExpression,
             createCommand,
             timeZone);

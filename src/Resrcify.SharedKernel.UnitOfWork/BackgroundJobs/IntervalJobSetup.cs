@@ -114,7 +114,7 @@ public static class IntervalJobSetup
     {
         CommandFactory.Register<TCommand, Result>(quartz, createCommand);
         return quartz.ScheduleIntervalJob<FactoryCommandJob<TCommand, Result>>(
-            SendCommandJobKeyFor<TCommand>(),
+            CommandJobKeyFor<TCommand>(),
             interval,
             startAfter);
     }
@@ -141,7 +141,7 @@ public static class IntervalJobSetup
     {
         CommandFactory.Register<TCommand, TResponse>(quartz, createCommand);
         return quartz.ScheduleIntervalJob<FactoryCommandJob<TCommand, TResponse>>(
-            SendCommandJobKeyFor<TCommand, TResponse>(),
+            CommandJobKeyFor<TCommand, TResponse>(),
             interval,
             startAfter);
     }
@@ -156,17 +156,20 @@ public static class IntervalJobSetup
         => new(NameOf(typeof(TJob)));
 
     /// <summary>
-    /// The key <see cref="SendCommandJob{TCommand}"/> gets, <c>SendCommandJob-&lt;command&gt;</c>; also for a command
-    /// without a parameterless constructor, which that type can't be made with.
+    /// The key of the command job that sends <typeparamref name="TCommand"/> (a <c>Result</c>), whichever overload of
+    /// <c>AddIntervalCommandJob</c> / <c>AddCronCommandJob</c> scheduled it: <c>SendCommandJob-&lt;command&gt;</c>, the
+    /// key <see cref="SendCommandJob{TCommand}"/> gets, also for a command without a parameterless constructor (which
+    /// that type can't be made with).
     /// </summary>
-    internal static JobKey SendCommandJobKeyFor<TCommand>()
+    public static JobKey CommandJobKeyFor<TCommand>()
         => new(NameOf(typeof(SendCommandJob<>), typeof(TCommand)));
 
     /// <summary>
-    /// The key <see cref="SendCommandJob{TCommand, TResponse}"/> gets,
-    /// <c>SendCommandJob-&lt;command&gt;-&lt;response&gt;</c>; also for a command without a parameterless constructor.
+    /// The key of the command job that sends <typeparamref name="TCommand"/> returning <typeparamref name="TResponse"/>:
+    /// <c>SendCommandJob-&lt;command&gt;-&lt;response&gt;</c>, the key <see cref="SendCommandJob{TCommand, TResponse}"/>
+    /// gets, also for a command without a parameterless constructor.
     /// </summary>
-    internal static JobKey SendCommandJobKeyFor<TCommand, TResponse>()
+    public static JobKey CommandJobKeyFor<TCommand, TResponse>()
         => new(NameOf(typeof(SendCommandJob<,>), typeof(TCommand), typeof(TResponse)));
 
     // A job and its repeating trigger under the given key.

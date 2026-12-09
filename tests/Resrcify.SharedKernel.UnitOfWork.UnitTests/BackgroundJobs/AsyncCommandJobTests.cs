@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
@@ -36,6 +37,17 @@ public sealed class AsyncCommandJobTests
 
         await _sender.Received(1).Send<Result>(command, Arg.Any<CancellationToken>());
         _logger.Entries.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task OnSucceededAsync_ShouldGetTheSuccessfulResult()
+    {
+        _sender.Send<Result<int>>(Arg.Any<CountCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(7));
+        var job = new CountReportingJob(_sender);
+
+        await job.Execute(Context());
+
+        job.Reported.ShouldBe([7]);
     }
 
     [Fact]
@@ -187,6 +199,27 @@ public sealed class AsyncCommandJobTests
             IJobExecutionContext context,
             CancellationToken cancellationToken)
             => ValueTask.FromResult<CountCommand?>(null);
+    }
+
+    /// <summary>Sends a <see cref="CountCommand"/> every run and keeps each successful count.</summary>
+    private sealed class CountReportingJob(ISender sender)
+        : AsyncCommandJob<CountCommand, Result<int>>(sender, new RecordingLogger<CountReportingJob>())
+    {
+        public List<int> Reported { get; } = [];
+
+        protected override ValueTask<CountCommand?> CreateCommandAsync(
+            IJobExecutionContext context,
+            CancellationToken cancellationToken)
+            => ValueTask.FromResult<CountCommand?>(new CountCommand());
+
+        protected override ValueTask OnSucceededAsync(
+            IJobExecutionContext context,
+            Result<int> response,
+            CancellationToken cancellationToken)
+        {
+            Reported.Add(response.Value);
+            return ValueTask.CompletedTask;
+        }
     }
 
     /// <summary>Completes with the outcome of the first run that finishes.</summary>

@@ -103,6 +103,19 @@ public sealed class IntervalJobSetupTests
             .Message.ShouldContain("A createCommand for StampCommand is registered already");
 
     [Fact]
+    public async Task CommandJobKeyFor_ShouldBeTheKeyOfTheJobSendingTheCommand_WithOrWithoutAFactory()
+    {
+        await using var provider = Build(quartz => quartz
+            .AddIntervalCommandJob<PingCommand>(TimeSpan.FromMinutes(1))
+            .AddIntervalCommandJob<CountingCommand, Result<int>>(TimeSpan.FromMinutes(1), _ => new CountingCommand()));
+        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler();
+
+        (await scheduler.Exists(IntervalJobSetup.CommandJobKeyFor<PingCommand>())).ShouldBeTrue();
+        (await scheduler.Exists(IntervalJobSetup.CommandJobKeyFor<CountingCommand, Result<int>>())).ShouldBeTrue();
+        IntervalJobSetup.CommandJobKeyFor<PingCommand>().ShouldBe(IntervalJobSetup.JobKeyFor<SendCommandJob<PingCommand>>());
+    }
+
+    [Fact]
     public void JobKeyFor_ShouldNameAGenericJobAfterItsTypeArguments()
     {
         IntervalJobSetup.JobKeyFor<NoopJob>().Name.ShouldBe("NoopJob");

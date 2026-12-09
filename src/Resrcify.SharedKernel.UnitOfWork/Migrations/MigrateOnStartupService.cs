@@ -26,6 +26,9 @@ internal sealed record MigrateOnStartupSettings<TContext>(IConfigurationSection 
 /// <list type="bullet">
 /// <item>It runs in <see cref="IHostedLifecycleService.StartingAsync"/>, which the host calls on every lifecycle service
 /// before it starts any hosted service, so the app takes no traffic and runs no job on a schema it doesn't expect.</item>
+/// <item>A database that doesn't accept connections yet (still starting: a transient <c>DbException</c>) is waited
+/// for first, a try every 2 s for up to two minutes (<see cref="DatabaseStartupWait"/>); any other failure to connect
+/// goes on to the migration, which reports it.</item>
 /// <item>A failed migration fails the start (the pod restarts and tries again) rather than serve on the old schema.</item>
 /// <item>Several instances starting at once are safe: EF Core 9+ takes a database lock around <c>Migrate</c> (on
 /// PostgreSQL, Npgsql locks the history table <c>IN ACCESS EXCLUSIVE MODE</c>), and the instance that waited finds
@@ -62,6 +65,7 @@ internal sealed partial class MigrateOnStartupService<TContext>(
         var started = _time.GetTimestamp();
         try
         {
+            await WaitForDatabaseAsync(context, cancellationToken);
             await MigrateWithRetriesAsync(context, cancellationToken);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
@@ -124,6 +128,58 @@ internal sealed partial class MigrateOnStartupService<TContext>(
         await MigrateAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// Waits until the database accepts a connection, while it is still starting (<see cref="DatabaseStartupWait"/>).
+    /// Any other failure to connect, and the last try's, ends the wait: the migration then reports it.
+    /// </summary>
+    private async Task WaitForDatabaseAsync(
+        string context,
+        CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; attempt <= DatabaseStartupWait.MaxAttempts; attempt++)
+        {
+            var failure = await TryConnectAsync(cancellationToken);
+            if (failure is null)
+            {
+                if (attempt > 1)
+                    LogDatabaseReady(context, attempt);
+                return;
+            }
+
+            if (!DatabaseStartupWait.IsStillStarting(failure))
+                return;
+
+            if (attempt == DatabaseStartupWait.MaxAttempts)
+            {
+                LogStoppedWaiting(context, attempt, failure.Message);
+                return;
+            }
+
+            if (attempt == 1)
+                LogWaitingForDatabase(context, failure.Message, DatabaseStartupWait.Delay.TotalSeconds);
+            await Task.Delay(DatabaseStartupWait.Delay, _time, cancellationToken);
+        }
+    }
+
+    /// <summary>Opens and closes one connection; the failure, or <see langword="null"/> when it opened.</summary>
+    private async Task<Exception?> TryConnectAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var database = scope.ServiceProvider
+            .GetRequiredService<TContext>()
+            .Database;
+        try
+        {
+            await database.OpenConnectionAsync(cancellationToken);
+            await database.CloseConnectionAsync();
+            return null;
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            return exception;
+        }
+    }
+
     /// <summary>One try, on a context of its own (a failed try leaves nothing behind for the next).</summary>
     private async Task MigrateAsync(CancellationToken cancellationToken)
     {
@@ -153,6 +209,19 @@ internal sealed partial class MigrateOnStartupService<TContext>(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Migrating {DbContext} before the host starts")]
     private partial void LogMigrating(string dbContext);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Waiting for {DbContext}'s database to accept connections ({Reason}); trying every {DelaySeconds} s")]
+    private partial void LogWaitingForDatabase(string dbContext, string reason, double delaySeconds);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{DbContext}'s database accepts connections (try {Attempt})")]
+    private partial void LogDatabaseReady(string dbContext, int attempt);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Stopped waiting for {DbContext}'s database after try {Attempt} ({Reason}); migrating anyway")]
+    private partial void LogStoppedWaiting(string dbContext, int attempt, string reason);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Migrated {DbContext} in {ElapsedMs} ms")]
     private partial void LogMigrated(string dbContext, double elapsedMs);
