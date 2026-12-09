@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Resrcify.SharedKernel.Abstractions.DomainDrivenDesign;
 using Resrcify.SharedKernel.DomainDrivenDesign.Primitives;
 using Resrcify.SharedKernel.Results.Primitives;
 
@@ -38,6 +39,19 @@ namespace Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Tests.SampleDomain
         {
             yield return 0;
         }
+    }
+
+    internal readonly record struct Quantity(int Value) : IValueObject;
+
+    internal readonly record struct Sku : ISingleValueObject<Sku, string>
+    {
+        public string Value { get; }
+
+        private Sku(string value)
+            => Value = value;
+
+        public static Result<Sku> Create(string value)
+            => Result.Success(new Sku(value));
     }
 }
 
@@ -109,6 +123,14 @@ namespace Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Tests.SampleDomain
         {
             yield return 0;
         }
+    }
+
+    internal readonly record struct Discount(int Percent) : IValueObject;
+
+    // Neither readonly nor equatable: every value object struct rule names it.
+    internal struct Weight : IValueObject
+    {
+        public int Grams { get; set; }
     }
 
     internal enum InvoiceStatus

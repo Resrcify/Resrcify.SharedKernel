@@ -156,6 +156,18 @@ services can be moved one at a time.
   - **ArchitectureTesting**: `ConventionalPresentationTests.Endpoints_Should_DependOnMediator` also takes an endpoint
     that maps `MapJobRuns` (it sends through the mediator, as a request endpoint does), and
     `ConventionalPresentationTests` takes the layer assemblies to check, like the other conventional tests.
+- **Value objects as structs** (additive: the class `ValueObject` is unchanged but for the marker it implements).
+  - **Abstractions**: `IValueObject`, a marker for a value object. `ValueObject` and `ISingleValueObject<TSelf, TValue>`
+    implement it, so a `readonly record struct` value object (which can't derive from the class) is one too.
+  - **UnitOfWork**: `AddSingleValueObjectConversions` converts a struct `ISingleValueObject` as it converts a class, its
+    `TSelf?` properties included (it found classes only, so a struct got no conversion).
+  - **ArchitectureTesting**: `ConventionalDomainTests.ValueObjects_Should_BeInAValueObjectsFolder` finds a value object
+    by `IValueObject` as well as by `ValueObject`; `ValueObjectStructs_Should_BeReadOnly` and
+    `ValueObjectStructs_Should_BeEquatable` hold a struct value object to `readonly` and `IEquatable<TSelf>` (a
+    `readonly record struct` is both). A domain class implementing `ISingleValueObject` without deriving `ValueObject`
+    now has to be in a `ValueObjects` folder too.
+  - **DomainDrivenDesign**: `Entity<TId>` compares ids with `EqualityComparer<TId>.Default`, so a struct id is compared
+    without boxing; the README's "Value objects as structs" says when a value object should be a struct.
 
 ## 5.2.0 (2026-12-07)
 

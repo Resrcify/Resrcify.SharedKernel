@@ -35,6 +35,10 @@ public sealed class ConventionalDomainTestsLayoutTests
     public static TheoryData<string, Type, string, Type> Rules => new()
     {
         { nameof(ConventionalDomainTests.ValueObjects_Should_BeInAValueObjectsFolder), typeof(Price), "a value object outside a ValueObjects folder", typeof(Money) },
+        { nameof(ConventionalDomainTests.ValueObjects_Should_BeInAValueObjectsFolder), typeof(Discount), "a value object outside a ValueObjects folder", typeof(Quantity) },
+        { nameof(ConventionalDomainTests.ValueObjects_Should_BeInAValueObjectsFolder), typeof(Weight), "a value object outside a ValueObjects folder", typeof(Sku) },
+        { nameof(ConventionalDomainTests.ValueObjectStructs_Should_BeReadOnly), typeof(Weight), "a value object struct that isn't readonly", typeof(Quantity) },
+        { nameof(ConventionalDomainTests.ValueObjectStructs_Should_BeEquatable), typeof(Weight), "a value object struct that doesn't implement IEquatable of itself", typeof(Sku) },
         { nameof(ConventionalDomainTests.Enums_Should_BeInAnEnumsFolder), typeof(InvoiceStatus), "an enum outside a Enums folder", typeof(OrderStatus) },
         { nameof(ConventionalDomainTests.DomainEvents_Should_BeInAnEventsFolder), typeof(InvoiceSentEvent), "a domain event outside a Events folder", typeof(OrderPlacedEvent) },
         { nameof(ConventionalDomainTests.ChildEntities_Should_BeInAnEntitiesFolder), typeof(InvoiceLine), "an entity that isn't an aggregate root outside a Entities folder", typeof(OrderLine) },
