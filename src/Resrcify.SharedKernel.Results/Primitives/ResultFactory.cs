@@ -30,4 +30,16 @@ public static class ResultFactory
         Error error)
         where TResult : IResultState<TResult>
         => TResult.FromFailure(new Failure(ImmutableArray.Create(error)));
+
+    /// <summary>
+    /// A <typeparamref name="TResult"/> holding the same value, or the same errors, as <paramref name="result"/>: how code
+    /// generic over a response (<c>TResponse : IResultState&lt;TResponse, Envelope&gt;</c>) answers with a
+    /// <c>Result&lt;Envelope&gt;</c> it made.
+    /// </summary>
+    public static TResult From<TResult, TValue>(
+        Result<TValue> result)
+        where TResult : IResultState<TResult, TValue>
+        => result.IsSuccess
+            ? TResult.FromValue(result.Value)
+            : TResult.FromFailure(new Failure(result.Errors));
 }

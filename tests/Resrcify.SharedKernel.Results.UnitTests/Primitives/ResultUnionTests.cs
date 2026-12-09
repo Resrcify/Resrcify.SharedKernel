@@ -120,6 +120,59 @@ public sealed class ResultUnionTests
         Fail<Result<int>>([Invalid, NotFound]).Errors.ShouldBe([Invalid, NotFound]);
     }
 
+    // Each of these methods returns its failure without a cast or a factory: the conversions compile, or the test
+    // project doesn't build.
+    [Fact]
+    public void AResultWithoutAValue_ShouldTakeEveryFailureShapeWithoutACast()
+    {
+        static Result FromError() => Invalid;
+        static Result FromErrorArray() => new[] { Invalid, NotFound };
+        static Result FromImmutableArray() => Result.Failure<int>([Invalid, NotFound]).Errors;
+        static Result FromFailure() => new Failure(Invalid);
+        static Result FromSuccess() => default(Success);
+
+        FromError().Errors.ShouldBe([Invalid]);
+        FromErrorArray().Errors.ShouldBe([Invalid, NotFound]);
+        FromImmutableArray().Errors.ShouldBe([Invalid, NotFound]);
+        FromFailure().Errors.ShouldBe([Invalid]);
+        FromSuccess().IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void AResultWithAValue_ShouldTakeTheValueAndEveryFailureShapeWithoutACast()
+    {
+        static Result<int> FromValue() => 7;
+        static Result<int> FromError() => Invalid;
+        static Result<int> FromErrorArray() => new[] { Invalid, NotFound };
+        static Result<int> FromImmutableArray() => Result.Failure<string>([Invalid, NotFound]).Errors;
+        static Result<int> FromFailure() => new Failure(Invalid);
+
+        FromValue().Value.ShouldBe(7);
+        FromError().Errors.ShouldBe([Invalid]);
+        FromErrorArray().Errors.ShouldBe([Invalid, NotFound]);
+        FromImmutableArray().Errors.ShouldBe([Invalid, NotFound]);
+        FromFailure().Errors.ShouldBe([Invalid]);
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task AnAsyncMethod_ShouldReturnEveryFailureShapeWithoutACast()
+    {
+        static async System.Threading.Tasks.Task<Result> Plain(int shape)
+        {
+            await System.Threading.Tasks.Task.Yield();
+            return shape switch
+            {
+                0 => Invalid,
+                1 => new[] { Invalid },
+                2 => ImmutableArray.Create(Invalid),
+                _ => new Failure(Invalid),
+            };
+        }
+
+        for (var shape = 0; shape < 4; shape++)
+            (await Plain(shape)).Errors.ShouldBe([Invalid]);
+    }
+
     private static Result<int> Find(bool exists)
     {
         if (!exists)

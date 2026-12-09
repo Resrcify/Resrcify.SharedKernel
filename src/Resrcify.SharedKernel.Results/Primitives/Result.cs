@@ -54,9 +54,7 @@ public readonly struct Result
     /// <summary>Why the result failed: at least one error on a failure, none on a success.</summary>
     /// <remarks>
     /// Immutable, and a concrete type so it converts: <c>return failed.Errors;</c> answers with a failure from a method
-    /// returning <see cref="Result{TValue}"/>. Not to a plain <see cref="Result"/> or a <see cref="Primitives.Failure"/>: a
-    /// conversion to either makes every method taking one fit a function of the errors, so <c>Match(Results.Ok,
-    /// HttpResultExtensions.ToProblemDetails)</c> turns ambiguous. <c>Result.Failure(failed.Errors)</c> does that.
+    /// returning a <see cref="Result"/>, a <see cref="Result{TValue}"/> or an <see cref="Outcome{TValue, TError}"/>.
     /// </remarks>
     public ImmutableArray<Error> Errors => IsSuccess ? [] : _failure.Errors;
 
@@ -87,6 +85,10 @@ public readonly struct Result
     public static implicit operator Result(Failure failure) => new(false, failure);
 
     public static implicit operator Result(Error error) => new(false, new Failure(error));
+
+    public static implicit operator Result(Error[] errors) => new(false, new Failure(errors));
+
+    public static implicit operator Result(ImmutableArray<Error> errors) => new(false, new Failure(errors));
 
     public static bool operator ==(Result left, Result right) => left.Equals(right);
 

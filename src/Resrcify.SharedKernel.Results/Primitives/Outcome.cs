@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
+using System.Text.Json.Serialization;
+using Resrcify.SharedKernel.Results.Serialization;
 
 namespace Resrcify.SharedKernel.Results.Primitives;
 
@@ -18,13 +20,23 @@ namespace Resrcify.SharedKernel.Results.Primitives;
 /// failure whose <see cref="Errors"/> hold the typed error alone, so the pipeline behaviors, logging and
 /// <c>ToProblemDetails</c> treat it as any result. Its <see langword="default"/> is a failure with
 /// <see cref="Error.Uninitialized"/>.
+/// <para>
+/// A value, the typed error, an <see cref="Error"/>, an error array or a <see cref="Primitives.Failure"/> converts to it,
+/// so a handler returns any of them without a cast. An <see cref="Error"/> that is a <typeparamref name="TError"/> is
+/// the typed error case whatever type it was held as; any other error, and every error array, is the failure case.
+/// </para>
+/// <para>
+/// In JSON (a cache entry, an idempotency record, a message) it is written as the <see cref="Result{TValue}"/> it
+/// converts to. Read back, a typed error is the failure case holding that error: the wire carries no error class.
+/// </para>
 /// </remarks>
 /// <typeparam name="TValue">The value a success holds.</typeparam>
 /// <typeparam name="TError">The use case's own failure.</typeparam>
 [Union]
+[JsonConverter(typeof(ResultJsonConverterFactory))]
 public readonly struct Outcome<TValue, TError>
     : Outcome<TValue, TError>.IUnionMembers,
-    IResultState<Outcome<TValue, TError>>,
+    IResultState<Outcome<TValue, TError>, TValue>,
     IEquatable<Outcome<TValue, TError>>
     where TError : Error
 {
@@ -111,11 +123,38 @@ public readonly struct Outcome<TValue, TError>
         return _case == Case.Failure;
     }
 
-    static Outcome<TValue, TError> IUnionMembers.Create(TValue value) => new(value, null, default, Case.Value);
+    static Outcome<TValue, TError> IUnionMembers.Create(TValue value) => FromValue(value);
 
     static Outcome<TValue, TError> IUnionMembers.Create(TError value) => FromError(value);
 
     static Outcome<TValue, TError> IUnionMembers.Create(Failure value) => FromFailure(value);
+
+    /// <summary>A success with <paramref name="value"/>, even a <see langword="null"/> one (what <c>Map</c> answers).</summary>
+    internal static Outcome<TValue, TError> FromValue(TValue value) => new(value, null, default, Case.Value);
+
+    static Outcome<TValue, TError> IResultState<Outcome<TValue, TError>, TValue>.FromValue(TValue value) => FromValue(value);
+
+    /// <summary>The same typed error or failure, for an outcome of another value: what <c>Map</c> and <c>Bind</c> pass on.</summary>
+    /// <exception cref="InvalidOperationException">The outcome is a success.</exception>
+    internal Outcome<TOther, TError> PassOn<TOther>()
+        => _case switch
+        {
+            Case.Error => Outcome<TOther, TError>.FromError(_error!),
+            Case.Failure => Outcome<TOther, TError>.FromFailure(_failure),
+            _ => throw new InvalidOperationException("A successful outcome has no failure to pass on."),
+        };
+
+    /// <summary>The answer of the function for the outcome's case (what <c>Match</c> answers).</summary>
+    internal TOut Fold<TOut>(
+        Func<TValue, TOut> onSuccess,
+        Func<TError, TOut> onError,
+        Func<Failure, TOut> onFailure)
+        => _case switch
+        {
+            Case.Value => onSuccess(_value),
+            Case.Error => onError(_error!),
+            _ => onFailure(_failure),
+        };
 
     /// <summary>A failed outcome with the failure's errors (not the typed error case).</summary>
     public static Outcome<TValue, TError> FromFailure(Failure failure) => new(default!, null, failure, Case.Failure);
@@ -127,6 +166,30 @@ public readonly struct Outcome<TValue, TError>
         ArgumentNullException.ThrowIfNull(error);
         return new(default!, error, default, Case.Error);
     }
+
+    /// <summary>The value as a success, or a failure with <see cref="Error.NullValue"/> when it is <see langword="null"/>.</summary>
+    public static implicit operator Outcome<TValue, TError>(TValue? value)
+        => value is null
+            ? FromFailure(new Failure(Error.NullValue))
+            : new(value, null, default, Case.Value);
+
+    /// <summary>The typed error case.</summary>
+    public static implicit operator Outcome<TValue, TError>(TError error) => FromError(error);
+
+    /// <summary>
+    /// The typed error case when <paramref name="error"/> is a <typeparamref name="TError"/> (whatever type it was held
+    /// as), else a failure with it.
+    /// </summary>
+    public static implicit operator Outcome<TValue, TError>(Error error)
+        => error is TError typed
+            ? FromError(typed)
+            : FromFailure(new Failure(error));
+
+    /// <summary>A failure with <paramref name="errors"/>, never the typed error case.</summary>
+    public static implicit operator Outcome<TValue, TError>(Error[] errors) => FromFailure(new Failure(errors));
+
+    /// <summary>A failure with <paramref name="errors"/>, never the typed error case: <c>return failed.Errors;</c>.</summary>
+    public static implicit operator Outcome<TValue, TError>(ImmutableArray<Error> errors) => FromFailure(new Failure(errors));
 
     public static implicit operator Outcome<TValue, TError>(Failure failure) => FromFailure(failure);
 

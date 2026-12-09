@@ -28,7 +28,7 @@ namespace Resrcify.SharedKernel.Results.Primitives;
 [JsonConverter(typeof(ResultJsonConverterFactory))]
 public readonly struct Result<TValue>
     : Result<TValue>.IUnionMembers,
-    IResultState<Result<TValue>>,
+    IResultState<Result<TValue>, TValue>,
     IEquatable<Result<TValue>>
 {
     /// <summary>The members the compiler matches a <see cref="Result{TValue}"/> by; call the result's own members instead.</summary>
@@ -101,6 +101,8 @@ public readonly struct Result<TValue>
 
     /// <summary>A success with <paramref name="value"/>, even a <see langword="null"/> one (as <c>Result.Success(value)</c>).</summary>
     internal static Result<TValue> FromValue(TValue value) => new(value);
+
+    static Result<TValue> IResultState<Result<TValue>, TValue>.FromValue(TValue value) => new(value);
 
     /// <summary>The value as a success, or a failure with <see cref="Error.NullValue"/> when it is <see langword="null"/>.</summary>
     public static implicit operator Result<TValue>(

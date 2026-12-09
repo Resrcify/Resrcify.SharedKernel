@@ -57,4 +57,25 @@ public sealed class ResultFactoryTests
     public void Failure_ShouldThrow_WhenThereAreNoErrors()
         => Should.Throw<ArgumentException>(() => ResultFactory.Failure<Result<int>>([]));
 
+    [Fact]
+    public void From_ShouldKeepTheValueOrTheErrors_InTheResultTypeAsked()
+    {
+        ResultFactory.From<Result<int>, int>(Result.Success(4)).Value.ShouldBe(4);
+        ResultFactory.From<Result<int>, int>(Result.Failure<int>([First, Second])).Errors.ShouldBe([First, Second]);
+        ResultFactory.From<Outcome<int, Error>, int>(Result.Success(4)).Value.ShouldBe(4);
+        ResultFactory.From<Outcome<int, Error>, int>(Result.Failure<int>(First)).Errors.ShouldBe([First]);
+    }
+
+    [Fact]
+    public void FromValue_ShouldMakeASuccess_OfAnyResultTypeHoldingTheValue()
+    {
+        static TResult Doubled<TResult>(TResult result)
+            where TResult : IResultState<TResult, int>
+            => result.IsSuccess ? TResult.FromValue(result.Value * 2) : result;
+
+        Doubled(Result.Success(4)).Value.ShouldBe(8);
+        Doubled(Result.Failure<int>(First)).Errors.ShouldBe([First]);
+        Doubled<Outcome<int, Error>>(ResultFactory.From<Outcome<int, Error>, int>(Result.Success(5))).Value.ShouldBe(10);
+    }
+
 }
