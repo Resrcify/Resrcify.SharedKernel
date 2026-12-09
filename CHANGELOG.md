@@ -3,7 +3,43 @@
 All notable changes to the Resrcify.SharedKernel packages. Versions follow [Semantic Versioning](https://semver.org/);
 every package in the repository is released together under one version.
 
-## 6.0.0 (unreleased)
+## 6.1.0 (unreleased)
+
+Additive: a 6.0.0 service builds and behaves the same on 6.1.0 without a change (one domain convention finds more
+value objects than before: see Changed).
+
+### Added
+
+- **Value objects as structs.**
+  - **Abstractions**: `IValueObject`, a marker for a value object. `ValueObject` and `ISingleValueObject<TSelf, TValue>`
+    implement it, so a `readonly record struct` value object (which can't derive from the class) is one too.
+  - **UnitOfWork**: `AddSingleValueObjectConversions` converts a struct `ISingleValueObject` as it converts a class, its
+    `TSelf?` properties included (it found classes only, so a struct got no conversion and the model failed to build).
+  - **ArchitectureTesting**: `ConventionalDomainTests.ValueObjectStructs_Should_BeReadOnly` and
+    `ValueObjectStructs_Should_BeEquatable` hold a struct value object to `readonly` and `IEquatable<TSelf>` (a
+    `readonly record struct` is both).
+  - **DomainDrivenDesign**: the README's "Value objects as structs" says when a value object should be a struct.
+- **Value object equality without allocating** (DomainDrivenDesign): `SingleValueObject<TSelf, TValue>`, a
+  `ValueObject` for a value object of one value. A class switches to it by its base class alone (`: ValueObject,
+  ISingleValueObject<PlayerId, string>` becomes `: SingleValueObject<PlayerId, string>, ISingleValueObject<PlayerId,
+  string>`); its `Equals`, `==`, `!=`, `GetHashCode` and a dictionary lookup then compare `Value` through
+  `EqualityComparer<TValue>.Default`, with the same answers as before (same type and equal values) and no allocation:
+  `Equals` 0 B (was 80-144 B), `GetHashCode` 0 B (was 40-72 B), a dictionary lookup 0 B (was 120-216 B), each several
+  times faster (`ValueObjectShapeBenchmarks`). It implements `IEquatable<TSelf>`, so `Dictionary`, `HashSet` and EF
+  Core's change tracking compare through it. `ToString` is unchanged (the atomic values joined by `", "`; its own
+  `GetAtomicValues` yields `Value`, so the type may drop its own). A value object of several values keeps
+  `ValueObject`'s comparison through `GetAtomicValues()`: that method's iterator and the boxes of its values are what
+  allocate, and they are the type's own code.
+
+### Changed
+
+- **ArchitectureTesting**: `ConventionalDomainTests.ValueObjects_Should_BeInAValueObjectsFolder` finds a value object
+  by `IValueObject` as well as by `ValueObject`, so a domain class implementing `ISingleValueObject` without deriving
+  `ValueObject` now has to be in a `ValueObjects` folder too.
+- **DomainDrivenDesign**: `Entity<TId>` compares ids with `EqualityComparer<TId>.Default` (was `Id.Equals(object)`):
+  the same answer, and a struct id is compared without boxing.
+
+## 6.0.0 (2026-12-09)
 
 ### Breaking changes
 
@@ -156,19 +192,6 @@ services can be moved one at a time.
   - **ArchitectureTesting**: `ConventionalPresentationTests.Endpoints_Should_DependOnMediator` also takes an endpoint
     that maps `MapJobRuns` (it sends through the mediator, as a request endpoint does), and
     `ConventionalPresentationTests` takes the layer assemblies to check, like the other conventional tests.
-- **Value objects as structs** (additive: the class `ValueObject` is unchanged but for the marker it implements).
-  - **Abstractions**: `IValueObject`, a marker for a value object. `ValueObject` and `ISingleValueObject<TSelf, TValue>`
-    implement it, so a `readonly record struct` value object (which can't derive from the class) is one too.
-  - **UnitOfWork**: `AddSingleValueObjectConversions` converts a struct `ISingleValueObject` as it converts a class, its
-    `TSelf?` properties included (it found classes only, so a struct got no conversion).
-  - **ArchitectureTesting**: `ConventionalDomainTests.ValueObjects_Should_BeInAValueObjectsFolder` finds a value object
-    by `IValueObject` as well as by `ValueObject`; `ValueObjectStructs_Should_BeReadOnly` and
-    `ValueObjectStructs_Should_BeEquatable` hold a struct value object to `readonly` and `IEquatable<TSelf>` (a
-    `readonly record struct` is both). A domain class implementing `ISingleValueObject` without deriving `ValueObject`
-    now has to be in a `ValueObjects` folder too.
-  - **DomainDrivenDesign**: `Entity<TId>` compares ids with `EqualityComparer<TId>.Default`, so a struct id is compared
-    without boxing; the README's "Value objects as structs" says when a value object should be a struct.
-
 ## 5.2.0 (2026-12-07)
 
 ### Added

@@ -11,7 +11,8 @@ public abstract class ValueObject
 {
     public abstract IEnumerable<object> GetAtomicValues();
 
-    private bool ValuesAreEqual(
+    // Compares the atomic values of a value object of the same type. SingleValueObject compares its one value instead.
+    private protected virtual bool ValuesAreEqual(
         ValueObject other)
     {
         return GetAtomicValues()
