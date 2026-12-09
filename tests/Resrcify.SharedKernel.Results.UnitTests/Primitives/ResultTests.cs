@@ -18,109 +18,6 @@ namespace Resrcify.SharedKernel.Results.UnitTests.Primitives;
 public sealed class ResultTests
 {
     [Fact]
-    public void Constructor_WithSuccessAndSingleError_ShouldCreateSuccessResult()
-    {
-        // Arrange
-        bool isSuccess = true;
-        Error error = Error.None;
-
-        // Act
-        var result = new TestResult(isSuccess, error);
-
-        // Assert
-        result.IsSuccess.ShouldBeTrue();
-        result.IsFailure.ShouldBeFalse();
-        result.Errors.ShouldBeEmpty();
-    }
-
-    [Fact]
-    public void Constructor_WithSuccessAndMultipleErrors_ShouldThrowException()
-    {
-        // Arrange
-        bool isSuccess = true;
-        Error[] errors = [Error.EmptyInput, Error.NullValue];
-
-        // Act & Assert
-        Should.Throw<ArgumentException>(() => new TestResult(isSuccess, errors));
-    }
-
-    [Fact]
-    public void Constructor_WithFailureAndSingleError_ShouldCreateFailureResult()
-    {
-        // Arrange
-        bool isSuccess = false;
-        Error error = Error.NullValue;
-
-        // Act
-        var result = new TestResult(isSuccess, error);
-
-        // Assert
-        result.IsSuccess.ShouldBeFalse();
-        result.IsFailure.ShouldBeTrue();
-        result.Errors.ShouldBe([error]);
-    }
-
-    [Fact]
-    public void Constructor_WithFailureAndMultipleErrors_ShouldCreateFailureResult()
-    {
-        // Arrange
-        bool isSuccess = false;
-        Error[] errors = [Error.EmptyInput, Error.NullValue];
-
-        // Act
-        var result = new TestResult(isSuccess, errors);
-
-        // Assert
-        result.IsSuccess.ShouldBeFalse();
-        result.IsFailure.ShouldBeTrue();
-        result.Errors.ShouldBe(errors);
-    }
-
-    [Fact]
-    public void Constructor_WithSuccessAndNonNoneError_ShouldThrowException()
-    {
-        // Arrange
-        bool isSuccess = true;
-        Error error = Error.NullValue;
-
-        // Act & Assert
-        Should.Throw<InvalidOperationException>(() => new TestResult(isSuccess, error));
-    }
-
-    [Fact]
-    public void Constructor_WithFailureAndNoneError_ShouldThrowException()
-    {
-        // Arrange
-        bool isSuccess = false;
-        Error error = Error.None;
-
-        // Act & Assert
-        Should.Throw<InvalidOperationException>(() => new TestResult(isSuccess, error));
-    }
-
-    [Fact]
-    public void Constructor_WithSuccessAndNonEmptyErrorsArray_ShouldThrowException()
-    {
-        // Arrange
-        bool isSuccess = true;
-        Error[] errors = [Error.NullValue];
-
-        // Act & Assert
-        Should.Throw<ArgumentException>(() => new TestResult(isSuccess, errors));
-    }
-
-    [Fact]
-    public void Constructor_WithFailureAndEmptyErrorsArray_ShouldThrowException()
-    {
-        // Arrange
-        bool isSuccess = false;
-        Error[] errors = [];
-
-        // Act & Assert
-        Should.Throw<ArgumentException>(() => new TestResult(isSuccess, errors));
-    }
-
-    [Fact]
     public void Success_ShouldCreateSuccessResult()
     {
         // Act
@@ -602,17 +499,6 @@ public sealed class ResultTests
         combinedResult.IsSuccess.ShouldBeFalse();
         combinedResult.Errors.ShouldContain(Error.NullValue);
         combinedResult.Errors.ShouldHaveSingleItem();
-    }
-
-    private sealed class TestResult : Result
-    {
-        public TestResult(bool isSuccess, Error error) : base(isSuccess, error)
-        {
-        }
-
-        public TestResult(bool isSuccess, Error[] errors) : base(isSuccess, errors)
-        {
-        }
     }
 
     [Fact]

@@ -57,10 +57,4 @@ public sealed class ResultFactoryTests
     public void Failure_ShouldThrow_WhenThereAreNoErrors()
         => Should.Throw<ArgumentException>(() => ResultFactory.Failure<Result<int>>([]));
 
-    [Fact]
-    public void Failure_ShouldThrowNotSupported_WhenTheTypeDerivesFromAResult()
-        => Should.Throw<NotSupportedException>(() => ResultFactory.Failure<DerivedResult>(First));
-
-    private sealed class DerivedResult()
-        : Result(false, First);
 }

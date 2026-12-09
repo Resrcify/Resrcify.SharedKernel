@@ -88,12 +88,6 @@ public sealed class CronJobSetupTests
     }
 
     [Fact]
-    public void AddCronCommandJob_ShouldThrowAtRegistration_ForACommandReturningAValue()
-        => Should.Throw<InvalidOperationException>(() => new ServiceCollection().AddQuartz(quartz =>
-                quartz.AddCronCommandJob<CountingCommand>(Every15Minutes)))
-            .Message.ShouldContain("CountingCommand returns Result<Int32>");
-
-    [Fact]
     public async Task AddCronCommandJob_ShouldRegister_ACommandReturningAValue_WithItsResultType()
     {
         await using var provider = Build(quartz => quartz.AddCronCommandJob<CountingCommand, Result<int>>(Every15Minutes));

@@ -85,12 +85,6 @@ public sealed class FactoryCommandJobTests
         sent.ShouldBe(new StampCountCommand(Now));
     }
 
-    [Fact]
-    public void FactoryCommandJob_ShouldRefuseACommandReturningAValue_SentAsAResult()
-        => Should.Throw<InvalidOperationException>(() => new ServiceCollection().AddQuartz(quartz =>
-                quartz.AddIntervalCommandJob<StampCountCommand>(TimeSpan.FromMinutes(1), _ => new StampCountCommand())))
-            .Message.ShouldContain("StampCountCommand returns Result<Int32>");
-
     // Builds a scheduler on a container that checks scopes (a scoped service resolved from the root throws), with a
     // scoped PayoutClock reading the registered TimeProvider, then runs the job once and returns what it sent.
     private async Task<object> RunOnceAsync(

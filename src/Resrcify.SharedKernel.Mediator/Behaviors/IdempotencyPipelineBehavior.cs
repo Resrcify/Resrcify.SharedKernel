@@ -36,7 +36,7 @@ public sealed partial class IdempotencyPipelineBehavior<TRequest, TResponse>(
     ILogger<IdempotencyPipelineBehavior<TRequest, TResponse>> logger)
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : IIdempotentRequest
-    where TResponse : Result
+    where TResponse : IResultState<TResponse>
 {
     private readonly IdempotencyPipelineOptions _options = services.GetService<IdempotencyPipelineOptions>() ?? new();
 

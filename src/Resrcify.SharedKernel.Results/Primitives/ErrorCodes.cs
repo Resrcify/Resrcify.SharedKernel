@@ -17,6 +17,9 @@ public static class ErrorCodes
 
         /// <summary><see cref="Error.EmptyInput"/>: an input collection was empty.</summary>
         public const string EmptyInput = "Error.EmptyInput";
+
+        /// <summary><see cref="Error.Uninitialized"/>: a result that was never made (its type's default) read as a failure.</summary>
+        public const string Uninitialized = "Error.Uninitialized";
     }
 
     /// <summary>

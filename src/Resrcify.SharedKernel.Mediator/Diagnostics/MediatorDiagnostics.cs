@@ -90,7 +90,7 @@ public static class MediatorDiagnostics
         TimeSpan elapsed,
         string? module)
     {
-        if (response is Result { IsFailure: true } failure)
+        if (response is IResultState { IsFailure: true } failure)
         {
             var error = failure.Errors[0];
             activity?.SetTag("mediator.outcome", FailureOutcome);

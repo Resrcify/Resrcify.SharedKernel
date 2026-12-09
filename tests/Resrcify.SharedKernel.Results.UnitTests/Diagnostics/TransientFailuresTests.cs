@@ -124,7 +124,7 @@ public sealed class TransientFailuresTests
     {
         var result = Result.Failure<int>(NotFound);
 
-        result.ThrowIfTransient().ShouldBeSameAs(result);
+        result.ThrowIfTransient().ShouldBe(result);
     }
 
     [Fact]

@@ -176,7 +176,7 @@ public class HttpResultExtensionsTests
         var result = Result.Success();
 
         // Act & Assert
-        var act = result.ToProblemDetails;
+        var act = () => result.ToProblemDetails();
 
         // Verify that an exception is thrown
         var exception = act.ShouldThrow<InvalidOperationException>();

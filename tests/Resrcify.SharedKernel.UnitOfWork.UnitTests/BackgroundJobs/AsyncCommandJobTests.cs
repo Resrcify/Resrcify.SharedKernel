@@ -139,11 +139,6 @@ public sealed class AsyncCommandJobTests
     }
 
     [Fact]
-    public void AsyncCommandJob_ShouldRefuseACommandReturningAValue_SentAsAResult()
-        => Should.Throw<InvalidOperationException>(() => new CountWhenAskedJob(_sender))
-            .Message.ShouldContain("CountCommand returns Result<Int32>");
-
-    [Fact]
     public void AsyncCommandJobs_ShouldNotOverlap_AsQuartzSeesThem()
         => JobBuilder.Create<PingWhenAskedJob>().Build().ConcurrentExecutionDisallowed.ShouldBeTrue();
 
@@ -189,17 +184,8 @@ public sealed class AsyncCommandJobTests
         return context;
     }
 
-    /// <summary>A command returning a value: an <c>IRequest&lt;Result&lt;int&gt;&gt;</c>, and so (covariance) an <c>IRequest&lt;Result&gt;</c> too.</summary>
+    /// <summary>A command returning a value: an <c>IRequest&lt;Result&lt;int&gt;&gt;</c>.</summary>
     private sealed class CountCommand : ICommand<int>;
-
-    private sealed class CountWhenAskedJob(ISender sender)
-        : AsyncCommandJob<CountCommand>(sender, new RecordingLogger<CountWhenAskedJob>())
-    {
-        protected override ValueTask<CountCommand?> CreateCommandAsync(
-            IJobExecutionContext context,
-            CancellationToken cancellationToken)
-            => ValueTask.FromResult<CountCommand?>(null);
-    }
 
     /// <summary>Sends a <see cref="CountCommand"/> every run and keeps each successful count.</summary>
     private sealed class CountReportingJob(ISender sender)

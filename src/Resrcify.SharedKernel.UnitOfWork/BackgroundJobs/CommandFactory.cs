@@ -44,7 +44,7 @@ internal static class CommandFactory
         IQuartzBuilder quartz,
         Func<IServiceProvider, TCommand> createCommand)
         where TCommand : IRequest<TResponse>
-        where TResponse : Result
+        where TResponse : IResultState<TResponse>
     {
         ArgumentNullException.ThrowIfNull(quartz);
         ArgumentNullException.ThrowIfNull(createCommand);

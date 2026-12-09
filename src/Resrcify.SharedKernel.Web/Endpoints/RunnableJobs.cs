@@ -72,8 +72,12 @@ public sealed class RunnableJobs<TRequest, TJob>
     /// <param name="job">The job, as the request names it.</param>
     public RunnableJobs<TRequest, TJob> Add<TCommand, TResponse>(TJob job)
         where TCommand : IRequest<TResponse>, new()
-        where TResponse : Result
-        => Add(job, async (sender, _, _, cancellationToken) => await sender.Send<TResponse>(new TCommand(), cancellationToken));
+        where TResponse : IResultState<TResponse>
+        => Add(job, async (sender, _, _, cancellationToken) => await sender.Send<TResponse>(new TCommand(), cancellationToken) switch
+        {
+            { IsSuccess: true } => Result.Success(),
+            var failed => Result.Failure(failed.Errors),
+        });
 
     /// <summary>Sends the command of <paramref name="job"/>; <see langword="null"/> when there is no such job.</summary>
     internal Task<Result>? Run(

@@ -31,7 +31,7 @@ public sealed class ResultJsonConverterFactoryTests
     {
         var json = JsonSerializer.Serialize(Result.Success(new Player("Han")), Web);
 
-        var result = JsonSerializer.Deserialize<Result<Player>>(json, Web)!;
+        var result = JsonSerializer.Deserialize<Result<Player>>(json, Web);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.ShouldBe(new Player("Han"));
@@ -44,7 +44,7 @@ public sealed class ResultJsonConverterFactoryTests
         var error = Error.Conflict("Player.Taken", "Taken.");
         var json = JsonSerializer.Serialize(Result.Failure<Player>(error), Web);
 
-        var result = JsonSerializer.Deserialize<Result<Player>>(json, Web)!;
+        var result = JsonSerializer.Deserialize<Result<Player>>(json, Web);
 
         result.IsFailure.ShouldBeTrue();
         result.Errors.ShouldBe([error]);
@@ -55,7 +55,7 @@ public sealed class ResultJsonConverterFactoryTests
     {
         var json = JsonSerializer.Serialize(Result.Failure(Error.NullValue));
 
-        var result = JsonSerializer.Deserialize<Result>(json)!;
+        var result = JsonSerializer.Deserialize<Result>(json);
 
         result.Errors.ShouldBe([Error.NullValue]);
     }
@@ -66,7 +66,7 @@ public sealed class ResultJsonConverterFactoryTests
         // What a cache held before 4.0: System.Text.Json's default shape, with PascalCase names.
         const string json = """{"Value":{"Name":"Han"},"IsSuccess":true,"IsFailure":false,"Errors":[]}""";
 
-        var result = JsonSerializer.Deserialize<Result<Player>>(json, Web)!;
+        var result = JsonSerializer.Deserialize<Result<Player>>(json, Web);
 
         result.Value.ShouldBe(new Player("Han"));
     }
@@ -84,10 +84,10 @@ public sealed class ResultJsonConverterFactoryTests
 
         var success = JsonSerializer.Deserialize<Result<Player>>(
             JsonSerializer.Serialize(Result.Success(new Player("Han")), options),
-            options)!;
+            options);
         var failure = JsonSerializer.Deserialize<Result>(
             JsonSerializer.Serialize(Result.Failure(Error.NotFound("Player.NotFound", "No player.")), options),
-            options)!;
+            options);
 
         success.Value.ShouldBe(new Player("Han"));
         failure.Errors.ShouldHaveSingleItem().Code.ShouldBe("Player.NotFound");

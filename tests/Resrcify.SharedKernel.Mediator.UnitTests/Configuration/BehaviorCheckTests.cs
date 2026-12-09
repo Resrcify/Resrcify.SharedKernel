@@ -141,7 +141,7 @@ public sealed class BehaviorCheckTests
     private sealed class OwnValueTaskCachingBehavior<TRequest, TResponse>
         : IValueTaskPipelineBehavior<TRequest, TResponse>
         where TRequest : ICachingQuery
-        where TResponse : Result
+        where TResponse : IResultState<TResponse>
     {
         public ValueTask<TResponse> Handle(
             TRequest request,
@@ -153,7 +153,7 @@ public sealed class BehaviorCheckTests
     private sealed class OwnCachingBehavior<TRequest, TResponse>
         : IPipelineBehavior<TRequest, TResponse>
         where TRequest : ICachingQuery
-        where TResponse : Result
+        where TResponse : IResultState<TResponse>
     {
         public Task<TResponse> Handle(
             TRequest request,

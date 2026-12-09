@@ -30,7 +30,7 @@ public interface IUnitOfWork : IDisposable
     Task<TResponse> ExecuteAsync<TResponse>(
         Func<CancellationToken, Task<TResponse>> operation,
         CancellationToken cancellationToken = default)
-        where TResponse : Result;
+        where TResponse : IResultState<TResponse>;
 
     Task BeginTransactionAsync(
         IsolationLevel isolationLevel = IsolationLevel.ReadCommitted,
@@ -63,5 +63,5 @@ public interface IUnitOfWork : IDisposable
         IsolationLevel isolationLevel = IsolationLevel.ReadCommitted,
         TimeSpan? commandTimeout = null,
         CancellationToken cancellationToken = default)
-        where TResponse : Result;
+        where TResponse : IResultState<TResponse>;
 }

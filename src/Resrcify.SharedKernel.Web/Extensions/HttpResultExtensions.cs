@@ -16,6 +16,20 @@ namespace Resrcify.SharedKernel.Web.Extensions;
 /// <summary>Turns a <see cref="Result"/> into an HTTP response: problem details for a failure.</summary>
 public static class HttpResultExtensions
 {
+    /// <summary>Problem details for a failed <see cref="Result{TValue}"/> or <see cref="Outcome{TValue, TError}"/>, as for a <see cref="Result"/>.</summary>
+    /// <exception cref="InvalidOperationException">The result is a success.</exception>
+    public static IResult ToProblemDetails<TResult>(
+        this TResult result)
+        where TResult : IResultState
+        => result.IsSuccess
+            ? throw new InvalidOperationException("Successful result should not be converted to problem details.")
+            : Result.Failure(result.Errors).ToProblemDetails();
+
+    /// <summary>Problem details for a result's failure case.</summary>
+    public static IResult ToProblemDetails(
+        this Failure failure)
+        => Result.Failure(failure.Errors).ToProblemDetails();
+
     [SuppressMessage(
         "Globalization",
         "CA1308:Normalize strings to uppercase",

@@ -80,7 +80,7 @@ public static class IntervalJobSetup
         TimeSpan interval,
         TimeSpan? startAfter = null)
         where TCommand : IRequest<TResponse>, new()
-        where TResponse : Result
+        where TResponse : IResultState<TResponse>
     {
         CommandJobs.EnsureReturns<TCommand, TResponse>();
         return quartz.AddIntervalJob<SendCommandJob<TCommand, TResponse>>(
@@ -137,7 +137,7 @@ public static class IntervalJobSetup
         Func<IServiceProvider, TCommand> createCommand,
         TimeSpan? startAfter = null)
         where TCommand : IRequest<TResponse>
-        where TResponse : Result
+        where TResponse : IResultState<TResponse>
     {
         CommandFactory.Register<TCommand, TResponse>(quartz, createCommand);
         return quartz.ScheduleIntervalJob<FactoryCommandJob<TCommand, TResponse>>(

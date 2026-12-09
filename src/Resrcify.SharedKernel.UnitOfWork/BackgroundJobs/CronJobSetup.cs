@@ -89,7 +89,7 @@ public static class CronJobSetup
         string cronExpression,
         TimeZoneInfo? timeZone = null)
         where TCommand : IRequest<TResponse>, new()
-        where TResponse : Result
+        where TResponse : IResultState<TResponse>
     {
         CommandJobs.EnsureReturns<TCommand, TResponse>();
         return quartz.AddCronJob<SendCommandJob<TCommand, TResponse>>(
@@ -147,7 +147,7 @@ public static class CronJobSetup
         Func<IServiceProvider, TCommand> createCommand,
         TimeZoneInfo? timeZone = null)
         where TCommand : IRequest<TResponse>
-        where TResponse : Result
+        where TResponse : IResultState<TResponse>
         => quartz.AddFactoryCommandJob<TCommand, TResponse>(
             IntervalJobSetup.CommandJobKeyFor<TCommand, TResponse>(),
             cronExpression,
@@ -161,7 +161,7 @@ public static class CronJobSetup
         Func<IServiceProvider, TCommand> createCommand,
         TimeZoneInfo? timeZone)
         where TCommand : IRequest<TResponse>
-        where TResponse : Result
+        where TResponse : IResultState<TResponse>
     {
         var zone = timeZone ?? TimeZoneInfo.Utc;
         EnsureFires(cronExpression, zone);

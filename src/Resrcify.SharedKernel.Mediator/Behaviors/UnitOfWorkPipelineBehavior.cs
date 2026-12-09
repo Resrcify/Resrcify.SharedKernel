@@ -22,7 +22,7 @@ namespace Resrcify.SharedKernel.Mediator.Behaviors;
 public class UnitOfWorkPipelineBehavior<TRequest, TResponse>
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : IRequest<TResponse>, IBaseCommand
-    where TResponse : Result
+    where TResponse : IResultState<TResponse>
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger _logger;

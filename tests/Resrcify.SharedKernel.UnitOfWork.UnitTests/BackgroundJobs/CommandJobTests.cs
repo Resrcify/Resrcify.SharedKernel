@@ -155,12 +155,6 @@ public sealed class CommandJobTests
     }
 
     [Fact]
-    public void SendCommandJob_ShouldRefuseACommandReturningAValue_SentAsAResult()
-        => Should.Throw<InvalidOperationException>(
-                () => new SendCommandJob<CountCommand>(_sender, new RecordingLogger<SendCommandJob<CountCommand>>()))
-            .Message.ShouldContain("CountCommand returns Result<Int32>");
-
-    [Fact]
     public async Task SendCommandJob_ShouldSendACommandReturningAValue_AsItsOwnResultType()
     {
         _sender.Send<Result<int>>(Arg.Any<CountCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(3));

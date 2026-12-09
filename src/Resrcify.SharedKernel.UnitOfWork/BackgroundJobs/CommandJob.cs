@@ -37,7 +37,7 @@ namespace Resrcify.SharedKernel.UnitOfWork.BackgroundJobs;
 public abstract class CommandJob<TCommand, TResponse>
     : IJob
     where TCommand : IRequest<TResponse>
-    where TResponse : Result
+    where TResponse : IResultState<TResponse>
 {
     private readonly CommandJobRun<TCommand, TResponse> _run;
 
@@ -132,7 +132,7 @@ public abstract class CommandJob<TCommand, TResponse>
 public abstract class AsyncCommandJob<TCommand, TResponse>
     : IJob
     where TCommand : class, IRequest<TResponse>
-    where TResponse : Result
+    where TResponse : IResultState<TResponse>
 {
     private readonly CommandJobRun<TCommand, TResponse> _run;
 
@@ -206,7 +206,7 @@ public abstract class AsyncCommandJob<TCommand>(
 /// </summary>
 internal sealed partial class CommandJobRun<TCommand, TResponse>
     where TCommand : IRequest<TResponse>
-    where TResponse : Result
+    where TResponse : IResultState<TResponse>
 {
     private readonly ISender _sender;
     private readonly ILogger _logger;
@@ -363,7 +363,7 @@ internal static class CommandJobs
     /// </summary>
     public static void EnsureReturns<TCommand, TResponse>()
         where TCommand : IRequest<TResponse>
-        where TResponse : Result
+        where TResponse : IResultState<TResponse>
     {
         if (typeof(TCommand).GetInterfaces().Contains(typeof(IRequest<TResponse>)))
             return;
@@ -414,7 +414,7 @@ public sealed class SendCommandJob<TCommand, TResponse>(
     ITransientFailureClassifier? transientFailures = null)
     : CommandJob<TCommand, TResponse>(sender, logger, transientFailures)
     where TCommand : IRequest<TResponse>, new()
-    where TResponse : Result
+    where TResponse : IResultState<TResponse>
 {
     protected override TCommand CreateCommand(IJobExecutionContext context)
         => new();
@@ -451,7 +451,7 @@ internal sealed class FactoryCommandJob<TCommand, TResponse>(
     ITransientFailureClassifier? transientFailures = null)
     : CommandJob<TCommand, TResponse>(sender, logger, transientFailures)
     where TCommand : IRequest<TResponse>
-    where TResponse : Result
+    where TResponse : IResultState<TResponse>
 {
     protected override TCommand CreateCommand(IJobExecutionContext context)
         => factory.Create(services);

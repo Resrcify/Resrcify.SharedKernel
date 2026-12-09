@@ -147,12 +147,6 @@ public sealed class IntervalJobSetupTests
     }
 
     [Fact]
-    public void AddIntervalCommandJob_ShouldThrowAtRegistration_ForACommandReturningAValue()
-        => Should.Throw<InvalidOperationException>(() => new ServiceCollection().AddQuartz(quartz =>
-                quartz.AddIntervalCommandJob<CountingCommand>(TimeSpan.FromMinutes(1))))
-            .Message.ShouldContain("AddIntervalCommandJob<CountingCommand, Result<Int32>>");
-
-    [Fact]
     public void AddIntervalCommandJob_ShouldRegister_ACommandReturningAValue_WithItsResultType()
         => Should.NotThrow(() => new ServiceCollection().AddQuartz(quartz =>
             quartz.AddIntervalCommandJob<CountingCommand, Result<int>>(TimeSpan.FromMinutes(1))));

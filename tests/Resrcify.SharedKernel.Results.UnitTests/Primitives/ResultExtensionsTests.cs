@@ -373,7 +373,7 @@ public class ResultExtensionsTests
         });
 
         // Assert
-        tapped.ShouldBeSameAs(result);
+        tapped.ShouldBe(result);
         seen.ShouldBe(42);
     }
 

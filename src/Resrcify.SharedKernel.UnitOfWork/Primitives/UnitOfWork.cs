@@ -85,7 +85,7 @@ public sealed class UnitOfWork<TDbContext> : IUnitOfWork
     public async Task<TResponse> ExecuteAsync<TResponse>(
         Func<CancellationToken, Task<TResponse>> operation,
         CancellationToken cancellationToken = default)
-        where TResponse : Result
+        where TResponse : IResultState<TResponse>
     {
         ArgumentNullException.ThrowIfNull(operation);
         var before = TrackedState.Capture(_context);
@@ -163,7 +163,7 @@ public sealed class UnitOfWork<TDbContext> : IUnitOfWork
         IsolationLevel isolationLevel = IsolationLevel.ReadCommitted,
         TimeSpan? commandTimeout = null,
         CancellationToken cancellationToken = default)
-        where TResponse : Result
+        where TResponse : IResultState<TResponse>
     {
         ArgumentNullException.ThrowIfNull(operation);
         var previousTimeout = _context.Database.GetCommandTimeout();
@@ -193,7 +193,7 @@ public sealed class UnitOfWork<TDbContext> : IUnitOfWork
         Func<CancellationToken, Task<TResponse>> operation,
         IsolationLevel isolationLevel,
         CancellationToken cancellationToken)
-        where TResponse : Result
+        where TResponse : IResultState<TResponse>
     {
         var trackedBefore = _context.ChangeTracker.Entries().Any();
         var attempt = 0;
@@ -232,7 +232,7 @@ public sealed class UnitOfWork<TDbContext> : IUnitOfWork
         Func<CancellationToken, Task<TResponse>> operation,
         IsolationLevel isolationLevel,
         CancellationToken cancellationToken)
-        where TResponse : Result
+        where TResponse : IResultState<TResponse>
     {
         var before = TrackedState.Capture(_context);
         using var saved = new SavedInside(_context.ChangeTracker);
@@ -315,7 +315,7 @@ public sealed class UnitOfWork<TDbContext> : IUnitOfWork
         IDbContextTransaction outer,
         Func<CancellationToken, Task<TResponse>> operation,
         CancellationToken cancellationToken)
-        where TResponse : Result
+        where TResponse : IResultState<TResponse>
     {
         await _context.SaveChangesAsync(cancellationToken);
         var savepoint = $"uow_{Guid.NewGuid():N}";

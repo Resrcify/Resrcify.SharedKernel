@@ -28,7 +28,7 @@ internal sealed class RecordingUnitOfWork(
     public Task<TResponse> ExecuteAsync<TResponse>(
         Func<CancellationToken, Task<TResponse>> operation,
         CancellationToken cancellationToken = default)
-        where TResponse : Result
+        where TResponse : IResultState<TResponse>
         => operation(cancellationToken);
 
     public Task BeginTransactionAsync(
@@ -55,7 +55,7 @@ internal sealed class RecordingUnitOfWork(
         IsolationLevel isolationLevel = IsolationLevel.ReadCommitted,
         TimeSpan? commandTimeout = null,
         CancellationToken cancellationToken = default)
-        where TResponse : Result
+        where TResponse : IResultState<TResponse>
     {
         log.Add($"transaction by {name}");
         return operation(cancellationToken);

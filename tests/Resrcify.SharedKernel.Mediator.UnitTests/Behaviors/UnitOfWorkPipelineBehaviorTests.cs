@@ -191,7 +191,7 @@ public class UnitOfWorkPipelineBehaviorTests
         var response = await behavior.Handle(_command, _next, CancellationToken.None);
 
         // Assert
-        response.ShouldBeSameAs(result);
+        response.ShouldBe(result);
         await _unitOfWork.Received(1).TryCompleteAsync(CancellationToken.None);
     }
 
