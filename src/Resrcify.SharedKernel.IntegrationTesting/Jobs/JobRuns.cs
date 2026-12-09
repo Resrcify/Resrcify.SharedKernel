@@ -13,7 +13,8 @@ namespace Resrcify.SharedKernel.IntegrationTesting.Jobs;
 /// Runs one of a host's jobs now, through its own Quartz scheduler (its listeners, its no-overlap rule), and waits until
 /// that run is completely over: the run carries an id in its data, its outcome is heard as a job listener, and the run
 /// counts as over when its trigger completes, which Quartz tells the trigger listeners only after every job listener has
-/// run. A paused job (<c>PauseCommandJob</c>) runs too: pausing holds its schedule, not a run asked for.
+/// run. A paused job (<c>PauseCommandJob</c>, <c>PauseAllJobs</c>) runs too: pausing holds its schedule (and, with
+/// <c>PauseAllJobs</c>, the runs the service asks for itself), not a run the test asks for here.
 /// </summary>
 /// <remarks>
 /// A run that throws, or that a listener vetoes, fails the wait with its reason; only a hang ends it otherwise
@@ -95,6 +96,7 @@ public sealed class JobRuns
         try
         {
             await _scheduler.TriggerJob(job, new JobDataMap { [RunIdKey] = runId }, cancellationToken);
+            await ResumeIfHeldAsync(job, runId, cancellationToken);
             var failure = await HangGuard.AwaitAsync(
                 run.Over.Task.WaitAsync(cancellationToken),
                 $"the run of the job {job} to be over");
@@ -104,6 +106,25 @@ public sealed class JobRuns
         finally
         {
             _runs.TryRemove(runId, out _);
+        }
+    }
+
+    // A host that paused all its jobs (PauseAllJobs) stores this run's trigger paused, as any trigger added to it: the
+    // run asked for is let go. A trigger that wasn't held may have fired and gone already; there is nothing to let go.
+    private async Task ResumeIfHeldAsync(
+        JobKey job,
+        string runId,
+        CancellationToken cancellationToken)
+    {
+        foreach (var trigger in await _scheduler.GetTriggersOfJob(job, cancellationToken))
+        {
+            if (!trigger.JobDataMap.TryGetString(RunIdKey, out var triggerRunId)
+                || !string.Equals(triggerRunId, runId, StringComparison.Ordinal))
+                continue;
+
+            var state = await _scheduler.GetTriggerState(trigger.Key, cancellationToken);
+            if (state == TriggerState.Paused)
+                await _scheduler.ResumeTrigger(trigger.Key, cancellationToken);
         }
     }
 

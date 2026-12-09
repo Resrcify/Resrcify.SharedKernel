@@ -8,9 +8,9 @@ using Resrcify.SharedKernel.UnitOfWork.BackgroundJobs;
 namespace Resrcify.SharedKernel.IntegrationTesting.Jobs;
 
 /// <summary>
-/// Keeps a test host's scheduled jobs from firing on their own schedule: each job named is paused before the host's
-/// scheduler starts, so a run that spans a job's time never has it fire inside the host. Its trigger stays; the test
-/// runs the job itself when it wants a run (<see cref="JobRuns"/>, a job-run endpoint).
+/// Keeps a test host's scheduled jobs from firing on their own schedule: each job named, or every job, is paused before
+/// the host's scheduler starts, so a run that spans a job's time never has it fire inside the host. Its trigger stays;
+/// the test runs the job itself when it wants a run (<see cref="JobRuns"/>, a job-run endpoint).
 /// </summary>
 /// <remarks>
 /// Call it from the fixture's <c>ConfigureTestServices</c>, after the service's own registrations. The host fails to start
@@ -51,6 +51,24 @@ public static class PausedJobsServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(job);
         services.Configure<PausedJobsOptions>(paused => paused.Jobs.Add(job));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, PausedJobs>());
+        return services;
+    }
+
+    /// <summary>
+    /// Pauses every job of the host before its scheduler starts, and holds every trigger added after: a one-off run the
+    /// service asks for itself (an outbox wake-up's <c>TriggerJob</c>) is stored paused and never fires. A run the test
+    /// asks for through <see cref="JobRuns"/> still runs.
+    /// </summary>
+    /// <remarks>
+    /// Quartz's <c>PauseAll</c> after the host started paused the triggers only after the scheduler could have fired
+    /// them, and only in the trigger groups that had a trigger then; this pauses before the start, the default trigger
+    /// group and every job group included.
+    /// </remarks>
+    public static IServiceCollection PauseAllJobs(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.Configure<PausedJobsOptions>(paused => paused.AllJobs = true);
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, PausedJobs>());
         return services;
     }

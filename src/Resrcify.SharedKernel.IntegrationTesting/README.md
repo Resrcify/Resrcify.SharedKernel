@@ -18,7 +18,7 @@ RabbitMQ in Testcontainers, and a host fixture that runs a service's `Program` i
   - [A Program with its own configuration builder](#a-program-with-its-own-configuration-builder)
   - [What the service logged: `Logs`, `RenderedLogs`](#what-the-service-logged-logs-renderedlogs)
   - [The message bus on the test harness: `UsesMessageBusTestHarness`](#the-message-bus-on-the-test-harness-usesmessagebustestharness)
-- [Holding a service's jobs: `PauseCommandJob`, `JobRuns`](#holding-a-services-jobs-pausecommandjob-jobruns)
+- [Holding a service's jobs: `PauseCommandJob`, `PauseAllJobs`, `JobRuns`](#holding-a-services-jobs-pausecommandjob-pausealljobs-jobruns)
 - [Signing requests in: `AddTestAuthentication`](#signing-requests-in-addtestauthentication)
 - [The mediator's requests: `RecordHandledRequests`, `ThrowFor`](#the-mediators-requests-recordhandledrequests-throwfor)
 - [Waiting for what a test expects: `Waiting/`](#waiting-for-what-a-test-expects-waiting)
@@ -49,8 +49,8 @@ RabbitMQ in Testcontainers, and a host fixture that runs a service's `Program` i
   fresh (or pinned by digest), and a `[tested against]` line saying exactly which build ran.
 - `HangGuard`, `AwaitableLog<T>`, `CallCounter`, `Gate` (`Waiting/`): waiting for a signal instead of a deadline,
   with one limit that only catches a hang, and holding a call in flight until the test lets it go.
-- `PauseCommandJob<TCommand>()`, `PauseJob<TJob>()`, `JobRuns` (`Jobs/`): a service's scheduled jobs paused before its
-  scheduler starts, and one job run now with the test waiting until that run is over.
+- `PauseCommandJob<TCommand>()`, `PauseJob<TJob>()`, `PauseAllJobs()`, `JobRuns` (`Jobs/`): a service's scheduled jobs
+  paused before its scheduler starts, and one job run now with the test waiting until that run is over.
 - `AddTestAuthentication()`, `TestUser` (`Authentication/`): requests signed in from headers, as a user with the roles,
   permissions and claims the test names.
 - `RecordHandledRequests(handled)`, `HandledRequests`, `ThrowFor<TRequest>(exception)` (`Requests/`): what the host's
@@ -204,7 +204,7 @@ start failed earlier (the host's own start included). A job whose trigger fires 
 before the hook pauses it: give such a job a start delay if a test can't tolerate that run.
 
 Pausing a job before the scheduler starts leaves no such run: `services.PauseCommandJob<TCommand>()` in
-`ConfigureTestServices` (see [Holding a service's jobs](#holding-a-services-jobs-pausecommandjob-jobruns)).
+`ConfigureTestServices` (see [Holding a service's jobs](#holding-a-services-jobs-pausecommandjob-pausealljobs-jobruns)).
 
 ### A service without a database
 
@@ -312,7 +312,7 @@ builder.Services.AddPersistenceServices(configuration);
 `builder.Configuration` already has the same JSON files, environment variables and command line: pass it instead
 (`AddPersistenceServices(builder.Configuration)`) before moving such a service to this fixture.
 
-## Holding a service's jobs: `PauseCommandJob`, `JobRuns`
+## Holding a service's jobs: `PauseCommandJob`, `PauseAllJobs`, `JobRuns`
 
 A scheduled job that fires inside a test host changes the state under the test (and logs between its lines). Pause it
 before the scheduler starts, in `ConfigureTestServices`; its trigger stays, and the test runs it when it wants a run:
@@ -336,6 +336,18 @@ key, or not at all), instead of leaving it running silently. `JobRuns` triggers 
 scheduler (a paused job runs too) and waits until the run is completely over: until its trigger completes, after every
 job listener has run. A run that throws or is vetoed fails the wait with its reason; a command job whose command
 returned a failed `Result` has run, and what it did is read from the state or from the handled requests.
+
+To hold every job, those a test never runs included, pause them all:
+
+```csharp
+protected override void ConfigureTestServices(IServiceCollection services)
+    => services.PauseAllJobs();
+```
+
+Pausing a job pauses the triggers it has; a trigger added later, a one-off run the service asks for itself (an outbox
+wake-up's `TriggerJob`), would still fire. `PauseAllJobs()` pauses before the start every trigger group, the default
+one (where such a run's trigger goes) and every job group, so a trigger added later to any of them is stored paused and
+never fires. A run asked for through `JobRuns` is let go: it still runs.
 
 ## Signing requests in: `AddTestAuthentication`
 

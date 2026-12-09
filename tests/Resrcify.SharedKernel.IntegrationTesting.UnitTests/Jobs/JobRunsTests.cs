@@ -38,6 +38,19 @@ public sealed class JobRunsTests
     }
 
     [Fact]
+    public async Task AJob_ShouldStillRun_WhenATestRunsIt_InAHostThatPausedAllJobs()
+    {
+        using var host = await QuartzTestHost.StartAsync(_ticks, services => services.PauseAllJobs());
+        var runs = await JobRuns.ListenToAsync(host.Services);
+
+        await runs.RunCommandJobAsync<QuartzTestHost.Tick>();
+        _ticks.Count.ShouldBe(1);
+        await runs.RunJobAsync<QuartzTestHost.CountingJob>();
+
+        _ticks.Count.ShouldBe(2);
+    }
+
+    [Fact]
     public async Task AJobThatThrows_ShouldFailTheRun_WithItsReason()
     {
         using var host = await QuartzTestHost.StartAsync(_ticks, services => services.PauseJob<QuartzTestHost.ThrowingJob>());

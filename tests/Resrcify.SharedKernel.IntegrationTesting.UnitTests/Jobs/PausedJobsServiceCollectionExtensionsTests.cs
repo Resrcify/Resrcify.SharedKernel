@@ -58,6 +58,52 @@ public sealed class PausedJobsServiceCollectionExtensionsTests
         thrown.Message.ShouldContain("could have fired already");
     }
 
+    [Fact]
+    public async Task PauseAllJobs_ShouldPauseEveryJobsTrigger_BeforeTheSchedulerStarts()
+    {
+        using var host = await QuartzTestHost.StartAsync(_ticks, services => services.PauseAllJobs());
+        var scheduler = await host.Services.GetRequiredService<ISchedulerFactory>().GetScheduler();
+
+        (await TriggerStateOf(scheduler, IntervalJobSetup.CommandJobKeyFor<QuartzTestHost.Tick>())).ShouldBe(TriggerState.Paused);
+        (await TriggerStateOf(scheduler, IntervalJobSetup.JobKeyFor<QuartzTestHost.CountingJob>())).ShouldBe(TriggerState.Paused);
+        (await TriggerStateOf(scheduler, IntervalJobSetup.JobKeyFor<QuartzTestHost.ThrowingJob>())).ShouldBe(TriggerState.Paused);
+        _ticks.Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task PauseAllJobs_ShouldHoldTheTriggersAddedAfterTheStart()
+    {
+        using var host = await QuartzTestHost.StartAsync(_ticks, services => services.PauseAllJobs());
+        var scheduler = await host.Services.GetRequiredService<ISchedulerFactory>().GetScheduler();
+        var counting = IntervalJobSetup.JobKeyFor<QuartzTestHost.CountingJob>();
+
+        await scheduler.TriggerJob(counting);
+        await scheduler.ScheduleJob(TriggerBuilder.Create()
+            .WithIdentity("Later", "AGroupNoTriggerHadBefore")
+            .ForJob(IntervalJobSetup.CommandJobKeyFor<QuartzTestHost.Tick>())
+            .StartNow()
+            .Build());
+
+        var countingTriggers = await scheduler.GetTriggersOfJob(counting);
+        countingTriggers.Count.ShouldBe(2);
+        foreach (var trigger in countingTriggers)
+            (await scheduler.GetTriggerState(trigger.Key)).ShouldBe(TriggerState.Paused);
+        (await scheduler.GetTriggerState(new TriggerKey("Later", "AGroupNoTriggerHadBefore"))).ShouldBe(TriggerState.Paused);
+        _ticks.Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task PauseAllJobs_ShouldFailTheStart_WhenTheSchedulerStartedFirst()
+    {
+        var thrown = await Should.ThrowAsync<InvalidOperationException>(
+            () => QuartzTestHost.StartAsync(
+                _ticks,
+                services => services.PauseAllJobs(),
+                awaitApplicationStarted: false));
+
+        thrown.Message.ShouldContain("before all jobs could be paused");
+    }
+
     private static async Task<TriggerState> TriggerStateOf(
         IScheduler scheduler,
         JobKey job)
