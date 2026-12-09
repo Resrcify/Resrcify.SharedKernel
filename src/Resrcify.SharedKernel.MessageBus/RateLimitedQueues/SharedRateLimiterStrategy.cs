@@ -53,6 +53,22 @@ public sealed class SharedRateLimiterStrategy(Func<RateLimiter> createLimiter) :
             new RateLimitedQueueOptions { PerSecond = perSecond, Burst = burst }));
 
     /// <summary>
+    /// A shared token bucket refilled on <paramref name="time"/> (<see cref="ClockTokenBucketRateLimiter"/>):
+    /// <paramref name="perSecond"/> requests a second, bursts of up to <paramref name="burst"/>.
+    /// </summary>
+    /// <param name="perSecond">The requests a second.</param>
+    /// <param name="burst">The burst.</param>
+    /// <param name="time">The clock: the container's <see cref="TimeProvider"/>.</param>
+    public static SharedRateLimiterStrategy TokenBucket(
+        int perSecond,
+        int burst,
+        TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(time);
+        return new(() => new ClockTokenBucketRateLimiter(perSecond, burst, time));
+    }
+
+    /// <summary>
     /// A view of the shared limiter for one queue's bus. Disposing it (when that bus stops) ends the budget only
     /// once no other queue uses it.
     /// </summary>
