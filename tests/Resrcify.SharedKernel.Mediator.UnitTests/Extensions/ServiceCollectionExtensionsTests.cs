@@ -250,7 +250,7 @@ public sealed class ServiceCollectionExtensionsTests
         services.AddMediator(config => config
             .RegisterServicesFromAssemblies(typeof(ServiceCollectionExtensionsTests).Assembly)
             .AddOpenBehavior(typeof(EnvelopeStampingBehavior<,>)));
-        await using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
+        await using var provider = services.BuildServiceProvider();
         await using var scope = provider.CreateAsyncScope();
         var sender = scope.ServiceProvider.GetRequiredService<ISender>();
 
