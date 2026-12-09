@@ -48,7 +48,6 @@ internal static class CommandFactory
     {
         ArgumentNullException.ThrowIfNull(quartz);
         ArgumentNullException.ThrowIfNull(createCommand);
-        CommandJobs.EnsureReturns<TCommand, TResponse>();
 
         if (quartz.Services.Any(service => service.ServiceType == typeof(CommandFactory<TCommand>)))
             throw new InvalidOperationException(

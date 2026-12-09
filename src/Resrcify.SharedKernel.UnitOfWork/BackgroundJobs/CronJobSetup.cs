@@ -71,7 +71,6 @@ public static class CronJobSetup
         TimeZoneInfo? timeZone = null)
         where TCommand : IRequest<Result>, new()
     {
-        CommandJobs.EnsureReturns<TCommand, Result>();
         return quartz.AddCronJob<SendCommandJob<TCommand>>(
             cronExpression,
             timeZone);
@@ -91,7 +90,6 @@ public static class CronJobSetup
         where TCommand : IRequest<TResponse>, new()
         where TResponse : IResultState<TResponse>
     {
-        CommandJobs.EnsureReturns<TCommand, TResponse>();
         return quartz.AddCronJob<SendCommandJob<TCommand, TResponse>>(
             cronExpression,
             timeZone);

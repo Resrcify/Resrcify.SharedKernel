@@ -27,9 +27,8 @@ namespace Resrcify.SharedKernel.UnitOfWork.BackgroundJobs;
 /// see the run failed, and the trigger keeps its schedule (no refire, no unscheduling).</item>
 /// </list>
 /// Runs never overlap (<see cref="DisallowConcurrentExecutionAttribute"/>, which derived jobs inherit).
-/// <typeparamref name="TResponse"/> must be the command's own result type: a command returning <c>Result&lt;int&gt;</c>
-/// also counts as an <c>IRequest&lt;Result&gt;</c> (the interface is covariant), but the mediator has no handler for
-/// it as one, so the job refuses it when made.
+/// <typeparamref name="TResponse"/> is the command's own result type: a command returning <c>Result&lt;int&gt;</c> is
+/// sent by a <c>CommandJob&lt;TCommand, Result&lt;int&gt;&gt;</c>.
 /// </summary>
 /// <typeparam name="TCommand">The command sent.</typeparam>
 /// <typeparam name="TResponse">The command's result type.</typeparam>
@@ -54,7 +53,6 @@ public abstract class CommandJob<TCommand, TResponse>
     {
         ArgumentNullException.ThrowIfNull(sender);
         ArgumentNullException.ThrowIfNull(logger);
-        CommandJobs.EnsureReturns<TCommand, TResponse>();
         _run = new CommandJobRun<TCommand, TResponse>(sender, logger, transientFailures);
     }
 
@@ -149,7 +147,6 @@ public abstract class AsyncCommandJob<TCommand, TResponse>
     {
         ArgumentNullException.ThrowIfNull(sender);
         ArgumentNullException.ThrowIfNull(logger);
-        CommandJobs.EnsureReturns<TCommand, TResponse>();
         _run = new CommandJobRun<TCommand, TResponse>(sender, logger, transientFailures);
     }
 
@@ -351,46 +348,6 @@ internal sealed partial class CommandJobRun<TCommand, TResponse>
 
     /// <summary>Whether a run has a command to send, and which.</summary>
     internal readonly record struct CommandToSend(bool HasCommand, TCommand Command);
-}
-
-/// <summary>Checks shared by the command jobs and their registration.</summary>
-internal static class CommandJobs
-{
-    /// <summary>
-    /// Throws when <typeparamref name="TCommand"/> isn't an <c>IRequest&lt;TResponse&gt;</c> of its own, only through
-    /// variance (an <c>ICommand&lt;int&gt;</c> passing for an <c>IRequest&lt;Result&gt;</c>): the mediator would find no
-    /// handler for it on every run.
-    /// </summary>
-    public static void EnsureReturns<TCommand, TResponse>()
-        where TCommand : IRequest<TResponse>
-        where TResponse : IResultState<TResponse>
-    {
-        if (typeof(TCommand).GetInterfaces().Contains(typeof(IRequest<TResponse>)))
-            return;
-
-        var actual = typeof(TCommand)
-            .GetInterfaces()
-            .FirstOrDefault(implemented => implemented.IsGenericType
-                && implemented.GetGenericTypeDefinition() == typeof(IRequest<>))?
-            .GenericTypeArguments[0];
-        var command = typeof(TCommand).Name;
-        var returns = Describe(actual);
-        throw new InvalidOperationException(
-            $"{command} returns {returns}, not {Describe(typeof(TResponse))}: send it as such "
-            + $"(CommandJob<{command}, {returns}>, or AddIntervalCommandJob<{command}, {returns}>), "
-            + "or the mediator finds no handler for it.");
-    }
-
-    private static string Describe(Type? type)
-    {
-        if (type is null)
-            return "nothing";
-        if (!type.IsGenericType)
-            return type.Name;
-
-        var name = type.Name[..type.Name.IndexOf('`', StringComparison.Ordinal)];
-        return $"{name}<{string.Join(", ", type.GenericTypeArguments.Select(Describe))}>";
-    }
 }
 
 /// <summary>A <see cref="CommandJob{TCommand, TResponse}"/> for a command returning a <see cref="Result"/>.</summary>

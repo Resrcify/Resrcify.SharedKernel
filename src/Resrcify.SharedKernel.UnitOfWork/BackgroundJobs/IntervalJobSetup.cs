@@ -63,7 +63,6 @@ public static class IntervalJobSetup
         TimeSpan? startAfter = null)
         where TCommand : IRequest<Result>, new()
     {
-        CommandJobs.EnsureReturns<TCommand, Result>();
         return quartz.AddIntervalJob<SendCommandJob<TCommand>>(
             interval,
             startAfter);
@@ -82,7 +81,6 @@ public static class IntervalJobSetup
         where TCommand : IRequest<TResponse>, new()
         where TResponse : IResultState<TResponse>
     {
-        CommandJobs.EnsureReturns<TCommand, TResponse>();
         return quartz.AddIntervalJob<SendCommandJob<TCommand, TResponse>>(
             interval,
             startAfter);
