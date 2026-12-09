@@ -14,40 +14,40 @@ namespace Resrcify.SharedKernel.Web.UnitTests.Endpoints;
 public sealed class RunnableJobsTests
 {
     [Fact]
-    public void Names_ShouldBeInTheOrderTheyWereAdded()
+    public void Jobs_ShouldBeInTheOrderTheyWereAdded()
     {
-        var jobs = new RunnableJobs()
-            .Add<UpdateGuilds>("UpdateGuilds")
-            .Add<PurgeLogs>("PurgeLogs");
+        var jobs = new RunnableJobs<RunJobRequest, JobType>()
+            .Add<PurgeLogs>(JobType.PurgeLogs)
+            .Add<UpdateGuilds>(JobType.UpdateGuilds);
 
-        jobs.Names.ShouldBe(["UpdateGuilds", "PurgeLogs"]);
+        jobs.Jobs.ShouldBe([JobType.PurgeLogs, JobType.UpdateGuilds]);
     }
-
-    [Theory]
-    [InlineData("UpdateGuilds")]
-    [InlineData("updateGUILDS")]
-    public void AName_ShouldBeAddedOnce_IgnoringCase(string again)
-    {
-        var jobs = new RunnableJobs().Add<UpdateGuilds>("UpdateGuilds");
-
-        var thrown = Should.Throw<ArgumentException>(() => jobs.Add<PurgeLogs>(again));
-
-        thrown.Message.ShouldContain("one name, one command");
-        jobs.Names.Count.ShouldBe(1);
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData(" ")]
-    public void ABlankName_ShouldBeRefused(string name)
-        => Should.Throw<ArgumentException>(() => new RunnableJobs().Add<UpdateGuilds>(name));
 
     [Fact]
-    public void AnUnknownName_ShouldRunNothing()
-        => new RunnableJobs()
-            .Add<UpdateGuilds>("UpdateGuilds")
-            .Run("PurgeLogs", new EmptyServices(), default)
+    public void AJob_ShouldBeAddedOnce()
+    {
+        var jobs = new RunnableJobs<RunJobRequest, JobType>().Add<UpdateGuilds>(JobType.UpdateGuilds);
+
+        var thrown = Should.Throw<ArgumentException>(() => jobs.Add(JobType.UpdateGuilds, _ => new PurgeLogs()));
+
+        thrown.Message.ShouldContain("one job, one command");
+        jobs.Jobs.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void AJobNotAdded_ShouldRunNothing()
+        => new RunnableJobs<RunJobRequest, JobType>()
+            .Add<UpdateGuilds>(JobType.UpdateGuilds)
+            .Run(JobType.PurgeLogs, new RunJobRequest(JobType.PurgeLogs), new EmptyServices(), default)
             .ShouldBeNull();
+
+    internal enum JobType
+    {
+        UpdateGuilds,
+        PurgeLogs,
+    }
+
+    internal sealed record RunJobRequest(JobType Job);
 
     internal sealed record UpdateGuilds : ICommand;
 

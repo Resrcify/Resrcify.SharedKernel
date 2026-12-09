@@ -156,11 +156,8 @@ public static class ErrorCodes
     /// <summary>The codes of the Web package's job-run endpoint (<c>MapJobRuns</c>).</summary>
     public static class Jobs
     {
-        /// <summary>No job of the name asked for: a 404.</summary>
+        /// <summary>The request's job is a value the service's enum of jobs doesn't define: a 404.</summary>
         public const string UnknownJob = "Jobs.UnknownJob";
-
-        /// <summary>The request named no job: a 400.</summary>
-        public const string MissingJob = "Jobs.MissingJob";
     }
 
     /// <summary>The codes of the Web package's service-account token handler (<c>AddServiceAccountToken</c>).</summary>

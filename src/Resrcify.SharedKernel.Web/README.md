@@ -58,7 +58,8 @@
 - `AddResultResilience()`: retries, timeouts and a circuit breaker for an `HttpClient`, retrying what the result
   pattern calls transient.
 - `AddResrcifyJwtBearer(configuration)`: JWT bearer authentication against Resrcify.Identity.
-- `MapJobRuns(route, jobs => jobs.Add<TCommand>("Name"))`: a POST endpoint that runs a background job's command now.
+- `MapJobRuns<TRequest, TJob>(route, request => request.Job, jobs => jobs.Add<TCommand>(JobType.Name))`: a POST endpoint
+  that runs a background job's command now, the job named by the service's own enum.
 - `AddServiceJson()`: the endpoints' JSON every service uses, with a hook for its own converters.
 - `RequestErrors.InvalidParameter(name)` and `HttpResponseMessageExtensions.CreateJsonOptions()`: the binder's error
   for a value that isn't valid, and the options `ToResultAsync` reads with, to build on.
@@ -217,25 +218,34 @@ problem, say). The request itself is never described as a response.
 
 ### Running a job now: MapJobRuns
 
-One POST endpoint runs a background job's command now, by the job's name, and answers once it has finished: for
-operations, and for end-to-end tests that can't wait for a schedule. It sends the command the scheduled job sends, so
-the run goes through the same pipeline (its non-concurrent lock included).
+One POST endpoint runs a background job's command now, the job named by the service's own enum in its own request body,
+and answers once it has finished: for operations, and for end-to-end tests that can't wait for a schedule. It sends the
+command the scheduled job sends, so the run goes through the same pipeline (its non-concurrent lock included).
 
 ```csharp
-app.MapJobRuns("api/Jobs/run", jobs => jobs
-        .Add<UpdateGuildsCommand>("UpdateGuilds")
-        .Add("PurgeOld", services => new PurgeOlderThanCommand(services.GetRequiredService<TimeProvider>().GetUtcNow()))
-        .Add<CountGuildsCommand, Result<int>>("CountGuilds"))
+[JsonConverter(typeof(JsonStringEnumConverter<JobType>))]
+public enum JobType { UpdateGuilds, Payouts, PurgeOld, CountGuilds }
+
+public sealed record RunJobRequest(JobType Job, DateTime? At = null);
+
+app.MapJobRuns<RunJobRequest, JobType>("api/Jobs/run", request => request.Job, jobs => jobs
+        .Add<UpdateGuildsCommand>(JobType.UpdateGuilds)
+        .Add(JobType.Payouts, request => new ProcessPayoutsCommand(request.At))       // from the body
+        .Add(JobType.PurgeOld, (_, services) => new PurgeOlderThanCommand(
+            services.GetRequiredService<TimeProvider>().GetUtcNow()))                // from the request's services
+        .Add<CountGuildsCommand, Result<int>>(JobType.CountGuilds))
+    .WithName("Jobs.RunJob")
     .WithApiVersionSet(ApiVersioning.VersionSet)
     .HasApiVersion(new ApiVersion(1, 0))
     .RequireAuthorization(policy => policy.RequireRole("Admin"));
 ```
 
-The body is `{ "job": "UpdateGuilds" }` (`JobRunRequest`), the name matched ignoring case. A command that succeeded
-answers 204, one that failed its problem details (`RequestEndpointOptions.OnFailure`), a name the endpoint doesn't know
-404 `Jobs.UnknownJob` (its message lists the names, never the one sent) and no name 400 `Jobs.MissingJob`. The
-endpoint's OpenAPI description lists the jobs. A name added twice, or no job at all, is refused when the endpoint is
-mapped.
+The body is the service's request (`{ "job": "UpdateGuilds" }`). A command that succeeded answers 204, one that failed
+its problem details (`RequestEndpointOptions.OnFailure`). A name that isn't one of the enum's fails the body's binding,
+400 as on any endpoint; a number the enum doesn't define answers 404 `Jobs.UnknownJob`. The endpoint declares nothing of
+its own for OpenAPI: its document is that of a hand-written `MapPost` with the same body (the service's request and enum
+schemas), and the service chains the name, tags, a description or `Produces` it wants. A job added twice, or an enum
+value without a command, is refused when the endpoint is mapped.
 
 ### The service JSON: AddServiceJson
 
