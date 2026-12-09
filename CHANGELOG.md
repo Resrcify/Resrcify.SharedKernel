@@ -9,11 +9,13 @@ every package in the repository is released together under one version.
 
 - **Helpers the services each kept a copy of, now shared.** Only added to: a service that uses none of them builds and
   behaves as with 5.2.0, except that a migration on start-up now waits for a database that is still starting (below).
-  - **Web**: `MapJobRuns(pattern, jobs => jobs.Add<TCommand>("Name"))`, a POST endpoint (`{ "job": "Name" }`,
-    `JobRunRequest`) that sends a job's command now and answers 204, the command's problem details when it failed,
-    404 `Jobs.UnknownJob` for a name it doesn't know (the names listed, the one sent not echoed) and 400
-    `Jobs.MissingJob` for none; `RunnableJobs` also takes a command made from the request's services and a command
-    returning `Result<T>`. `AddServiceJson(configure)`: the endpoints' `JsonOptions` every service sets (camelCase read
+  - **Web**: `MapJobRuns<TRequest, TJob>(pattern, request => request.Job, jobs => jobs.Add<TCommand>(JobType.Name))`,
+    a POST endpoint taking the service's own request body and enum of jobs that sends a job's command now and answers
+    204, the command's problem details when it failed, 400 for a name the enum doesn't have (the body's binding) and
+    404 `Jobs.UnknownJob` for a number it doesn't define. It declares nothing of its own for OpenAPI: the document is
+    that of a hand-written `MapPost` with the same body. `RunnableJobs<TRequest, TJob>` also takes a command made from
+    the request's body, from the body and the request's services, and a command returning `Result<T>`; every value of
+    the enum needs a command. `AddServiceJson(configure)`: the endpoints' `JsonOptions` every service sets (camelCase read
     in any case, numbers from strings and the named floating-point values, trailing commas), then the service's own
     hook; `ServiceJson.Configure(options)` sets the same on any options. `HttpResponseMessageExtensions.CreateJsonOptions()`:
     a new copy of the options `ToResultAsync` reads with, for a client to build on. `RequestErrors.InvalidParameter(name)`:
@@ -22,7 +24,7 @@ every package in the repository is released together under one version.
     and `AddServiceAccountToken()` on a client: calls signed in as the service's own account in Resrcify.Identity
     (JSON `client_credentials` grant; the token kept until `RenewBeforeExpiry` before it expires, asked for once at a
     time, forgotten on a 401; no token answers the call with a 503 `ServiceAccount.SignInFailed`). New error codes
-    `ErrorCodes.Jobs.UnknownJob`, `ErrorCodes.Jobs.MissingJob` and `ErrorCodes.ServiceAccount.SignInFailed` (Results).
+    `ErrorCodes.Jobs.UnknownJob` and `ErrorCodes.ServiceAccount.SignInFailed` (Results).
   - **UnitOfWork**: `OnSucceededAsync(context, response, cancellationToken)` on `CommandJob<TCommand, TResponse>` and
     `AsyncCommandJob<TCommand, TResponse>`, called with the answer of a command that succeeded (an exception from it is
     logged and thrown as a `JobExecutionException`). `IntervalJobSetup.CommandJobKeyFor<TCommand>()` and
@@ -38,10 +40,12 @@ every package in the repository is released together under one version.
     default bucket, as before.
   - **IntegrationTesting**: `services.PauseCommandJob<TCommand>()` (also `<TCommand, TResponse>`, `PauseJob<TJob>()`,
     `PauseJob(JobKey)`): the job paused before the host's scheduler starts, the start refused when the scheduler
-    started first or has no such job. `JobRuns` (`ListenToAsync(services)`, `RunCommandJobAsync<TCommand>()`,
-    `RunJobAsync<TJob>()`, `RunAsync(JobKey)`): one job run now through the host's scheduler, the wait over when its
-    trigger completes, a run that throws or is vetoed failing it. `PostgresContainerFixture.DatabaseSettings(database)`
-    and `CreateIsolatedDatabaseSettings()`, `RabbitMqContainerFixture.MessageBusSettings(connection)`: the `Database:*`
+    started first or has no such job. `services.PauseAllJobs()`: every job paused before the scheduler starts, and
+    every trigger added later held (every trigger group, the default one and every job group paused), a one-off run
+    the service asks for itself included. `JobRuns` (`ListenToAsync(services)`, `RunCommandJobAsync<TCommand>()`,
+    `RunJobAsync<TJob>()`, `RunAsync(JobKey)`): one job run now through the host's scheduler, even in a host that
+    paused all its jobs, the wait over when its trigger completes, a run that throws or is vetoed failing it.
+    `PostgresContainerFixture.DatabaseSettings(database)` and `CreateIsolatedDatabaseSettings()`, `RabbitMqContainerFixture.MessageBusSettings(connection)`: the `Database:*`
     and `MessageBus:*` settings `ServiceHostFixture` writes, for a host a test builds itself. `AddTestAuthentication()`
     with `TestUser` / `SignedInAs(user)`: requests signed in from `X-Test-User`, `X-Test-Role`, `X-Test-Permission`
     and `X-Test-Claim`, the test scheme the default over the service's own. `RecordHandledRequests(handled, position)`
@@ -51,6 +55,9 @@ every package in the repository is released together under one version.
     `Gate` (`Hold`, `HoldNext`, `WaitUntilHeldAsync`, `Release`, `PassAsync`): a call held in flight until the test
     lets it go. The package now references `Resrcify.SharedKernel.UnitOfWork` (same version), for Quartz and the
     command jobs' keys.
+  - **ArchitectureTesting**: `ConventionalPresentationTests.Endpoints_Should_DependOnMediator` also takes an endpoint
+    that maps `MapJobRuns` (it sends through the mediator, as a request endpoint does), and
+    `ConventionalPresentationTests` takes the layer assemblies to check, like the other conventional tests.
 
 ## 5.2.0 (unreleased)
 
