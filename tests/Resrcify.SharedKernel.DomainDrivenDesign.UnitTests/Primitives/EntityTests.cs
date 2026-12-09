@@ -15,6 +15,28 @@ public class EntityTests
     {
     }
 
+    private readonly record struct StructId(int Value);
+
+    private sealed class StructIdEntity(StructId id) : Entity<StructId>(id)
+    {
+    }
+
+    [Fact]
+    public void Equals_ShouldCompareAStructIdByValue()
+    {
+        // Arrange
+        var entity = new StructIdEntity(new StructId(1));
+        var sameId = new StructIdEntity(new StructId(1));
+        var otherId = new StructIdEntity(new StructId(2));
+
+        // Act & Assert
+        entity.Equals(sameId).ShouldBeTrue();
+        entity.Equals((object)sameId).ShouldBeTrue();
+        (entity == sameId).ShouldBeTrue();
+        entity.Equals(otherId).ShouldBeFalse();
+        entity.GetHashCode().ShouldBe(sameId.GetHashCode());
+    }
+
     [Fact]
     public void Constructor_ShouldInitializeId()
     {

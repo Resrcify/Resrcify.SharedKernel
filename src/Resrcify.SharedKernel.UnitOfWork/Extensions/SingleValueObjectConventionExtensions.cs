@@ -22,6 +22,10 @@ namespace Resrcify.SharedKernel.UnitOfWork.Extensions;
 /// so a stored value that no longer validates throws while it is read, as before.
 /// </para>
 /// <para>
+/// A value object may be a class or a struct (a <c>readonly record struct</c>): a struct's properties of type
+/// <c>TSelf?</c> are converted too, a <see langword="null"/> being a NULL column.
+/// </para>
+/// <para>
 /// Types that don't implement the interface are left alone, and a property's own <c>HasConversion</c> (e.g. one that
 /// stores <see langword="null"/> as <c>0</c>) still wins over the convention. Elements of a primitive collection are
 /// not converted by it: keep their <c>ElementType(e =&gt; e.HasConversion(...))</c>.
@@ -110,7 +114,7 @@ public static class SingleValueObjectConventionExtensions
     private static IEnumerable<(Type ValueObjectType, Type ValueType)> FindSingleValueObjects(
         IEnumerable<Type> candidates)
     {
-        foreach (var type in candidates.Where(IsConcreteClass))
+        foreach (var type in candidates.Where(IsConcreteValueObjectCandidate))
         {
             var valueTypes = SingleValueTypesOf(type);
             if (valueTypes.Count > 1)
@@ -122,10 +126,17 @@ public static class SingleValueObjectConventionExtensions
         }
     }
 
-    private static bool IsConcreteClass(Type type)
-        => type.IsClass &&
+    // A class or a struct (not an interface, an enum or a primitive), closed and instantiable.
+    private static bool IsConcreteValueObjectCandidate(Type type)
+        => (type.IsClass || IsStruct(type)) &&
             !type.IsAbstract &&
             !type.ContainsGenericParameters;
+
+    private static bool IsStruct(Type type)
+        => type.IsValueType &&
+            !type.IsEnum &&
+            !type.IsPrimitive &&
+            Nullable.GetUnderlyingType(type) is null;
 
     private static List<Type> SingleValueTypesOf(Type type)
         => type

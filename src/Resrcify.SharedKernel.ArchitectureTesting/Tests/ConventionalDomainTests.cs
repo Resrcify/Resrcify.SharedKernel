@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using NetArchTest.Rules;
 using Resrcify.SharedKernel.Abstractions.DomainDrivenDesign;
 using Resrcify.SharedKernel.ArchitectureTesting.Extensions;
@@ -20,6 +21,9 @@ namespace Resrcify.SharedKernel.ArchitectureTesting.Tests;
 /// - All <see cref="IDomainEvent"/> implementations are sealed and end with "Event".
 /// - All <see cref="Entity{TId}"/>-derived (entities + aggregate roots) types
 ///   have a private constructor.
+/// - A value object written as a struct (one implementing <see cref="IValueObject"/>, as every
+///   <see cref="ISingleValueObject{TSelf, TValue}"/> does) is a <c>readonly</c> struct implementing <see cref="IEquatable{T}"/>
+///   of itself, as a <c>readonly record struct</c> is.
 /// - Its layout, by the last part of a type's namespace (its folder), so it holds for a domain in feature folders
 ///   (<c>Domain/Features/&lt;Aggregate&gt;/…</c>) and for a flat one (<c>Domain/…</c>): a value object in
 ///   <c>ValueObjects</c>, an enum in <c>Enums</c>, a domain event in <c>Events</c>, an entity that isn't an aggregate root
@@ -51,7 +55,24 @@ public abstract class ConventionalDomainTests : BaseArchitectureTest
 
     [SkippableFact]
     public virtual void ValueObjects_Should_BeInAValueObjectsFolder()
-        => ShouldBeIn(type => type.IsSubclassOf(typeof(ValueObject)), "ValueObjects", "a value object");
+        => ShouldBeIn(IsValueObject, "ValueObjects", "a value object");
+
+    /// <summary>A value object written as a struct is a <c>readonly</c> struct: its value never changes.</summary>
+    [SkippableFact]
+    public virtual void ValueObjectStructs_Should_BeReadOnly()
+        => ValueObjectStructsShould(
+            type => type.IsDefined(typeof(IsReadOnlyAttribute), inherit: false),
+            "a value object struct that isn't readonly");
+
+    /// <summary>
+    /// A value object written as a struct implements <see cref="IEquatable{T}"/> of itself (a <c>record struct</c>
+    /// does), so it is compared by its values without the boxing and reflection of <see cref="ValueType.Equals(object)"/>.
+    /// </summary>
+    [SkippableFact]
+    public virtual void ValueObjectStructs_Should_BeEquatable()
+        => ValueObjectStructsShould(
+            type => typeof(IEquatable<>).MakeGenericType(type).IsAssignableFrom(type),
+            "a value object struct that doesn't implement IEquatable of itself");
 
     [SkippableFact]
     public virtual void Enums_Should_BeInAnEnumsFolder()
@@ -161,6 +182,25 @@ public abstract class ConventionalDomainTests : BaseArchitectureTest
 
         failing.ShouldBeEmpty();
     }
+
+    // Every value object of the domain written as a struct satisfies <paramref name="rule"/>.
+    private void ValueObjectStructsShould(Func<Type, bool> rule, string what)
+    {
+        SkipIfNoAssembly(Layer);
+
+        var failing = DomainTypes()
+            .Where(type => type.IsValueType && IsValueObject(type))
+            .Where(type => !rule(type))
+            .Select(type => $"{Layer}: {type.FullName} → {what}")
+            .ToList();
+
+        failing.ShouldBeEmpty();
+    }
+
+    // A value object: a ValueObject class, or a class or struct implementing IValueObject (an ISingleValueObject does).
+    private static bool IsValueObject(Type type)
+        => type.IsSubclassOf(typeof(ValueObject)) ||
+            !type.IsInterface && typeof(IValueObject).IsAssignableFrom(type);
 
     /// <summary>
     /// Whether the layout rules read <paramref name="type"/> (by default every type not marked <c>[GeneratedCode]</c>).

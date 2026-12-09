@@ -1,11 +1,13 @@
 using System.Linq;
 using System;
 using System.Collections.Generic;
+using Resrcify.SharedKernel.Abstractions.DomainDrivenDesign;
 
 namespace Resrcify.SharedKernel.DomainDrivenDesign.Primitives;
 
 public abstract class ValueObject
-    : IEquatable<ValueObject>
+    : IEquatable<ValueObject>,
+    IValueObject
 {
     public abstract IEnumerable<object> GetAtomicValues();
 
