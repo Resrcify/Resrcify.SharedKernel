@@ -27,7 +27,8 @@ namespace Resrcify.SharedKernel.IntegrationTesting.Jobs;
 /// </code>
 /// </example>
 public sealed class JobRuns
-    : IJobListener, ITriggerListener
+    : IJobListener,
+    ITriggerListener
 {
     private const string RunIdKey = "Resrcify.IntegrationTesting.JobRunId";
 

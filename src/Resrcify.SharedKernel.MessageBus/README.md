@@ -466,6 +466,13 @@ internal sealed class GameBudgets(IOptions<GameRateLimits> limits)
 - **A shared budget is one instance.** Queues share a `SharedRateLimiterStrategy` by being given the same instance:
   hold it in a singleton (as `GameBudgets` above) and give every queue of the budget that instance. A transient
   registration, or a strategy made per queue, gives each queue a budget of its own.
+- **A bucket on the container's clock.** `TokenBucketRateLimiterStrategy` and `SharedRateLimiterStrategy.TokenBucket`
+  refill on .NET's own timer unless given a `TimeProvider`: `new TokenBucketRateLimiterStrategy(time)` and
+  `SharedRateLimiterStrategy.TokenBucket(perSecond, burst, time)` build a `ClockTokenBucketRateLimiter`, which refills
+  as that clock moves (in `TokensPerStep` per `Step`, as the default bucket does, never past the burst) and serves the
+  waiting callers oldest first. A test moves a `FakeTimeProvider` and sees each refill exactly; with
+  `TimeProvider.System` it behaves as the default bucket. Take the clock from the container:
+  `.Configure<TimeProvider>((queue, time) => queue.RateLimiter = new TokenBucketRateLimiterStrategy(time) { PerSecond = 5 })`.
 - **Bind with `ErrorOnUnknownConfiguration`.** The binder skips a key it doesn't know (`Prefech`) silently, and a
   section of a name nothing reads binds nothing: bind the service's typed options (a property per queue) with
   `binder => binder.ErrorOnUnknownConfiguration = true` and `ValidateOnStart()`, so both fail the start.

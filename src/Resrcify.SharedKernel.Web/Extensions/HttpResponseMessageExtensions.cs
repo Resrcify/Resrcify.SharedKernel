@@ -28,7 +28,7 @@ public static class HttpResponseMessageExtensions
     /// in any case, numbers also from strings, trailing commas, enums by name or number, and an <c>ErrorType</c> this
     /// version doesn't know read as a <c>Failure</c>. A client that reads with options of its own starts from these and
     /// adds to them; a converter it inserts first wins over the enum converter
-    /// (<c>options.Converters.Insert(0, new TolerantEnumConverterFactory())</c>).
+    /// (<c>options.Converters.Insert(0, new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower))</c>).
     /// </summary>
     public static JsonSerializerOptions CreateJsonOptions()
         => new()

@@ -511,6 +511,13 @@ missing and applies, under the lock, only what nobody applied. Any other failure
 replaces `ApplyMigrations<T>()` (removed in 4.0), which built a second service provider during registration and
 migrated synchronously before logging was up.
 
+A database that is still starting (a pod rolled out with its database, a container that is up before its server is)
+is waited for first: the service opens a connection, and while that fails with a transient database error (Npgsql's
+`57P03 the database system is starting up`, a refused connection: `DbException.IsTransient`) it tries again every 2 s,
+up to 60 tries, on the `TimeProvider`, logging the wait once (Information) and when the database answers. A
+non-transient failure (a wrong password) ends the wait at once, and after the last try the migration runs anyway, so
+either fails the start with the database's own error, as before.
+
 ## Quartz jobs
 
 ### Interval jobs
@@ -584,7 +591,31 @@ Every command job:
   jobs either swallowed the exception after logging it (Quartz never knew) or let it out raw (Quartz logged it as an
   unhandled error).
 
-Quartz keeps the job's own runs from overlapping (`DisallowConcurrentExecution`), but not a run of its command sent
+A job that does something with the command's answer (reports a count, records a stamp) overrides
+`OnSucceededAsync(context, response, cancellationToken)`, called with the response of a command that succeeded, and
+only then (a failed result is logged, as above). An exception it throws
+is logged at `Error` and thrown as a `JobExecutionException`, as one from the send; a cancellation passes through.
+
+```csharp
+internal sealed class PurgeLogsJob(ISender sender, ILogger<PurgeLogsJob> logger)
+    : CommandJob<PurgeLogsCommand, Result<int>>(sender, logger)
+{
+    protected override PurgeLogsCommand CreateCommand(IJobExecutionContext context)
+        => new();
+
+    protected override ValueTask OnSucceededAsync(IJobExecutionContext context, Result<int> response, CancellationToken cancellationToken)
+    {
+        context.Result = response.Value;   // the purged count, for a listener
+        return ValueTask.CompletedTask;
+    }
+}
+```
+
+`IntervalJobSetup.CommandJobKeyFor<TCommand>()` (and `<TCommand, TResponse>`) is the key the command job sending that
+command is scheduled under, whichever overload scheduled it: what a test pauses or triggers, or an operator's tool
+names, without spelling `SendCommandJob-<command>` itself. `JobKeyFor<TJob>()` is a job class's.
+
+Quartz keeps the job's own runs from overlappingQuartz keeps the job's own runs from overlapping (`DisallowConcurrentExecution`), but not a run of its command sent
 from elsewhere: an endpoint that runs the job on demand sends the command straight through the mediator. Make the
 command an `INonConcurrentRequest` (Abstractions; the Mediator package's standard set runs it one at a time), and the
 scheduled run and the on-demand one never overlap within an instance.

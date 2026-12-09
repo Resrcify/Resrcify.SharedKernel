@@ -17,14 +17,18 @@
     - [Use Match in controllers](#use-match-in-controllers)
     - [Functional endpoint flow](#functional-endpoint-flow)
     - [Endpoints for a mediator request](#endpoints-for-a-mediator-request)
+    - [Running a job now: MapJobRuns](#running-a-job-now-mapjobruns)
+    - [The service JSON: AddServiceJson](#the-service-json-addservicejson)
     - [Idempotency keys](#idempotency-keys)
     - [Read an HTTP response as a result](#read-an-http-response-as-a-result)
     - [Unhandled exceptions: the same problem details](#unhandled-exceptions-the-same-problem-details)
+    - [Answering as the binder does: RequestErrors](#answering-as-the-binder-does-requesterrors)
     - [Health endpoints](#health-endpoints)
     - [The message bus' error queue](#the-message-bus-error-queue)
     - [The outbox](#the-outbox)
     - [Calling another service: resilience keyed on ErrorType](#calling-another-service-resilience-keyed-on-errortype)
     - [Accepting Resrcify.Identity's tokens](#accepting-resrcifyidentitys-tokens)
+    - [Calling a protected API as the service account](#calling-a-protected-api-as-the-service-account)
     - [API versioning and the OpenAPI documents](#api-versioning-and-the-openapi-documents)
     - [The CORS policy](#the-cors-policy)
     - [Modules](#modules)
@@ -54,6 +58,12 @@
 - `AddResultResilience()`: retries, timeouts and a circuit breaker for an `HttpClient`, retrying what the result
   pattern calls transient.
 - `AddResrcifyJwtBearer(configuration)`: JWT bearer authentication against Resrcify.Identity.
+- `MapJobRuns(route, jobs => jobs.Add<TCommand>("Name"))`: a POST endpoint that runs a background job's command now.
+- `AddServiceJson()`: the endpoints' JSON every service uses, with a hook for its own converters.
+- `RequestErrors.InvalidParameter(name)` and `HttpResponseMessageExtensions.CreateJsonOptions()`: the binder's error
+  for a value that isn't valid, and the options `ToResultAsync` reads with, to build on.
+- `AddServiceAccountTokens(configuration)` + `AddServiceAccountToken()`: calls to another service's protected API as
+  this service's own account in Resrcify.Identity.
 - `IWebAppModule`, `builder.AddModules(...)`, `endpoints.MapModules()`: an app as a list of modules (see
   [Modules](#modules)).
 
@@ -205,6 +215,39 @@ The endpoints return the `RouteHandlerBuilder`, so naming, tags, authorization a
 they work in route groups. A filter added to an endpoint runs inside it and may answer instead (a validation filter's
 problem, say). The request itself is never described as a response.
 
+### Running a job now: MapJobRuns
+
+One POST endpoint runs a background job's command now, by the job's name, and answers once it has finished: for
+operations, and for end-to-end tests that can't wait for a schedule. It sends the command the scheduled job sends, so
+the run goes through the same pipeline (its non-concurrent lock included).
+
+```csharp
+app.MapJobRuns("api/Jobs/run", jobs => jobs
+        .Add<UpdateGuildsCommand>("UpdateGuilds")
+        .Add("PurgeOld", services => new PurgeOlderThanCommand(services.GetRequiredService<TimeProvider>().GetUtcNow()))
+        .Add<CountGuildsCommand, Result<int>>("CountGuilds"))
+    .WithApiVersionSet(ApiVersioning.VersionSet)
+    .HasApiVersion(new ApiVersion(1, 0))
+    .RequireAuthorization(policy => policy.RequireRole("Admin"));
+```
+
+The body is `{ "job": "UpdateGuilds" }` (`JobRunRequest`), the name matched ignoring case. A command that succeeded
+answers 204, one that failed its problem details (`RequestEndpointOptions.OnFailure`), a name the endpoint doesn't know
+404 `Jobs.UnknownJob` (its message lists the names, never the one sent) and no name 400 `Jobs.MissingJob`. The
+endpoint's OpenAPI description lists the jobs. A name added twice, or no job at all, is refused when the endpoint is
+mapped.
+
+### The service JSON: AddServiceJson
+
+```csharp
+services.AddServiceJson();                                                        // what every service reads and writes
+services.AddServiceJson(json => json.Converters.Add(new JsonStringEnumConverter())); // and what this one adds
+```
+
+The minimal-API endpoints' `JsonOptions`: camelCase names, read in any case; numbers also from strings and the named
+floating-point values (`"NaN"`, `"Infinity"`); trailing commas allowed. The hook runs after, on the same options.
+`ServiceJson.Configure(options)` sets the same on any other `JsonSerializerOptions` (a client's, a contract's).
+
 ### Idempotency keys
 
 Idempotency is the mediator's (`IIdempotentRequest`, see the Mediator package): it works however a request arrives.
@@ -241,6 +284,17 @@ Result<PlayerDto> player = await response.ToResultAsync<PlayerDto>(cancellationT
   `Http.UnreadableContent`.
 - A failure gives the errors in its problem details, or one `Http.<status>` error of the status's type when the body
   isn't problem details (an HTML page from a proxy, an empty body).
+
+`ToResultAsync` reads the body with the options given, else its own: `HttpResponseMessageExtensions.CreateJsonOptions()`
+returns a new copy of those (camelCase read in any case, numbers from strings, trailing commas, enums by name or
+number, an `ErrorType` this version doesn't know read as `Failure`), for a client that reads with options of its own
+to start from; a converter it inserts first wins over the enum converter:
+
+```csharp
+var json = HttpResponseMessageExtensions.CreateJsonOptions();
+json.Converters.Insert(0, new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower));   // this upstream's enum names
+var player = await response.ToResultAsync<PlayerDto>(json, cancellationToken);
+```
 
 The two directions live in two classes: `HttpResultExtensions` (`ToProblemDetails`, `Match`: a result to an HTTP
 response) and `HttpResponseMessageExtensions` (`ToResultAsync`: an HTTP response to a result). Neither clashes with
@@ -312,6 +366,19 @@ answered as above). A service's own handler for it (Oracle's `BadRequestExceptio
 
 It replaces `builder.Services.AddProblemDetails()` (it registers it); keep `app.UseExceptionHandler()`, or
 `app.UseServiceDefaults()`, which adds it.
+
+### Answering as the binder does: RequestErrors
+
+A parameter ASP.NET Core fails to bind is answered with a 400 naming it (`AddResultProblemDetails`). An endpoint filter
+that checks a value itself answers the same with `RequestErrors.InvalidParameter(name)`: a `Validation` error coded
+with the parameter's name, its message `The value of parameter "<name>" is not valid.`
+
+```csharp
+.AddEndpointFilter(static async (context, next) =>
+    Guid.TryParse(context.GetArgument<string?>(0), out _)
+        ? await next(context)
+        : Result.Failure(RequestErrors.InvalidParameter("warId")).ToProblemDetails())
+```
 
 ### Health endpoints
 
@@ -536,6 +603,32 @@ are checked. `RequireHttpsMetadata` is off unless set: the services reach Identi
 The optional `Action<JwtBearerOptions>` runs after, for events or claim mapping.
 `Microsoft.AspNetCore.Authentication.JwtBearer` comes with the package. It replaces Sandbox's `JwtOptions` and `ConfigureJwtOptions`
 (same section, same keys).
+
+### Calling a protected API as the service account
+
+A service calls another's protected API as its own account in Resrcify.Identity: a token from Identity's JSON
+`client_credentials` grant (`grant_type`, `principal` = the client id, `credential` = the secret).
+
+```json
+{ "ServiceAccount": { "TokenUrl": "http://identity-service:22000/api/connect/token", "ClientId": "resrcify.discord", "ClientSecret": "…" } }
+```
+
+```csharp
+services.AddServiceAccountTokens(configuration)          // the ServiceAccount section (another name as the second argument)
+    .AddResultResilience(ConfigureTokenResilience);      // the token request's own client
+services.AddHttpClient("previews", ConfigurePreviewsClient)
+    .AddResultResilience(ConfigurePreviewsResilience)
+    .AddServiceAccountToken();                           // after the resilience: each attempt carries a token
+```
+
+The section (`ServiceAccountOptions`) is validated when the host starts: `TokenUrl` an absolute http(s) URI,
+`ClientId` and `ClientSecret` set, `RenewBeforeExpiry` (a minute unless set) not negative. A token is kept until
+`RenewBeforeExpiry` before it expires (its `expires_in`, counted from when it was asked for, on the container's
+`TimeProvider`), asked for once however many calls need it at the same moment, and not kept when the request failed
+(the next call asks again). A 401 from the service called forgets the token, so the next call asks for a new one; the
+call itself is not retried. When Identity gives no token, the call isn't sent: it is answered with a 503 whose problem
+details carry `ServiceAccount.SignInFailed` (`ExternalFailure`), which `ToResultAsync` reads as that error. Neither the
+token nor the secret is logged; a failed request logs a warning with the client id and the error codes.
 
 ### API versioning and the OpenAPI documents
 

@@ -18,6 +18,9 @@ RabbitMQ in Testcontainers, and a host fixture that runs a service's `Program` i
   - [A Program with its own configuration builder](#a-program-with-its-own-configuration-builder)
   - [What the service logged: `Logs`, `RenderedLogs`](#what-the-service-logged-logs-renderedlogs)
   - [The message bus on the test harness: `UsesMessageBusTestHarness`](#the-message-bus-on-the-test-harness-usesmessagebustestharness)
+- [Holding a service's jobs: `PauseCommandJob`, `JobRuns`](#holding-a-services-jobs-pausecommandjob-jobruns)
+- [Signing requests in: `AddTestAuthentication`](#signing-requests-in-addtestauthentication)
+- [The mediator's requests: `RecordHandledRequests`, `ThrowFor`](#the-mediators-requests-recordhandledrequests-throwfor)
 - [Waiting for what a test expects: `Waiting/`](#waiting-for-what-a-test-expects-waiting)
 - [Container fixtures](#container-fixtures)
   - [A production-like broker](#a-production-like-broker)
@@ -44,8 +47,16 @@ RabbitMQ in Testcontainers, and a host fixture that runs a service's `Program` i
   `Connection` and `WaitForExchangePublish`.
 - `ImageUnderTest`, `ImageAcquisition` (`Containers/`): another service's image in a system or end-to-end test, pulled
   fresh (or pinned by digest), and a `[tested against]` line saying exactly which build ran.
-- `HangGuard`, `AwaitableLog<T>`, `CallCounter` (`Waiting/`): waiting for a signal instead of a deadline, with one
-  limit that only catches a hang.
+- `HangGuard`, `AwaitableLog<T>`, `CallCounter`, `Gate` (`Waiting/`): waiting for a signal instead of a deadline,
+  with one limit that only catches a hang, and holding a call in flight until the test lets it go.
+- `PauseCommandJob<TCommand>()`, `PauseJob<TJob>()`, `JobRuns` (`Jobs/`): a service's scheduled jobs paused before its
+  scheduler starts, and one job run now with the test waiting until that run is over.
+- `AddTestAuthentication()`, `TestUser` (`Authentication/`): requests signed in from headers, as a user with the roles,
+  permissions and claims the test names.
+- `RecordHandledRequests(handled)`, `HandledRequests`, `ThrowFor<TRequest>(exception)` (`Requests/`): what the host's
+  mediator handled, awaitable, and a request made to throw as if its handler had.
+- `PostgresContainerFixture.DatabaseSettings()`, `RabbitMqContainerFixture.MessageBusSettings()`: the `Database:*` and
+  `MessageBus:*` settings for a host the test builds itself.
 - With Resrcify.SharedKernel.MessageBus.Testing (which this references): `PublishedEventListener`, a subscriber to
   the integration events a service publishes on a real broker.
 
@@ -110,6 +121,8 @@ after it in an `AggregateException` when tearing down failed too.
 | `MessageBus:Username`, `MessageBus:Password` | the broker's credentials (with RabbitMQ only) |
 | `Migrations:Run` | `true` (with PostgreSQL only) |
 
+`PostgresContainerFixture.DatabaseSettings()` (`CreateIsolatedDatabaseSettings()` for a database of its own) and
+`RabbitMqContainerFixture.MessageBusSettings()` give the same keys for a host a test builds itself.
 `ConfigureSettings` adds to them or changes them; the environment is `Development` (override `Environment`). They
 reach the host with `UseSetting`, so `Program` sees them in `builder.Configuration` while it registers its services
 (where `AddPostgresDbContext` binds `Database` and the services bind `MessageBus`), and as the last configuration
@@ -190,9 +203,8 @@ A failure in it tears down the host and everything started before it, like any f
 start failed earlier (the host's own start included). A job whose trigger fires as the scheduler starts may run once
 before the hook pauses it: give such a job a start delay if a test can't tolerate that run.
 
-There is no built-in "pause Quartz" switch: this package doesn't depend on Quartz (a service without jobs shouldn't
-ship it), and which jobs to hold differs per service (Sentinel keeps the outbox running). The hook is the three lines
-above.
+Pausing a job before the scheduler starts leaves no such run: `services.PauseCommandJob<TCommand>()` in
+`ConfigureTestServices` (see [Holding a service's jobs](#holding-a-services-jobs-pausecommandjob-jobruns)).
 
 ### A service without a database
 
@@ -300,6 +312,78 @@ builder.Services.AddPersistenceServices(configuration);
 `builder.Configuration` already has the same JSON files, environment variables and command line: pass it instead
 (`AddPersistenceServices(builder.Configuration)`) before moving such a service to this fixture.
 
+## Holding a service's jobs: `PauseCommandJob`, `JobRuns`
+
+A scheduled job that fires inside a test host changes the state under the test (and logs between its lines). Pause it
+before the scheduler starts, in `ConfigureTestServices`; its trigger stays, and the test runs it when it wants a run:
+
+```csharp
+protected override void ConfigureTestServices(IServiceCollection services)
+    => services
+        .PauseCommandJob<UpdateGuildsCommand>()           // the command job sending it, whichever overload scheduled it
+        .PauseCommandJob<CountGuildsCommand, Result<int>>()
+        .PauseJob<HeartbeatJob>();                        // a job class, under the key AddIntervalJob gives it
+
+// In a test: run it now, and wait until that run is over.
+var runs = await JobRuns.ListenToAsync(host.Services);
+await runs.RunCommandJobAsync<UpdateGuildsCommand>();
+```
+
+The pause runs as a hosted service added after the service's own, so after Quartz's, which starts the scheduler only
+once the application has started (Quartz's default): every time, before any trigger fires. The host fails to start when
+the scheduler started first (Quartz's `AwaitApplicationStarted` turned off) or has no such job (scheduled under another
+key, or not at all), instead of leaving it running silently. `JobRuns` triggers the job through the host's own
+scheduler (a paused job runs too) and waits until the run is completely over: until its trigger completes, after every
+job listener has run. A run that throws or is vetoed fails the wait with its reason; a command job whose command
+returned a failed `Result` has run, and what it did is read from the state or from the handled requests.
+
+## Signing requests in: `AddTestAuthentication`
+
+```csharp
+protected override void ConfigureTestServices(IServiceCollection services)
+    => services.AddTestAuthentication();   // options => options.PermissionClaimType = "permission", to match the service
+
+// In a test.
+var admin = host.CreateClient().SignedInAs(new TestUser("admin-1") { Roles = ["Admin"] });
+using var request = new HttpRequestMessage(HttpMethod.Post, "/api/battles/previews");
+request.SignedInAs(new TestUser("user-1") { Permissions = ["sandbox.battlepreview.run"], Claims = [new("scope", "identity")] });
+```
+
+The test scheme (`Test`) becomes the default for authenticating, challenging and forbidding, over the service's own:
+the service's endpoints, policies and `GetUserId` run as in production, with no identity provider. A request names its
+user in `X-Test-User` (the `NameIdentifier`, `sub` and `Name` claims); `X-Test-Role`, `X-Test-Permission` (claim type
+`permissions` unless set) and `X-Test-Claim` (`type=value`) add to it, each comma-separated or repeated. Without
+`X-Test-User` the request is anonymous, so the endpoint answers 401, and a user without what a policy needs gets 403.
+`TestUser` writes the headers, replacing a user written before.
+
+## The mediator's requests: `RecordHandledRequests`, `ThrowFor`
+
+```csharp
+public HandledRequests Handled { get; } = new();
+
+protected override void ConfigureTestServices(IServiceCollection services)
+    => services
+        .RecordHandledRequests(Handled)                   // outermost: recorded once the unit of work committed
+        .ThrowFor<GetLeaguesQuery>(new TimeoutException("The database didn't answer."));
+
+// In a test: the event's command finished, so its effect, or the lack of one, can be read.
+var renamed = await host.Handled.WaitForAsync<RenameGuildCommand>(command => command.GuildId == guildId);
+```
+
+`HandledRequests` holds every request the host's mediator handled, with its answer (or what it threw), in the order
+they finished. `WaitForAsync<TRequest>(match, count)` completes with the first `count` matching ones, at once if they
+finished already; only a hang ends it (`HangGuard`). With `HandledRequestsPosition.Innermost` the recorder sits right
+around the handler, inside the service's behaviors (its locks, its transaction): `WaitUntilEnteredAsync<TRequest>()`
+completes while a request is in its handler, and `StepsOf<TRequest>()` shows how requests of a type entered and left it
+(one at a time under a non-concurrent lock, or overlapping). Requests whose handler answers with a `ValueTask` are
+recorded too.
+
+`ThrowFor<TRequest>(exception)` (or a factory from the request) makes every request of that type throw in place of its
+handler, from inside the service's behaviors, so its unit of work, logging and exception handling meet the exception as
+they would a failing handler. Both go in `ConfigureTestServices`, after the service's own registrations: the
+container's first pipeline behavior is the outermost, its last the innermost (record innermost before `ThrowFor`, so
+the thrower stays the innermost).
+
 ## Waiting for what a test expects: `Waiting/`
 
 A test waits for its condition itself, never for a time: a correct but slow run (a loaded CI runner) then passes,
@@ -308,6 +392,10 @@ and a fast run doesn't wait for nothing.
 - **`AwaitableLog<T>`**: what a recorder or spy saw. `Add(entry)` records; `WaitForAsync(matches)` completes with the
   first matching entry, at once if it is already there, or as soon as it is added. `Entries` lists them in order.
 - **`CallCounter`**: calls a stand-in received. `Increment()` counts one; `ReachedAsync(n)` completes once `n` were made.
+- **`Gate`**: a call held in flight. A stand-in calls `PassAsync(ct)` at the point to hold (a delegating handler in
+  front of the upstream); the test calls `Hold()` (every call from now on) or `HoldNext()` (only the next one),
+  `WaitUntilHeldAsync()` for a call to get there, acts while it is held (a second request while the first holds its
+  lock), then `Release()`. While nothing is held `PassAsync` returns at once.
 - **`HangGuard`**: the only limit. `AwaitAsync(signal, "what it waits for", diagnostics)` awaits a signal and fails
   with a `TimeoutException` naming what it waited for (and the diagnostics: a container's log, the last state seen)
   only after `HangGuard.Limit`, 10 minutes, far beyond any correct run. `UntilAsync(holds, …)` checks state every
@@ -332,7 +420,10 @@ itself passes `limit: TimeSpan.Zero` (and `UntilAsync` `checkEvery: TimeSpan.Zer
 ## Container fixtures
 
 Use them on their own (`IClassFixture<PostgresContainerFixture>`) when a test needs a database but no host;
-`CreateIsolatedConnectionString()` gives each test class a database of its own. Set the database and credentials with
+`CreateIsolatedConnectionString()` gives each test class a database of its own, and `DatabaseSettings()` /
+`CreateIsolatedDatabaseSettings()` the same as `Database:*` settings for a host the test builds itself
+(`RabbitMqContainerFixture.MessageBusSettings()` for the broker, of a virtual host of its own when given its
+connection). Set the database and credentials with
 init properties (`new PostgresContainerFixture { Database = "ShardDb", Username = "ShardUser", Password = "..." }`,
 `new RabbitMqContainerFixture { Username = "messageUser", Password = "..." }`), or in a subclass' constructor when xUnit
 needs a type of its own (`public ShardPostgres() => Database = "ShardDb";`). Both default to the images production

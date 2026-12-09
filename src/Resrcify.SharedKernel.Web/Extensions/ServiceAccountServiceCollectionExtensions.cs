@@ -16,7 +16,7 @@ namespace Resrcify.SharedKernel.Web.Extensions;
 /// <code>
 /// services.AddServiceAccountTokens(configuration)             // the ServiceAccount section
 ///     .AddResultResilience(ConfigureResilience);              // the token request's own client
-/// services.AddHttpClient(SandboxService.PreviewsClient, ConfigureSandboxClient)
+/// services.AddHttpClient("previews", ConfigurePreviewsClient)
 ///     .AddResultResilience(ConfigurePreviewsResilience)
 ///     .AddServiceAccountToken();                              // inside the resilience pipeline: each attempt signed in
 /// </code>

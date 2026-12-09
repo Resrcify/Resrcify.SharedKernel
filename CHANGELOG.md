@@ -3,6 +3,55 @@
 All notable changes to the Resrcify.SharedKernel packages. Versions follow [Semantic Versioning](https://semver.org/);
 every package in the repository is released together under one version.
 
+## 5.3.0 (unreleased)
+
+### Added
+
+- **Helpers the services each kept a copy of, now shared.** Only added to: a service that uses none of them builds and
+  behaves as with 5.2.0, except that a migration on start-up now waits for a database that is still starting (below).
+  - **Web**: `MapJobRuns(pattern, jobs => jobs.Add<TCommand>("Name"))`, a POST endpoint (`{ "job": "Name" }`,
+    `JobRunRequest`) that sends a job's command now and answers 204, the command's problem details when it failed,
+    404 `Jobs.UnknownJob` for a name it doesn't know (the names listed, the one sent not echoed) and 400
+    `Jobs.MissingJob` for none; `RunnableJobs` also takes a command made from the request's services and a command
+    returning `Result<T>`. `AddServiceJson(configure)`: the endpoints' `JsonOptions` every service sets (camelCase read
+    in any case, numbers from strings and the named floating-point values, trailing commas), then the service's own
+    hook; `ServiceJson.Configure(options)` sets the same on any options. `HttpResponseMessageExtensions.CreateJsonOptions()`:
+    a new copy of the options `ToResultAsync` reads with, for a client to build on. `RequestErrors.InvalidParameter(name)`:
+    the error the binder answers a value that isn't valid with, for an endpoint filter that checks a value itself.
+    `AddServiceAccountTokens(configuration, sectionName = "ServiceAccount")` (or with an `Action<ServiceAccountOptions>`)
+    and `AddServiceAccountToken()` on a client: calls signed in as the service's own account in Resrcify.Identity
+    (JSON `client_credentials` grant; the token kept until `RenewBeforeExpiry` before it expires, asked for once at a
+    time, forgotten on a 401; no token answers the call with a 503 `ServiceAccount.SignInFailed`). New error codes
+    `ErrorCodes.Jobs.UnknownJob`, `ErrorCodes.Jobs.MissingJob` and `ErrorCodes.ServiceAccount.SignInFailed` (Results).
+  - **UnitOfWork**: `OnSucceededAsync(context, response, cancellationToken)` on `CommandJob<TCommand, TResponse>` and
+    `AsyncCommandJob<TCommand, TResponse>`, called with the answer of a command that succeeded (an exception from it is
+    logged and thrown as a `JobExecutionException`). `IntervalJobSetup.CommandJobKeyFor<TCommand>()` and
+    `CommandJobKeyFor<TCommand, TResponse>()`: the key a command job is scheduled under, whichever overload scheduled
+    it. `AddMigrationsOnStartup` waits for a database that is still starting before it migrates: while opening a
+    connection fails with a transient database error (`DbException.IsTransient`: Npgsql's `57P03`, a refused
+    connection) it tries again every 2 s, up to 60 tries, on the `TimeProvider`; a non-transient failure, or the last
+    try, goes on to the migration as before.
+  - **MessageBus**: `ClockTokenBucketRateLimiter`, a token bucket refilled as a `TimeProvider` moves (the default
+    bucket's tokens per step, the waiting callers served oldest first), built by the new
+    `TokenBucketRateLimiterStrategy(TimeProvider)` constructor and `SharedRateLimiterStrategy.TokenBucket(perSecond,
+    burst, time)`; `TokenBucketRateLimiterStrategy.MinimumRefillStep` is public. Without a clock both build the
+    default bucket, as before.
+  - **IntegrationTesting**: `services.PauseCommandJob<TCommand>()` (also `<TCommand, TResponse>`, `PauseJob<TJob>()`,
+    `PauseJob(JobKey)`): the job paused before the host's scheduler starts, the start refused when the scheduler
+    started first or has no such job. `JobRuns` (`ListenToAsync(services)`, `RunCommandJobAsync<TCommand>()`,
+    `RunJobAsync<TJob>()`, `RunAsync(JobKey)`): one job run now through the host's scheduler, the wait over when its
+    trigger completes, a run that throws or is vetoed failing it. `PostgresContainerFixture.DatabaseSettings(database)`
+    and `CreateIsolatedDatabaseSettings()`, `RabbitMqContainerFixture.MessageBusSettings(connection)`: the `Database:*`
+    and `MessageBus:*` settings `ServiceHostFixture` writes, for a host a test builds itself. `AddTestAuthentication()`
+    with `TestUser` / `SignedInAs(user)`: requests signed in from `X-Test-User`, `X-Test-Role`, `X-Test-Permission`
+    and `X-Test-Claim`, the test scheme the default over the service's own. `RecordHandledRequests(handled, position)`
+    with `HandledRequests` (`All`, `WaitForAsync<TRequest>(match, count)`, `WaitUntilEnteredAsync<TRequest>()`,
+    `StepsOf<TRequest>()`): what the host's mediator handled, outermost or innermost, `ValueTask` handlers included.
+    `ThrowFor<TRequest>(exception)`: a request made to throw in place of its handler, inside the service's behaviors.
+    `Gate` (`Hold`, `HoldNext`, `WaitUntilHeldAsync`, `Release`, `PassAsync`): a call held in flight until the test
+    lets it go. The package now references `Resrcify.SharedKernel.UnitOfWork` (same version), for Quartz and the
+    command jobs' keys.
+
 ## 5.2.0 (unreleased)
 
 ### Added

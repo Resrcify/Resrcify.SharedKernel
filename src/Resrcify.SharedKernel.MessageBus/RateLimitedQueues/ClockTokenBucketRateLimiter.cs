@@ -28,7 +28,8 @@ namespace Resrcify.SharedKernel.MessageBus.RateLimitedQueues;
 /// lost, never saved up into a burst larger than the bucket's. Disposing it refuses every caller still waiting.
 /// </para>
 /// </remarks>
-public sealed class ClockTokenBucketRateLimiter : RateLimiter
+public sealed class ClockTokenBucketRateLimiter
+    : RateLimiter
 {
     /// <summary>The most tokens that may wait in line (the strategy's queue limit); a caller past it is refused.</summary>
     private const int QueueLimit = 100_000;
