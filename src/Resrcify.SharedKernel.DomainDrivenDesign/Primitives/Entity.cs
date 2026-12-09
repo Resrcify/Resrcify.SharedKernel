@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Resrcify.SharedKernel.DomainDrivenDesign.Primitives;
 
@@ -38,7 +39,7 @@ public abstract class Entity<TId>
             return false;
         if (obj is not Entity<TId> entity)
             return false;
-        return Id.Equals(entity.Id);
+        return EqualityComparer<TId>.Default.Equals(Id, entity.Id);
     }
 
     public bool Equals(
@@ -48,7 +49,7 @@ public abstract class Entity<TId>
             return false;
         if (other.GetType() != GetType())
             return false;
-        return Id.Equals(other.Id);
+        return EqualityComparer<TId>.Default.Equals(Id, other.Id);
     }
 
     public override string ToString()

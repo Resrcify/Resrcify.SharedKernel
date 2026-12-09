@@ -1,15 +1,18 @@
 using System.Linq;
 using System;
 using System.Collections.Generic;
+using Resrcify.SharedKernel.Abstractions.DomainDrivenDesign;
 
 namespace Resrcify.SharedKernel.DomainDrivenDesign.Primitives;
 
 public abstract class ValueObject
-    : IEquatable<ValueObject>
+    : IEquatable<ValueObject>,
+    IValueObject
 {
     public abstract IEnumerable<object> GetAtomicValues();
 
-    private bool ValuesAreEqual(
+    // Compares the atomic values of a value object of the same type. SingleValueObject compares its one value instead.
+    private protected virtual bool ValuesAreEqual(
         ValueObject other)
     {
         return GetAtomicValues()

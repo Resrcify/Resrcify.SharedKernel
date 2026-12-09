@@ -208,7 +208,7 @@ the context, and drop the `HasConversion` calls (keep the rest of each line):
 
 ```csharp
 public sealed class PlayerId
-    : ValueObject,
+    : SingleValueObject<PlayerId, string>,   // or ValueObject: the convention maps both
     ISingleValueObject<PlayerId, string>
 { ... }   // unchanged
 
@@ -238,7 +238,9 @@ service can see, and the tests prove it against the hand-written conversions (`S
   keys, value generation, comparers), so switching needs **no migration**;
 - **queries are the same**: the same SQL for `==`, `Equals`, `== null`, `Contains` over a list of value objects,
   owned and complex properties, navigations, ordering and `Include`, and the same rows;
-- **change tracking is the same**: an equal value object (another instance) is no change, another value is;
+- **change tracking is the same**: an equal value object (another instance) is no change, another value is (EF Core
+  compares every converted property through the value object's `Equals`: a `ValueObject` allocates for each
+  comparison, a `SingleValueObject` or a struct does not; see the DomainDrivenDesign README);
 - **reads are the same**: `FromPersisted`, by default `Create(value).Value`, so a stored value that no longer
   validates throws the same `InvalidOperationException` while the row is read.
 
@@ -246,7 +248,12 @@ A value object can read stored values its own way by implementing `public static
 (e.g. without validating); reads then differ from `Create(v).Value`, which is the point. Types that don't implement
 the interface are left alone, and a property's own `HasConversion` still wins (keep one that, say, stores `null` as
 `0`). Not covered: elements of a primitive collection (`PrimitiveCollection(...)`): keep their
-`ElementType(e => e.HasConversion(...))`. Value objects that are structs aren't picked up.
+`ElementType(e => e.HasConversion(...))`.
+
+A value object can be a `readonly record struct` implementing `ISingleValueObject` (when it should be one: the
+DomainDrivenDesign README's "Value objects as structs"). The convention converts it as it converts a class, and its
+`TSelf?` properties too (null stored as `NULL`): a struct key, foreign key and nullable property map to the same columns
+as the class did, so turning a class into a struct needs no migration (`SingleValueObjectConventionExtensionsStructTests`).
 
 **Compiled models** (`dotnet ef dbcontext optimize`, then `options.UseModel(AppDbContextModel.Instance)`) work with
 the convention, and `SingleValueObjectConventionExtensionsCompiledModelTests` proves it: it generates the compiled model

@@ -7,10 +7,11 @@ using Resrcify.SharedKernel.Results.Primitives;
 namespace Resrcify.SharedKernel.UnitOfWork.UnitTests.Models;
 
 // Value objects shaped like the services' (a Value, a private constructor, Create validating), opted in by the
-// interface alone.
+// interface alone. PlayerId and AllyCode derive SingleValueObject (equality from their Value), the others ValueObject:
+// the convention maps both the same way.
 
 internal sealed class PlayerId
-    : ValueObject,
+    : SingleValueObject<PlayerId, string>,
     ISingleValueObject<PlayerId, string>
 {
     public const int MaxLength = 20;
@@ -36,7 +37,7 @@ internal sealed class PlayerId
 }
 
 internal sealed class AllyCode
-    : ValueObject,
+    : SingleValueObject<AllyCode, long>,
     ISingleValueObject<AllyCode, long>
 {
     public long Value { get; }

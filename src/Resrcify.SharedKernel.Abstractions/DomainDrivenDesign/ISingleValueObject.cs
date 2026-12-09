@@ -10,10 +10,15 @@ namespace Resrcify.SharedKernel.Abstractions.DomainDrivenDesign;
 /// (<c>AddSingleValueObjectConversions</c> in <c>Resrcify.SharedKernel.UnitOfWork</c>) then maps every property of
 /// the type as <see cref="Value"/>, so no <c>HasConversion</c> line is written per property.
 /// </para>
+/// <para>
+/// The value object may be a class (deriving <c>ValueObject</c>) or a <c>readonly record struct</c>; the convention maps
+/// both, a struct's nullable properties (<c>TSelf?</c>) included.
+/// </para>
 /// </summary>
 /// <typeparam name="TSelf">The value object itself.</typeparam>
 /// <typeparam name="TValue">The type of the wrapped value, which is the type of the column.</typeparam>
 public interface ISingleValueObject<TSelf, TValue>
+    : IValueObject
     where TSelf : ISingleValueObject<TSelf, TValue>
 {
     /// <summary>The wrapped value, written to the database as it is.</summary>

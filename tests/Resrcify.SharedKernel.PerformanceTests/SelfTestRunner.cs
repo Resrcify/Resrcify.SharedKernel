@@ -18,6 +18,10 @@ internal static class SelfTestRunner
         AbstractionsBenchmarks.SelfTest();
         CachingBenchmarks.SelfTest();
         DomainDrivenDesignBenchmarks.SelfTest();
+        ValueObjectShapeBenchmarks<string>.SelfTest();
+        ValueObjectShapeBenchmarks<Guid>.SelfTest();
+        ValueObjectShapeBenchmarks<int>.SelfTest();
+        ValueObjectEqualityBenchmarks.SelfTest();
         ResultsBenchmarks.SelfTest();
         RepositoryBenchmarks.SelfTest();
         UnitOfWorkBenchmarks.SelfTest();
