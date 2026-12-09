@@ -48,12 +48,8 @@ public sealed class DependencyServiceHostFixture
 
     protected override void ConfigureSettings(IDictionary<string, string?> settings)
     {
-        var connection = new NpgsqlConnectionStringBuilder(Dependency.Container.GetConnectionString());
-        settings["Database:Host"] = Dependency.Host;
-        settings["Database:Port"] = Dependency.Port;
-        settings["Database:Database"] = connection.Database;
-        settings["Database:Username"] = connection.Username;
-        settings["Database:Password"] = connection.Password;
+        foreach (var (key, value) in Dependency.DatabaseSettings())
+            settings[key] = value;
         settings["Sample:Value"] = SampleValue;
     }
 

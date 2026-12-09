@@ -470,12 +470,8 @@ public abstract class ServiceHostFixture<TProgram>
         if (_postgres is null)
             return;
 
-        var connection = new NpgsqlConnectionStringBuilder(_postgres.Container.GetConnectionString());
-        _settings["Database:Host"] = _postgres.Host;
-        _settings["Database:Port"] = _postgres.Port;
-        _settings["Database:Database"] = connection.Database;
-        _settings["Database:Username"] = connection.Username;
-        _settings["Database:Password"] = connection.Password;
+        foreach (var (key, value) in _postgres.DatabaseSettings())
+            _settings[key] = value;
         _settings["Migrations:Run"] = "true";
     }
 
@@ -484,9 +480,7 @@ public abstract class ServiceHostFixture<TProgram>
         if (RabbitMq is null)
             return;
 
-        _settings["MessageBus:Host"] = RabbitMq.Host;
-        _settings["MessageBus:Port"] = RabbitMq.AmqpPort;
-        _settings["MessageBus:Username"] = RabbitMq.BrokerUsername;
-        _settings["MessageBus:Password"] = RabbitMq.BrokerPassword;
+        foreach (var (key, value) in RabbitMq.MessageBusSettings())
+            _settings[key] = value;
     }
 }
