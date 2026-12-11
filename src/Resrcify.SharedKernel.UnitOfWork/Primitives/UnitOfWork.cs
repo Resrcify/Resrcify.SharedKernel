@@ -364,7 +364,7 @@ public sealed class UnitOfWork<TDbContext> : IUnitOfWork
         SavedInside saved,
         CancellationToken cancellationToken)
     {
-        var written = saved.Entries;
+        var written = saved.Entries();
         saved.Dispose();
         before.UndoChangesSince(_context);
         // The operation's own save wrote the caller's pending changes too; rolled back, they are pending again.
@@ -379,7 +379,7 @@ public sealed class UnitOfWork<TDbContext> : IUnitOfWork
         SavedInside saved,
         CancellationToken cancellationToken)
     {
-        var written = saved.Entries;
+        var written = saved.Entries();
         saved.Dispose();
         DiscardPendingChanges();
         await PutBackAsTheDatabaseHasItAsync(written, cancellationToken);
@@ -569,7 +569,7 @@ public sealed class UnitOfWork<TDbContext> : IUnitOfWork
         }
 
         /// <summary>Each entity written, with the state it was saved in (first one wins: an insert stays an insert).</summary>
-        public List<KeyValuePair<object, EntityState>> Entries => [.. _entries];
+        public List<KeyValuePair<object, EntityState>> Entries() => [.. _entries];
 
         public void Dispose()
             => _changeTracker.StateChanged -= OnStateChanged;

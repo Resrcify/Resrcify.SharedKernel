@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -44,7 +45,7 @@ public sealed class ScatterGatherClientStandIn : IScatterGatherClient
     private readonly HashSet<Type> _silenced = [];
     private readonly Dictionary<int, Exception> _throwOnCall = [];
     private readonly Queue<Exception> _throwOnNextCalls = new();
-    private readonly List<ScatterGatherCall> _calls = [];
+    private ImmutableList<ScatterGatherCall> _calls = [];
     private readonly List<(int Count, TaskCompletionSource Reached)> _waitingSignals = [];
     private TaskCompletionSource? _released;
     private TaskCompletionSource _held = NewSignal();
@@ -70,7 +71,7 @@ public sealed class ScatterGatherClientStandIn : IScatterGatherClient
         get
         {
             lock (_gate)
-                return [.. _calls];
+                return _calls;
         }
     }
 
@@ -327,7 +328,7 @@ public sealed class ScatterGatherClientStandIn : IScatterGatherClient
         lock (_gate)
         {
             var number = _calls.Count;
-            _calls.Add(call);
+            _calls = _calls.Add(call);
             failure = FailureFor(number);
         }
 

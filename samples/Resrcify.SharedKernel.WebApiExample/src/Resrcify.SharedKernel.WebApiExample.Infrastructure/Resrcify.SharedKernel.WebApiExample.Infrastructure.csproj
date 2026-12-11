@@ -19,6 +19,6 @@
        references the Prometheus exporter (a prerelease, so no package's dependency) and its Serilog sinks. -->
   <ItemGroup>
     <PackageReference Include="OpenTelemetry.Exporter.Prometheus.AspNetCore" Version="1.21.0-beta.1" />
-    <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
+    <PackageReference Include="Serilog.Sinks.Console" Version="6.1.2" />
   </ItemGroup>
 </Project>
