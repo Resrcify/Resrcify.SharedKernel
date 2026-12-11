@@ -110,8 +110,8 @@ public sealed class IntegrationEventDispatcherTests
             var eventBus = publisher.Services.GetRequiredService<IEventBus>();
             using (publisher.Services.GetRequiredService<FakeOutboxMessage>().Handle(Guid.NewGuid()))
             {
-                await eventBus.PublishAsync(new PayoutRotated("shard-1", 1));
-                await eventBus.PublishAsync(new PayoutRotated("shard-2", 2));
+                await eventBus.PublishAsync(new PayoutRotated("shard-1", 1), TestContext.Current.CancellationToken);
+                await eventBus.PublishAsync(new PayoutRotated("shard-2", 2), TestContext.Current.CancellationToken);
             }
 
             await InMemoryServices.WaitUntilAsync(() => log.Handled.Count >= 2);
@@ -150,13 +150,19 @@ public sealed class IntegrationEventDispatcherTests
         using var otherShardInstance = await InMemoryServices.StartAsync(network, bus => bus.WithServiceName(shard));
         using var sentinelInstance = await InMemoryServices.StartAsync(network, bus => bus.WithServiceName(sentinel));
 
-        await shardInstance.Services.GetRequiredService<IEventBus>().PublishAsync(new PayoutRotated("shard-1", 1));
+        await shardInstance.Services.GetRequiredService<IEventBus>().PublishAsync(
+            new PayoutRotated("shard-1", 1),
+            TestContext.Current.CancellationToken);
         await InMemoryServices.WaitUntilAsync(() => log.Handled.Count == 1);
-        await otherShardInstance.Services.GetRequiredService<IEventBus>().PublishAsync(new PayoutRotated("shard-1", 2));
+        await otherShardInstance.Services.GetRequiredService<IEventBus>().PublishAsync(
+            new PayoutRotated("shard-1", 2),
+            TestContext.Current.CancellationToken);
         await InMemoryServices.WaitUntilAsync(() => log.Handled.Count == 2);
         metrics.Count($"messagebus.events.name_clashes event=PayoutRotated publishers={shard},{sentinel}").ShouldBe(0);
 
-        await sentinelInstance.Services.GetRequiredService<IEventBus>().PublishAsync(new PayoutRotated("guild-1", 3));
+        await sentinelInstance.Services.GetRequiredService<IEventBus>().PublishAsync(
+            new PayoutRotated("guild-1", 3),
+            TestContext.Current.CancellationToken);
         await InMemoryServices.WaitUntilAsync(() => log.Handled.Count == 3);
 
         metrics.Count($"messagebus.events.name_clashes event=PayoutRotated publishers={shard},{sentinel}").ShouldBe(1);
@@ -172,7 +178,9 @@ public sealed class IntegrationEventDispatcherTests
             log.Answers.Enqueue(Result.Failure(Error.ExternalFailure("Discord.Unavailable", "Down.")));
             log.Answers.Enqueue(Result.Failure(Error.Timeout("Discord.Timeout", "Slow.")));
 
-            await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(new ScriptedEvent("e1"));
+            await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(
+                new ScriptedEvent("e1"),
+                TestContext.Current.CancellationToken);
             await InMemoryServices.WaitUntilAsync(() => !log.Handled.IsEmpty);
 
             log.Attempts.ShouldBe(3);
@@ -192,7 +200,9 @@ public sealed class IntegrationEventDispatcherTests
             log.Throws.Enqueue(new InvalidOperationException("the handler's bug"));
             log.Throws.Enqueue(new TransientFailureException([Error.ExternalFailure("SwgohApi.Unreachable", "Down.")]));
 
-            await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(new ScriptedEvent("e1"));
+            await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(
+                new ScriptedEvent("e1"),
+                TestContext.Current.CancellationToken);
             await InMemoryServices.WaitUntilAsync(() => !log.Handled.IsEmpty);
 
             log.Attempts.ShouldBe(3);
@@ -215,9 +225,11 @@ public sealed class IntegrationEventDispatcherTests
         {
             log.Answers.Enqueue(Result.Failure(Error.NotFound("Shard.NotFound", "No such shard.")));
 
-            await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(new ScriptedEvent("e1"));
+            await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(
+                new ScriptedEvent("e1"),
+                TestContext.Current.CancellationToken);
             await InMemoryServices.WaitUntilAsync(() => metrics.Count("messagebus.events.handled event=ScriptedEvent outcome=rejected") == 1);
-            await Task.Delay(TimeSpan.FromSeconds(1));
+            await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
 
             log.Attempts.ShouldBe(1);
             network.GetCount(errorQueue).ShouldBe(0);
@@ -234,9 +246,11 @@ public sealed class IntegrationEventDispatcherTests
             for (var i = 0; i < 5; i++)
                 log.Answers.Enqueue(Result.Failure(Error.Failure("Discord.Down", "Down.")));
 
-            await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(new ScriptedEvent("e1"));
+            await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(
+                new ScriptedEvent("e1"),
+                TestContext.Current.CancellationToken);
             await InMemoryServices.WaitUntilAsync(() => network.GetCount(errorQueue) == 1, TimeSpan.FromSeconds(15));
-            await Task.Delay(TimeSpan.FromSeconds(1));
+            await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
 
             log.Attempts.ShouldBe(5);   // tried in place, not redelivered on top
             log.Handled.ShouldBeEmpty();
@@ -250,7 +264,9 @@ public sealed class IntegrationEventDispatcherTests
         using (subscriber)
         using (publisher)
         {
-            await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(new RetriedEvent("e1"));
+            await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(
+                new RetriedEvent("e1"),
+                TestContext.Current.CancellationToken);
             await InMemoryServices.WaitUntilAsync(() => log.Attempts == 2);
             await InMemoryServices.WaitUntilAsync(() => log.ChangesSeenBySuccess > 0);
 
@@ -265,10 +281,12 @@ public sealed class IntegrationEventDispatcherTests
         using (subscriber)
         using (publisher)
         {
-            await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(new RetriedEvent("e1"));
+            await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(
+                new RetriedEvent("e1"),
+                TestContext.Current.CancellationToken);
             await InMemoryServices.WaitUntilAsync(() => log.Attempts == 2);
             await InMemoryServices.WaitUntilAsync(() => !log.SideEffects.IsEmpty);
-            await Task.Delay(TimeSpan.FromMilliseconds(500));
+            await Task.Delay(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken);
 
             log.SideEffects.Count.ShouldBe(1);   // 2: the failed try's went out with the next one's
         }
@@ -326,7 +344,9 @@ public sealed class IntegrationEventDispatcherTests
         for (var i = 0; i < 5; i++)
             log.Answers.Enqueue(Result.Failure(Error.Failure("Discord.Down", "Down.")));
 
-        await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(new ScriptedEvent("e1"));
+        await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(
+            new ScriptedEvent("e1"),
+            TestContext.Current.CancellationToken);
         await InMemoryServices.WaitUntilAsync(() => network.GetCount($"{queue}.error") == 1);
 
         log.Attempts.ShouldBe(2);

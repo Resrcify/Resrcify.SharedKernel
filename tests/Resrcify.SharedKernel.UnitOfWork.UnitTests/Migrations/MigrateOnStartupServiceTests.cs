@@ -40,14 +40,14 @@ public sealed class MigrateOnStartupServiceTests : IAsyncDisposable
     [Fact]
     public async Task StartAsync_ShouldMigrate_BeforeAnyHostedServiceStarts()
     {
-        await _connection.OpenAsync();
+        await _connection.OpenAsync(TestContext.Current.CancellationToken);
         var probe = new HistoryProbe(_connection);
         using var host = BuildHost("true", probe);
 
-        await host.StartAsync();
+        await host.StartAsync(TestContext.Current.CancellationToken);
 
         probe.HistoryExistedAtStart.ShouldBe(true);
-        await host.StopAsync();
+        await host.StopAsync(TestContext.Current.CancellationToken);
     }
 
     [Theory]
@@ -57,20 +57,20 @@ public sealed class MigrateOnStartupServiceTests : IAsyncDisposable
     [InlineData("False")]
     public async Task StartAsync_ShouldNotMigrate_UnlessMigrationsRunIsTrue(string? run)
     {
-        await _connection.OpenAsync();
+        await _connection.OpenAsync(TestContext.Current.CancellationToken);
         var probe = new HistoryProbe(_connection);
         using var host = BuildHost(run, probe);
 
-        await host.StartAsync();
+        await host.StartAsync(TestContext.Current.CancellationToken);
 
         probe.HistoryExistedAtStart.ShouldBe(false);
-        await host.StopAsync();
+        await host.StopAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]
     public async Task StartAsync_ShouldFail_WhenMigrationsRunIsNotABoolean()
     {
-        await _connection.OpenAsync();
+        await _connection.OpenAsync(TestContext.Current.CancellationToken);
         using var host = BuildHost("yes", new HistoryProbe(_connection));
 
         var exception = await Should.ThrowAsync<InvalidOperationException>(() => host.StartAsync());
@@ -81,7 +81,7 @@ public sealed class MigrateOnStartupServiceTests : IAsyncDisposable
     [Fact]
     public async Task StartAsync_ShouldMigrateAgain_WhenAnotherInstanceCreatedTheDatabaseAtTheSameMoment()
     {
-        await _connection.OpenAsync();
+        await _connection.OpenAsync(TestContext.Current.CancellationToken);
         var probe = new HistoryProbe(_connection);
         var race = new LosingRace("42P04", losses: 2);
         using var host = BuildHost("true", probe, race);
@@ -96,13 +96,13 @@ public sealed class MigrateOnStartupServiceTests : IAsyncDisposable
         warnings[0].ShouldContain("try 1 of 5 failed, trying again in 200 ms");
         warnings[1].ShouldContain("try 2 of 5 failed, trying again in 400 ms");
         _logger.Entries.ShouldNotContain(entry => entry.Level >= LogLevel.Error);
-        await host.StopAsync();
+        await host.StopAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]
     public async Task StartAsync_ShouldFail_WhenItKeepsLosingTheRace()
     {
-        await _connection.OpenAsync();
+        await _connection.OpenAsync(TestContext.Current.CancellationToken);
         var race = new LosingRace("42P07", losses: int.MaxValue);
         using var host = BuildHost("true", new HistoryProbe(_connection), race);
 
@@ -117,7 +117,7 @@ public sealed class MigrateOnStartupServiceTests : IAsyncDisposable
     [Fact]
     public async Task StartAsync_ShouldFailAtOnce_WhenTheErrorIsNotACreationRace()
     {
-        await _connection.OpenAsync();
+        await _connection.OpenAsync(TestContext.Current.CancellationToken);
         var race = new LosingRace("42601", losses: int.MaxValue);
         using var host = BuildHost("true", new HistoryProbe(_connection), race);
 
@@ -132,7 +132,7 @@ public sealed class MigrateOnStartupServiceTests : IAsyncDisposable
     [Fact]
     public async Task StartAsync_ShouldWaitForADatabaseStillStarting_ThenMigrate()
     {
-        await _connection.OpenAsync();
+        await _connection.OpenAsync(TestContext.Current.CancellationToken);
         var probe = new HistoryProbe(_connection);
         var starting = new StartingDatabase(refusals: 3, () => DbExceptions.Transient("the database system is starting up"));
         using var host = BuildHost("true", probe, connections: starting);
@@ -145,29 +145,29 @@ public sealed class MigrateOnStartupServiceTests : IAsyncDisposable
             && message.Contains("trying every 2 s", StringComparison.Ordinal));
         Informations().ShouldContain(message => message.Contains("accepts connections (try 4)", StringComparison.Ordinal));
         Warnings().ShouldBeEmpty();
-        await host.StopAsync();
+        await host.StopAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]
     public async Task StartAsync_ShouldNotWait_WhenConnectingFailsForAnotherReason()
     {
-        await _connection.OpenAsync();
+        await _connection.OpenAsync(TestContext.Current.CancellationToken);
         var probe = new HistoryProbe(_connection);
         var refused = new StartingDatabase(refusals: 1, () => DbExceptions.WithSqlState("28P01"));
         using var host = BuildHost("true", probe, connections: refused);
 
-        await host.StartAsync();
+        await host.StartAsync(TestContext.Current.CancellationToken);
 
         refused.Refusals.ShouldBe(1);
         probe.HistoryExistedAtStart.ShouldBe(true);
         Informations().ShouldNotContain(message => message.Contains("Waiting for", StringComparison.Ordinal));
-        await host.StopAsync();
+        await host.StopAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]
     public async Task StartAsync_ShouldMigrateAnyway_WhenTheDatabaseIsStillStartingAfterTheLastTry()
     {
-        await _connection.OpenAsync();
+        await _connection.OpenAsync(TestContext.Current.CancellationToken);
         var starting = new StartingDatabase(refusals: int.MaxValue, () => DbExceptions.Transient("still starting"));
         using var host = BuildHost("true", new HistoryProbe(_connection), connections: starting);
 

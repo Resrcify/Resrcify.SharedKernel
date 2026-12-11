@@ -59,12 +59,12 @@ public sealed class OutboxLanesHostTests
         (await first.NextAttemptAsync()).ShouldBe(time.GetUtcNow().UtcDateTime.AddSeconds(5));
 
         await using var second = await LaneHost.StartAsync(maxConcurrency: 8, seed: 0, database, time, publishFails: true);
-        await second.Services.GetRequiredService<OutboxWakeUp<TestDbContext>>().WakeAsync();
-        await Task.Delay(TimeSpan.FromMilliseconds(300));
+        await second.Services.GetRequiredService<OutboxWakeUp<TestDbContext>>().WakeAsync(TestContext.Current.CancellationToken);
+        await Task.Delay(TimeSpan.FromMilliseconds(300), TestContext.Current.CancellationToken);
         (await second.RetryCountAsync()).ShouldBe(1);
 
         time.Advance(TimeSpan.FromSeconds(5));
-        await second.Services.GetRequiredService<OutboxWakeUp<TestDbContext>>().WakeAsync();
+        await second.Services.GetRequiredService<OutboxWakeUp<TestDbContext>>().WakeAsync(TestContext.Current.CancellationToken);
         await second.WaitForTriesAsync(2);
         (await second.NextAttemptAsync()).ShouldBe(time.GetUtcNow().UtcDateTime.AddSeconds(10));
     }
@@ -104,7 +104,7 @@ public sealed class OutboxLanesHostTests
         await lanes.WaitForTriesAsync(2);
         var deadline = TimeProvider.System.GetUtcNow().AddSeconds(10);
         while (logs.Outbox().Count < 2 && TimeProvider.System.GetUtcNow() < deadline)
-            await Task.Delay(TimeSpan.FromMilliseconds(20));
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TestContext.Current.CancellationToken);
 
         var logged = logs.Outbox();
         logged.Count.ShouldBe(2);
@@ -140,13 +140,13 @@ public sealed class OutboxLanesHostTests
             var wait = (await lanes.NextAttemptAsync()).ShouldNotBeNull() - time.GetUtcNow().UtcDateTime;
             waits.Add((int)wait.TotalSeconds);
             time.Advance(wait);
-            await lanes.Services.GetRequiredService<OutboxWakeUp<TestDbContext>>().WakeAsync();
+            await lanes.Services.GetRequiredService<OutboxWakeUp<TestDbContext>>().WakeAsync(TestContext.Current.CancellationToken);
         }
         await lanes.WaitForTriesAsync(12);
         await lanes.WaitForGivenUpAsync();
         time.Advance(TimeSpan.FromHours(1));
-        await lanes.Services.GetRequiredService<OutboxWakeUp<TestDbContext>>().WakeAsync();
-        await Task.Delay(TimeSpan.FromMilliseconds(300));
+        await lanes.Services.GetRequiredService<OutboxWakeUp<TestDbContext>>().WakeAsync(TestContext.Current.CancellationToken);
+        await Task.Delay(TimeSpan.FromMilliseconds(300), TestContext.Current.CancellationToken);
 
         waits.ShouldBe([5, 10, 20, 40, 80, 160, 300, 300, 300, 300, 300]);
         lanes.Tries.ShouldBe(12);
@@ -164,7 +164,7 @@ public sealed class OutboxLanesHostTests
 
         await lanes.WaitForTriesAsync(3);
         await lanes.WaitForGivenUpAsync();
-        await Task.Delay(TimeSpan.FromMilliseconds(300));
+        await Task.Delay(TimeSpan.FromMilliseconds(300), TestContext.Current.CancellationToken);
 
         lanes.Tries.ShouldBe(3);
     }
@@ -183,7 +183,7 @@ public sealed class OutboxLanesHostTests
 
         await lanes.WaitForTriesAsync(6);
         await lanes.WaitForGivenUpAsync();
-        await Task.Delay(TimeSpan.FromMilliseconds(300));
+        await Task.Delay(TimeSpan.FromMilliseconds(300), TestContext.Current.CancellationToken);
 
         lanes.Tries.ShouldBe(6);
     }
@@ -194,7 +194,7 @@ public sealed class OutboxLanesHostTests
         await using var lanes = await LaneHost.StartAsync(maxConcurrency: 8);
         await lanes.SeedAsync(1, retryCount: 7);
 
-        await lanes.Services.GetRequiredService<OutboxWakeUp<TestDbContext>>().WakeAsync();
+        await lanes.Services.GetRequiredService<OutboxWakeUp<TestDbContext>>().WakeAsync(TestContext.Current.CancellationToken);
 
         await lanes.WaitForPublishedAsync(1);
     }
@@ -243,7 +243,7 @@ public sealed class OutboxLanesHostTests
         await using var lanes = await LaneHost.StartAsync(maxConcurrency: 8);
         await lanes.SeedAsync(1);
 
-        await lanes.Services.GetRequiredService<OutboxWakeUp<TestDbContext>>().WakeAsync();
+        await lanes.Services.GetRequiredService<OutboxWakeUp<TestDbContext>>().WakeAsync(TestContext.Current.CancellationToken);
 
         await lanes.WaitForPublishedAsync(1);
     }
@@ -254,7 +254,7 @@ public sealed class OutboxLanesHostTests
         await using var lanes = await LaneHost.StartAsync(maxConcurrency: 8);
         await lanes.SeedAsync(1);
 
-        await Task.Delay(TimeSpan.FromMilliseconds(300));
+        await Task.Delay(TimeSpan.FromMilliseconds(300), TestContext.Current.CancellationToken);
 
         lanes.Published.ShouldBe(0);
     }

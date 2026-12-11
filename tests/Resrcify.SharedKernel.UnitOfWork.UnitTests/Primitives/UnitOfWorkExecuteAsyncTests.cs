@@ -26,13 +26,12 @@ public sealed class UnitOfWorkExecuteAsyncTests : DbSetupBase
         var withdrawnFrom = await SavedAsync(400000001, "Alice");
         var depositedTo = await SavedAsync(400000002, "Bob");
 
-        var result = await UnitOfWork.ExecuteAsync(
-            _ =>
+        var result = await UnitOfWork.ExecuteAsync(_ =>
             {
                 withdrawnFrom.Rename("Alice-10");
                 DbContext.Persons.Add(new Person(SocialSecurityNumber.Create(400000003), "Carol"));
                 return Task.FromResult(Result.Failure(Error.Failure("Deposit.Failed", "The deposit failed.")));
-            });
+            }, TestContext.Current.CancellationToken);
 
         result.IsFailure.ShouldBeTrue();
         DbContext.Entry(withdrawnFrom).State.ShouldBe(EntityState.Unchanged);
@@ -40,7 +39,7 @@ public sealed class UnitOfWorkExecuteAsyncTests : DbSetupBase
         withdrawnFrom.GetDomainEvents().ShouldBeEmpty();
         DbContext.ChangeTracker.Entries<Person>().Select(entry => entry.Entity).ShouldBe([withdrawnFrom, depositedTo], ignoreOrder: true);
 
-        await UnitOfWork.CompleteAsync();
+        await UnitOfWork.CompleteAsync(TestContext.Current.CancellationToken);
         (await NamesInTheDatabaseAsync()).ShouldBe(["Alice", "Bob"]);
     }
 
@@ -70,12 +69,11 @@ public sealed class UnitOfWorkExecuteAsyncTests : DbSetupBase
         var addedBefore = new Person(SocialSecurityNumber.Create(400000022), "Frank");
         DbContext.Persons.Add(addedBefore);
 
-        await UnitOfWork.ExecuteAsync(
-            _ =>
+        await UnitOfWork.ExecuteAsync(_ =>
             {
                 pendingBefore.Rename("Erin3");
                 return Task.FromResult(Result.Failure(Error.Failure("Command.Failed", "The command failed.")));
-            });
+            }, TestContext.Current.CancellationToken);
 
         DbContext.Entry(addedBefore).State.ShouldBe(EntityState.Added);
         DbContext.Entry(pendingBefore).State.ShouldBe(EntityState.Modified);
@@ -87,12 +85,11 @@ public sealed class UnitOfWorkExecuteAsyncTests : DbSetupBase
     {
         var person = await SavedAsync(400000031, "Gina");
 
-        var result = await UnitOfWork.ExecuteAsync(
-            _ =>
+        var result = await UnitOfWork.ExecuteAsync(_ =>
             {
                 person.Rename("Gina2");
                 return Task.FromResult(Result.Success());
-            });
+            }, TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         DbContext.Entry(person).State.ShouldBe(EntityState.Modified);

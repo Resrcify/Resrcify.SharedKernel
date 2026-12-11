@@ -49,10 +49,10 @@ public abstract class ConventionalConfigurationTests : BaseArchitectureTest
     /// No class (but <c>Program</c>) has a constructor, of any visibility, with an <c>IConfiguration</c> parameter: a
     /// service takes the options it needs (<c>IOptions&lt;T&gt;</c>, bound and validated at registration) instead.
     /// </summary>
-    [SkippableFact]
+    [Fact]
     public virtual void Types_Should_NotTakeIConfigurationInAConstructor()
     {
-        Skip.If(LayerAssemblies.Count == 0);
+        Assert.SkipWhen(LayerAssemblies.Count == 0, "No layer assembly was found.");
 
         var failing = new List<string>();
         foreach (var (layer, assembly) in LayerAssemblies.OrderBy(pair => pair.Key, StringComparer.Ordinal))

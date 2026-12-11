@@ -66,9 +66,9 @@ public sealed class ServiceHostFixtureTests(
         using var fullClient = full.CreateClient();
         using var databaseOnlyClient = databaseOnly.CreateClient();
 
-        (await fullClient.GetStringAsync(new Uri("/database", UriKind.Relative)))
+        (await fullClient.GetStringAsync(new Uri("/database", UriKind.Relative), TestContext.Current.CancellationToken))
             .ShouldBe(FullServiceHostFixture.Database);
-        (await databaseOnlyClient.GetStringAsync(new Uri("/database", UriKind.Relative)))
+        (await databaseOnlyClient.GetStringAsync(new Uri("/database", UriKind.Relative), TestContext.Current.CancellationToken))
             .ShouldBe(databaseOnly.Settings["Database:Database"]);
     }
 
@@ -78,9 +78,9 @@ public sealed class ServiceHostFixtureTests(
         using var fullClient = full.CreateClient();
         using var databaseOnlyClient = databaseOnly.CreateClient();
 
-        (await fullClient.GetStringAsync(new Uri("/greeting", UriKind.Relative)))
+        (await fullClient.GetStringAsync(new Uri("/greeting", UriKind.Relative), TestContext.Current.CancellationToken))
             .ShouldBe(FullServiceHostFixture.Greeting);
-        (await databaseOnlyClient.GetStringAsync(new Uri("/greeting", UriKind.Relative)))
+        (await databaseOnlyClient.GetStringAsync(new Uri("/greeting", UriKind.Relative), TestContext.Current.CancellationToken))
             .ShouldBe("Hello from the service");
     }
 
@@ -91,9 +91,11 @@ public sealed class ServiceHostFixtureTests(
         databaseOnly.Network.ShouldBeNull();
 
         var postgresFromRabbitMq = await full.RabbitMq!.Container.ExecAsync(
-            ["getent", "hosts", FullServiceHostFixture.PostgresNetworkAlias]);
+            ["getent", "hosts", FullServiceHostFixture.PostgresNetworkAlias],
+            TestContext.Current.CancellationToken);
         var rabbitMqFromPostgres = await full.Postgres.Container.ExecAsync(
-            ["getent", "hosts", FullServiceHostFixture.RabbitMqNetworkAlias]);
+            ["getent", "hosts", FullServiceHostFixture.RabbitMqNetworkAlias],
+            TestContext.Current.CancellationToken);
 
         postgresFromRabbitMq.ExitCode.ShouldBe(0);
         rabbitMqFromPostgres.ExitCode.ShouldBe(0);

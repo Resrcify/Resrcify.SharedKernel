@@ -49,7 +49,8 @@ public sealed class ErrorQueueRedeliveryTests(BusFixture bus)
             redelivery => redelivery.LookInterval = TimeSpan.FromSeconds(10));
         await FailAsync(bus.RabbitMqConnection, queue, "p1");
 
-        var failed = (await shard.ErrorQueue.ListAsync()).Value.Messages.ShouldHaveSingleItem();
+        var failed = (await shard.ErrorQueue.ListAsync(
+            cancellationToken: TestContext.Current.CancellationToken)).Value.Messages.ShouldHaveSingleItem();
         failed.Headers["resrcify-dead-lettered-on"].ShouldBe(Start.ToString("O", CultureInfo.InvariantCulture));
         failed.Headers.ShouldNotContainKey("resrcify-redelivery-count");
 
@@ -89,7 +90,8 @@ public sealed class ErrorQueueRedeliveryTests(BusFixture bus)
 
         shard.Log.Attempts.ShouldBe(5);
         shard.Log.Handled.ShouldBeEmpty();
-        var stays = (await shard.ErrorQueue.ListAsync()).Value.Messages.ShouldHaveSingleItem();
+        var stays = (await shard.ErrorQueue.ListAsync(
+            cancellationToken: TestContext.Current.CancellationToken)).Value.Messages.ShouldHaveSingleItem();
         stays.Headers["resrcify-redelivery-count"].ShouldBe("4");
         stays.Headers.ShouldContainKey("resrcify-redelivered-on");
         stays.Error!.ShouldContain("Discord.Unavailable");

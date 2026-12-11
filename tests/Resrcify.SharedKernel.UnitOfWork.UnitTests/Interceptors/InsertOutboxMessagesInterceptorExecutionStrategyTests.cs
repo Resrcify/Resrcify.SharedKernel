@@ -39,14 +39,14 @@ public sealed class InsertOutboxMessagesInterceptorExecutionStrategyTests
         _context = new TestDbContext(options);
     }
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await _connection.OpenAsync();
         await _context.Database.EnsureCreatedAsync();
     }
 
-    public Task DisposeAsync()
-        => Task.CompletedTask;
+    public ValueTask DisposeAsync()
+        => ValueTask.CompletedTask;
 
     public void Dispose()
     {
@@ -79,7 +79,7 @@ public sealed class InsertOutboxMessagesInterceptorExecutionStrategyTests
         _context.Persons.Add(person);
 
         using var unitOfWork = new UnitOfWork<TestDbContext>(_context);
-        await unitOfWork.CompleteAsync();
+        await unitOfWork.CompleteAsync(TestContext.Current.CancellationToken);
 
         (await CountAsync<Person>()).ShouldBe(1);
         (await CountAsync<OutboxMessage>()).ShouldBe(1);
@@ -103,7 +103,7 @@ public sealed class InsertOutboxMessagesInterceptorExecutionStrategyTests
     {
         _context.Persons.Add(new Person(SocialSecurityNumber.Create(123456789)));
 
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         (await CountAsync<Person>()).ShouldBe(1);
     }

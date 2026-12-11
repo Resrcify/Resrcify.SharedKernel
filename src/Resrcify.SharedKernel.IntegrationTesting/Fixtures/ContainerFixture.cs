@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using DotNet.Testcontainers.Containers;
 using Xunit;
@@ -24,7 +25,7 @@ public abstract class ContainerFixture<TContainer>
     protected virtual Task OnStartedAsync()
         => Task.CompletedTask;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         Container = Build();
         await Container.StartAsync();
@@ -32,9 +33,10 @@ public abstract class ContainerFixture<TContainer>
     }
 
     /// <summary>Disposes the container; nothing when it was never built (<see cref="Build"/> threw).</summary>
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         if (Container is not null)
             await Container.DisposeAsync();
+        GC.SuppressFinalize(this);
     }
 }

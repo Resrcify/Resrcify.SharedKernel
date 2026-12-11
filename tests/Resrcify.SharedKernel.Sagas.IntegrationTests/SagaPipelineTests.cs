@@ -32,13 +32,13 @@ public sealed class SagaPipelineTests(PostgresFixture postgres)
 
     private SagaTestHost _host = null!;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         _host = await SagaTestHost.CreateAsync(postgres);
         await _host.StartAsync();
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
         => await _host.DisposeAsync();
 
     private DateTime Now => _host.Time.GetUtcNow().UtcDateTime;
@@ -222,7 +222,7 @@ public sealed class SagaPipelineTests(PostgresFixture postgres)
         var saga = await _host.WaitForSagaAsync(saga => saga.State == "Placed");
         await using (var scope = _host.Services.CreateAsyncScope())
             await scope.ServiceProvider.GetRequiredService<Resrcify.SharedKernel.Abstractions.Sagas.ISagaAdministration>()
-                .StopAsync(saga.Id, "kept");
+                .StopAsync(saga.Id, "kept", TestContext.Current.CancellationToken);
         _host.Time.Advance(new SagaOptions().RetainFinishedFor + TimeSpan.FromDays(1));
 
         await Monitor.RunRoundAsync(CancellationToken.None);
@@ -334,7 +334,7 @@ public sealed class SagaPipelineTests(PostgresFixture postgres)
         var locks = _host.Services.GetRequiredService<SagaInstanceLocks>();
 
         await _host.SendAsync(new HoldOrder(OrderId));
-        await hold.Entered.Task.WaitAsync(SagaTestHost.WaitLimit);
+        await hold.Entered.Task.WaitAsync(SagaTestHost.WaitLimit, TestContext.Current.CancellationToken);
         await _host.SendAsync(new PaymentReceived(OrderId, 40));
         // The payment waits for the held order (without the lock it would be handled now, and the hold's save conflict).
         await _host.WaitForAsync(_ => Task.FromResult(locks.Waiting), waiting => waiting == 1);
@@ -363,7 +363,7 @@ public sealed class SagaPipelineTests(PostgresFixture postgres)
         var locks = host.Services.GetRequiredService<SagaInstanceLocks>();
 
         await host.SendAsync(new HoldOrder(OrderId));
-        await hold.Entered.Task.WaitAsync(SagaTestHost.WaitLimit);
+        await hold.Entered.Task.WaitAsync(SagaTestHost.WaitLimit, TestContext.Current.CancellationToken);
         await host.SendAsync(new PaymentReceived(OrderId, 40));
         await host.WaitForAsync(_ => Task.FromResult(locks.Waiting), waiting => waiting == 1);
         hold.LetGo.SetResult();
@@ -457,15 +457,15 @@ public sealed class SagaPipelineTests(PostgresFixture postgres)
         var monitor = _host.Services.GetRequiredService<SagaMonitor<TestDbContext>>();
         var health = _host.Services.GetRequiredService<HealthCheckService>();
 
-        await monitor.RunRoundAsync(default);
+        await monitor.RunRoundAsync(TestContext.Current.CancellationToken);
         monitor.Census!.Instances.ShouldHaveSingleItem().ShouldBe(new SagaCensus.StateCount("order", "Placed", 1));
-        (await health.CheckHealthAsync()).Status.ShouldBe(HealthStatus.Healthy);
+        (await health.CheckHealthAsync(TestContext.Current.CancellationToken)).Status.ShouldBe(HealthStatus.Healthy);
 
         _host.Time.Advance(TimeSpan.FromHours(3));
-        await monitor.RunRoundAsync(default);
+        await monitor.RunRoundAsync(TestContext.Current.CancellationToken);
 
         monitor.Census.Stuck.Where(stuck => stuck.Count > 0).ShouldHaveSingleItem().ShouldBe(new SagaCensus.StuckCount("order", 1));
-        (await health.CheckHealthAsync()).Status.ShouldBe(HealthStatus.Degraded);
+        (await health.CheckHealthAsync(TestContext.Current.CancellationToken)).Status.ShouldBe(HealthStatus.Degraded);
     }
 
     [Fact]
@@ -478,7 +478,7 @@ public sealed class SagaPipelineTests(PostgresFixture postgres)
         var monitor = _host.Services.GetRequiredService<SagaMonitor<TestDbContext>>();
 
         _host.Time.Advance(TimeSpan.FromDays(31));
-        await monitor.RunRoundAsync(default);
+        await monitor.RunRoundAsync(TestContext.Current.CancellationToken);
 
         (await _host.ReadAsync(context => context.Sagas.CountAsync())).ShouldBe(0);
         (await _host.ReadAsync(context => context.Transitions.CountAsync())).ShouldBe(0);
@@ -491,7 +491,7 @@ public sealed class SagaPipelineTests(PostgresFixture postgres)
         await using (var scope = _host.Services.CreateAsyncScope())
         {
             scope.ServiceProvider.GetRequiredService<ISagaSender>().SendLocal(new OrderPlaced(OrderId, Now.AddHours(1)));
-            await scope.ServiceProvider.GetRequiredService<TestDbContext>().SaveChangesAsync();
+            await scope.ServiceProvider.GetRequiredService<TestDbContext>().SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await _host.DrainOutboxAsync();

@@ -38,7 +38,7 @@ public sealed class ClockRegistrationTests
         services.AddSingleton<TimeProvider>(new FakeTimeProvider(Start));
 
         await using var provider = services.BuildServiceProvider();
-        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler();
+        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler(TestContext.Current.CancellationToken);
 
         (await StartOf(scheduler, OutboxJobs.Process<TestDbContext>())).ShouldBe(Start.AddSeconds(60));
         (await StartOf(scheduler, OutboxJobs.Cleanup<TestDbContext>())).ShouldBe(Start.AddMinutes(5));

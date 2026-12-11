@@ -30,7 +30,9 @@ public sealed class ServiceHostFixtureHostStartedTests(
         fixture.TokenWasLive.ShouldBeTrue();
 
         using var client = fixture.CreateClient();
-        (await client.GetStringAsync(new Uri("/greeting", UriKind.Relative))).ShouldBe("Hello from the service");
+        (await client.GetStringAsync(
+            new Uri("/greeting", UriKind.Relative),
+            TestContext.Current.CancellationToken)).ShouldBe("Hello from the service");
         _ = fixture.Services;
 
         fixture.Runs.ShouldBe(1);
@@ -42,7 +44,7 @@ public sealed class ServiceHostFixtureHostStartedTests(
         await using var recording = new RecordingServiceHostFixture(RecordingServiceHostFixture.Failure.OnHostStarted);
         IAsyncLifetime lifetime = recording;
 
-        var thrown = await Should.ThrowAsync<InvalidOperationException>(lifetime.InitializeAsync);
+        var thrown = await Should.ThrowAsync<InvalidOperationException>(async () => await lifetime.InitializeAsync());
 
         thrown.Message.ShouldBe(RecordingServiceHostFixture.HostStartedFailure);
         recording.HostStartedRuns.ShouldBe(1);
@@ -50,7 +52,7 @@ public sealed class ServiceHostFixtureHostStartedTests(
         (await DockerResources.ContainerExistsAsync(recording.DependencyId.ShouldNotBeNull())).ShouldBeFalse();
         (await DockerResources.NetworkExistsAsync(recording.NetworkName.ShouldNotBeNull())).ShouldBeFalse();
 
-        await Should.NotThrowAsync(lifetime.DisposeAsync);
+        await Should.NotThrowAsync(async () => await lifetime.DisposeAsync());
         recording.Stopped.ShouldBe(["host", "last, container up", "first, container gone"]);
     }
 
@@ -60,7 +62,7 @@ public sealed class ServiceHostFixtureHostStartedTests(
         await using var recording = new RecordingServiceHostFixture(RecordingServiceHostFixture.Failure.HostStart);
         IAsyncLifetime lifetime = recording;
 
-        var thrown = await Should.ThrowAsync<InvalidOperationException>(lifetime.InitializeAsync);
+        var thrown = await Should.ThrowAsync<InvalidOperationException>(async () => await lifetime.InitializeAsync());
 
         thrown.Message.ShouldBe(RecordingServiceHostFixture.HostStartFailure);
         recording.HostStartedRuns.ShouldBe(0);
@@ -68,7 +70,7 @@ public sealed class ServiceHostFixtureHostStartedTests(
         (await DockerResources.ContainerExistsAsync(recording.DependencyId.ShouldNotBeNull())).ShouldBeFalse();
         (await DockerResources.NetworkExistsAsync(recording.NetworkName.ShouldNotBeNull())).ShouldBeFalse();
 
-        await Should.NotThrowAsync(lifetime.DisposeAsync);
+        await Should.NotThrowAsync(async () => await lifetime.DisposeAsync());
     }
 
     /// <summary>
@@ -82,7 +84,7 @@ public sealed class ServiceHostFixtureHostStartedTests(
         await using var recording = new RecordingServiceHostFixture(RecordingServiceHostFixture.Failure.HostStartSeenLate);
         IAsyncLifetime lifetime = recording;
 
-        var thrown = await Should.ThrowAsync<InvalidOperationException>(lifetime.InitializeAsync);
+        var thrown = await Should.ThrowAsync<InvalidOperationException>(async () => await lifetime.InitializeAsync());
 
         thrown.Message.ShouldBe(RecordingServiceHostFixture.HostStartFailure);
         recording.HostStartedRuns.ShouldBe(0);
@@ -90,6 +92,6 @@ public sealed class ServiceHostFixtureHostStartedTests(
         (await DockerResources.ContainerExistsAsync(recording.DependencyId.ShouldNotBeNull())).ShouldBeFalse();
         (await DockerResources.NetworkExistsAsync(recording.NetworkName.ShouldNotBeNull())).ShouldBeFalse();
 
-        await Should.NotThrowAsync(lifetime.DisposeAsync);
+        await Should.NotThrowAsync(async () => await lifetime.DisposeAsync());
     }
 }

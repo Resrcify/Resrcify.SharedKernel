@@ -33,11 +33,11 @@ public sealed class ReceiveOrderTests
 
         var turn = order.WaitForTurnAsync(3, CancellationToken.None);
         order.Admit(2);
-        await Task.Delay(50);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
         turn.IsCompleted.ShouldBeFalse();   // 1 is still out
 
         order.Admit(1);
-        await turn.WaitAsync(TimeSpan.FromSeconds(5));
+        await turn.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -61,11 +61,11 @@ public sealed class ReceiveOrderTests
         order.Admit(1);
 
         var turn = order.WaitForTurnAsync(3, CancellationToken.None);
-        await Task.Delay(50);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
 
         turn.IsCompleted.ShouldBeFalse();   // 2 hasn't been admitted: admitting 1 twice doesn't count for it
         order.Admit(2);
-        await turn.WaitAsync(TimeSpan.FromSeconds(5));
+        await turn.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -88,10 +88,10 @@ public sealed class ReceiveOrderTests
 
         var turn = order.WaitForTurnAsync(2, CancellationToken.None);   // 1 never comes
         clock.Advance(ReceiveOrder.LongestWait - TimeSpan.FromSeconds(1));
-        await Task.Delay(50);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
         turn.IsCompleted.ShouldBeFalse();
 
         clock.Advance(TimeSpan.FromSeconds(1));
-        await turn.WaitAsync(TimeSpan.FromSeconds(5));   // goes on rather than hold the queue up
+        await turn.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);   // goes on rather than hold the queue up
     }
 }

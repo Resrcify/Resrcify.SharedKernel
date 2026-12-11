@@ -55,7 +55,7 @@ public sealed class ClockTokenBucketRateLimiterTests
         Drain(bucket);
 
         // More than a step (0.5 s) of real time, a lower bound: a timer bucket would have refilled by then.
-        await Task.Delay(TimeSpan.FromSeconds(0.7));
+        await Task.Delay(TimeSpan.FromSeconds(0.7), TestContext.Current.CancellationToken);
 
         using var lease = bucket.AttemptAcquire();
         lease.IsAcquired.ShouldBeFalse("only the clock refills the bucket");
@@ -124,7 +124,7 @@ public sealed class ClockTokenBucketRateLimiterTests
         waiting.IsCompleted.ShouldBeFalse();
         clock.Advance(TimeSpan.FromMilliseconds(1));
 
-        using var lease = await waiting.WaitAsync(HangLimit);
+        using var lease = await waiting.WaitAsync(HangLimit, TestContext.Current.CancellationToken);
         lease.IsAcquired.ShouldBeTrue();
     }
 
@@ -138,7 +138,7 @@ public sealed class ClockTokenBucketRateLimiterTests
         var second = WaitForToken(bucket);
 
         clock.Advance(bucket.Step);
-        using var firstLease = await first.WaitAsync(HangLimit);
+        using var firstLease = await first.WaitAsync(HangLimit, TestContext.Current.CancellationToken);
 
         firstLease.IsAcquired.ShouldBeTrue();
         second.IsCompleted.ShouldBeFalse();
@@ -167,7 +167,7 @@ public sealed class ClockTokenBucketRateLimiterTests
 
         await bucket.DisposeAsync();
 
-        using var lease = await waiting.WaitAsync(HangLimit);
+        using var lease = await waiting.WaitAsync(HangLimit, TestContext.Current.CancellationToken);
         lease.IsAcquired.ShouldBeFalse();
     }
 

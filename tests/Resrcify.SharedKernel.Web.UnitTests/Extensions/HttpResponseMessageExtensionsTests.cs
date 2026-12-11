@@ -50,7 +50,7 @@ public class HttpResponseMessageExtensionsTests
         };
 
         //Act
-        var result = await message.ToResultAsync<string>();
+        var result = await message.ToResultAsync<string>(cancellationToken: TestContext.Current.CancellationToken);
 
         //Assert
         result.IsSuccess
@@ -87,7 +87,7 @@ public class HttpResponseMessageExtensionsTests
         var error = Error.Validation("useCurrentGp", "The value 'null' is not valid.");
 
         //Act
-        var result = await message.ToResultAsync<string>();
+        var result = await message.ToResultAsync<string>(cancellationToken: TestContext.Current.CancellationToken);
 
         //Assert
         result.IsFailure
@@ -129,7 +129,7 @@ public class HttpResponseMessageExtensionsTests
         };
 
         //Act
-        var result = await message.ToResultAsync<string>();
+        var result = await message.ToResultAsync<string>(cancellationToken: TestContext.Current.CancellationToken);
 
         //Assert
         result.IsFailure
@@ -177,7 +177,7 @@ public class HttpResponseMessageExtensionsTests
         };
 
         //Act
-        var result = await message.ToResultAsync<string>();
+        var result = await message.ToResultAsync<string>(cancellationToken: TestContext.Current.CancellationToken);
 
         //Assert
         result.IsFailure
@@ -208,7 +208,7 @@ public class HttpResponseMessageExtensionsTests
         };
 
         //Act
-        var result = await message.ToResultAsync();
+        var result = await message.ToResultAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         //Assert
         result.IsSuccess
@@ -242,7 +242,7 @@ public class HttpResponseMessageExtensionsTests
         var error = Error.Validation("useCurrentGp", "The value 'null' is not valid.");
 
         //Act
-        var result = await message.ToResultAsync();
+        var result = await message.ToResultAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         //Assert
         result.IsFailure
@@ -282,7 +282,7 @@ public class HttpResponseMessageExtensionsTests
         };
 
         //Act
-        var result = await message.ToResultAsync();
+        var result = await message.ToResultAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         //Assert
         result.IsFailure
@@ -325,7 +325,7 @@ public class HttpResponseMessageExtensionsTests
         };
 
         //Act
-        var result = await message.ToResultAsync();
+        var result = await message.ToResultAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         //Assert
         result.IsFailure
@@ -362,8 +362,8 @@ public class HttpResponseMessageExtensionsTests
         };
 
         //Act
-        var result = await message.ToResultAsync();
-        var typed = await typedMessage.ToResultAsync<string>();
+        var result = await message.ToResultAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var typed = await typedMessage.ToResultAsync<string>(cancellationToken: TestContext.Current.CancellationToken);
 
         //Assert
         result.Errors.ShouldHaveSingleItem().Code.ShouldBe("Http.502");
@@ -378,7 +378,7 @@ public class HttpResponseMessageExtensionsTests
         using var message = new HttpResponseMessage(HttpStatusCode.NoContent);
 
         //Act
-        var result = await message.ToResultAsync<string>();
+        var result = await message.ToResultAsync<string>(cancellationToken: TestContext.Current.CancellationToken);
 
         //Assert
         result.IsFailure.ShouldBeTrue();
@@ -396,7 +396,7 @@ public class HttpResponseMessageExtensionsTests
         };
 
         //Act
-        var result = await message.ToResultAsync<string>();
+        var result = await message.ToResultAsync<string>(cancellationToken: TestContext.Current.CancellationToken);
 
         //Assert
         result.Errors.ShouldHaveSingleItem().Code.ShouldBe("Http.EmptyContent");
@@ -412,7 +412,7 @@ public class HttpResponseMessageExtensionsTests
         };
 
         //Act
-        var result = await message.ToResultAsync<string>();
+        var result = await message.ToResultAsync<string>(cancellationToken: TestContext.Current.CancellationToken);
 
         //Assert
         result.Errors.ShouldHaveSingleItem().Code.ShouldBe("Http.UnreadableContent");
@@ -428,7 +428,7 @@ public class HttpResponseMessageExtensionsTests
     {
         using var message = ProblemResponse(HttpStatusCode.NotFound, errors);
 
-        var result = await message.ToResultAsync<string>();
+        var result = await message.ToResultAsync<string>(cancellationToken: TestContext.Current.CancellationToken);
 
         result.Errors.ShouldHaveSingleItem().Code.ShouldBe("Http.404");
         result.Errors[0].Type.ShouldBe(ErrorType.NotFound);
@@ -441,7 +441,7 @@ public class HttpResponseMessageExtensionsTests
             HttpStatusCode.NotFound,
             "[null,{\"code\":\"\",\"message\":\"\",\"type\":0},{\"code\":\"Player.NotFound\",\"message\":\"No such player\",\"type\":\"NotFound\"}]");
 
-        var result = await message.ToResultAsync();
+        var result = await message.ToResultAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         result.Errors.ShouldHaveSingleItem().ShouldBe(Error.NotFound("Player.NotFound", "No such player"));
     }
@@ -451,7 +451,7 @@ public class HttpResponseMessageExtensionsTests
     {
         using var message = ProblemResponse(HttpStatusCode.BadRequest, "{\"Name\":null,\"Age\":[\"Too young\",null]}");
 
-        var result = await message.ToResultAsync<string>();
+        var result = await message.ToResultAsync<string>(cancellationToken: TestContext.Current.CancellationToken);
 
         result.Errors.ShouldHaveSingleItem().ShouldBe(Error.Validation("Age", "Too young"));
     }
@@ -469,7 +469,7 @@ public class HttpResponseMessageExtensionsTests
                 JsonSerializer.Serialize(problemDetails.ProblemDetails, _options), Encoding.UTF8, "application/json")
         };
 
-        var result = await message.ToResultAsync<string>(options);
+        var result = await message.ToResultAsync<string>(options, cancellationToken: TestContext.Current.CancellationToken);
 
         result.Errors.ShouldHaveSingleItem().ShouldBe(error);
     }

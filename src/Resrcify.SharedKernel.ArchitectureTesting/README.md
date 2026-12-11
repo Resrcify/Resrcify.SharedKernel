@@ -1,7 +1,8 @@
 # Resrcify.SharedKernel.ArchitectureTesting
 
 Architecture tests for a layered Clean Architecture service, ready to inherit. Subclass a base in the service's
-architecture-test project and xUnit runs its tests there; no rules to write.
+architecture-test project and xUnit v3 runs its tests there; no rules to write. The test project references
+`xunit.v3.mtp-off` (or `xunit.v3`), as this package is built on xUnit v3.
 
 ## What you get
 
@@ -40,9 +41,9 @@ public sealed class ConfigurationTests : ConventionalConfigurationTests;
 Every test is `virtual`; skip one the service deliberately breaks, with the reason:
 
 ```csharp
-[SkippableFact]
+[Fact]
 public override void Commands_Should_HaveCommandPostfix()
-    => Skip.If(true, "This service names its commands after the RPC.");
+    => Assert.Skip("This service names its commands after the RPC.");
 ```
 
 Add a layer, or move one to another tier, by overriding `LayerTiers`; add rules the tiers can't express with

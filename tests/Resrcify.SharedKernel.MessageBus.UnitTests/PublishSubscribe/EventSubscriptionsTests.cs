@@ -66,7 +66,9 @@ public sealed class EventSubscriptionsTests
         // The next release: the handler is gone, the subscription is removed with it.
         using var next = await InMemoryServices.StartAsync(network, bus => bus.WithInputQueue(queue).RemoveSubscription<PayoutRotated>());
         using var publisher = await InMemoryServices.StartAsync(network, _ => { });
-        await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(new PayoutRotated("shard-1", 1));
+        await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(
+            new PayoutRotated("shard-1", 1),
+            TestContext.Current.CancellationToken);
 
         network.GetSubscribers(nameof(PayoutRotated)).ShouldNotContain(queue);
         network.Count(queue).ShouldBe(0);

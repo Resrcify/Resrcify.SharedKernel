@@ -29,7 +29,7 @@ public sealed class ScatterGatherRequestHandlerTests
         var transport = new FakeScatterGatherTransport(key => new Pong("pong " + key));
         await using var provider = Build(transport);
 
-        var answered = await provider.GetRequiredService<ISender>().Send(new CountPongs(Items: 3));
+        var answered = await provider.GetRequiredService<ISender>().Send(new CountPongs(Items: 3), TestContext.Current.CancellationToken);
 
         answered.ShouldBe(3);
         transport.Sent.Keys.Order().ShouldBe(["0", "1", "2"]);
@@ -41,7 +41,7 @@ public sealed class ScatterGatherRequestHandlerTests
         var transport = new FakeScatterGatherTransport(key => new Pong("pong " + key));
         await using var provider = Build(transport);
 
-        var answered = await provider.GetRequiredService<ISender>().Send(new CountPongs(Items: 0));
+        var answered = await provider.GetRequiredService<ISender>().Send(new CountPongs(Items: 0), TestContext.Current.CancellationToken);
 
         answered.ShouldBe(0);
         transport.Sent.ShouldBeEmpty();
@@ -53,7 +53,9 @@ public sealed class ScatterGatherRequestHandlerTests
         var transport = new FakeScatterGatherTransport(key => new Pong("pong " + key));
         await using var provider = Build(transport);
 
-        var firstTwo = await provider.GetRequiredService<ISender>().Send(new FirstPongs(Items: 5, Wanted: 2));
+        var firstTwo = await provider.GetRequiredService<ISender>().Send(
+            new FirstPongs(Items: 5, Wanted: 2),
+            TestContext.Current.CancellationToken);
 
         firstTwo.ShouldBe(["pong 0", "pong 1"]);
         // The handler stopped after two: the rest were never waited for.

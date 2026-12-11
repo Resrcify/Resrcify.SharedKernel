@@ -33,12 +33,12 @@ public sealed class UpdateDeletableEntitiesInterceptorTests : DbSetupBase
     {
         // Arrange
         var entity = new Person(SocialSecurityNumber.Create(123456789), "John Doe");
-        await DbContext.Persons.AddAsync(entity);
-        await DbContext.SaveChangesAsync();
+        await DbContext.Persons.AddAsync(entity, TestContext.Current.CancellationToken);
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
         // Act
         _clock.Advance(TimeSpan.FromMinutes(10));
         DbContext.Persons.Remove(entity);
-        await DbContext.SaveChangesAsync();
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         //Assert
         entity.DeletedOnUtc
@@ -53,17 +53,17 @@ public sealed class UpdateDeletableEntitiesInterceptorTests : DbSetupBase
     {
         // Arrange
         var entity = new Person(SocialSecurityNumber.Create(123456789), "John Doe");
-        await DbContext.Persons.AddAsync(entity);
-        await DbContext.SaveChangesAsync();
+        await DbContext.Persons.AddAsync(entity, TestContext.Current.CancellationToken);
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Act
         _clock.Advance(TimeSpan.FromMinutes(10));
         DbContext.Persons.Remove(entity);
-        await DbContext.SaveChangesAsync();
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         //Assert
         var foundEntity = await DbContext.Persons
-            .FirstOrDefaultAsync(x => x.Id == entity.Id);
+            .FirstOrDefaultAsync(x => x.Id == entity.Id, cancellationToken: TestContext.Current.CancellationToken);
 
         foundEntity
             .ShouldNotBeNull();
@@ -83,8 +83,8 @@ public sealed class UpdateDeletableEntitiesInterceptorTests : DbSetupBase
         var entity = new Person(SocialSecurityNumber.Create(123456789), "John Doe");
 
         // Act
-        await DbContext.Persons.AddAsync(entity);
-        await DbContext.SaveChangesAsync();
+        await DbContext.Persons.AddAsync(entity, TestContext.Current.CancellationToken);
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert
         entity.DeletedOnUtc.ShouldBeNull();

@@ -36,7 +36,7 @@ public sealed class OutboxDispatchTests
 
     public OutboxDispatchTests(PostgresFixture pg) => _pg = pg;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         var collection = new ServiceCollection();
 
@@ -64,7 +64,7 @@ public sealed class OutboxDispatchTests
         await ctx.Database.EnsureCreatedAsync();
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         await using (var scope = _services.CreateAsyncScope())
         {
@@ -85,12 +85,14 @@ public sealed class OutboxDispatchTests
             var ctx = seedScope.ServiceProvider.GetRequiredService<TestDbContext>();
             var aggregate = new TestAggregate(aggregateId, "before");
             ctx.Aggregates.Add(aggregate);
-            await ctx.SaveChangesAsync();
+            await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
 
             ctx.ChangeTracker.Clear();
-            var loaded = await ctx.Aggregates.SingleAsync(x => x.Id == aggregateId);
+            var loaded = await ctx.Aggregates.SingleAsync(
+                x => x.Id == aggregateId,
+                cancellationToken: TestContext.Current.CancellationToken);
             loaded.ChangeName("after");
-            await ctx.SaveChangesAsync(); // interceptor writes outbox row
+            await ctx.SaveChangesAsync(TestContext.Current.CancellationToken); // interceptor writes outbox row
         }
 
         // Act — drive the outbox job exactly like Quartz would.
@@ -122,10 +124,10 @@ public sealed class OutboxDispatchTests
         await using var scope = _services.CreateAsyncScope();
         var ctx = scope.ServiceProvider.GetRequiredService<TestDbContext>();
 
-        (await ctx.Aggregates.AnyAsync(a => a.Id == aggregateId)).ShouldBeTrue();
+        (await ctx.Aggregates.AnyAsync(a => a.Id == aggregateId, cancellationToken: TestContext.Current.CancellationToken)).ShouldBeTrue();
 
         var message = await ctx.OutboxMessages.AsNoTracking()
-            .SingleAsync(m => m.Id == messageId);
+            .SingleAsync(m => m.Id == messageId, cancellationToken: TestContext.Current.CancellationToken);
         message.ProcessedOnUtc.ShouldNotBeNull();
         message.Error.ShouldBeNull();
     }
@@ -146,10 +148,10 @@ public sealed class OutboxDispatchTests
         await using var scope = _services.CreateAsyncScope();
         var ctx = scope.ServiceProvider.GetRequiredService<TestDbContext>();
 
-        (await ctx.Aggregates.AnyAsync(a => a.Id == aggregateId)).ShouldBeFalse();
+        (await ctx.Aggregates.AnyAsync(a => a.Id == aggregateId, cancellationToken: TestContext.Current.CancellationToken)).ShouldBeFalse();
 
         var message = await ctx.OutboxMessages.AsNoTracking()
-            .SingleAsync(m => m.Id == messageId);
+            .SingleAsync(m => m.Id == messageId, cancellationToken: TestContext.Current.CancellationToken);
         message.ProcessedOnUtc.ShouldBeNull();
         message.RetryCount.ShouldBe(1);
         message.Error.ShouldNotBeNull();
@@ -173,13 +175,17 @@ public sealed class OutboxDispatchTests
         await using var scope = _services.CreateAsyncScope();
         var ctx = scope.ServiceProvider.GetRequiredService<TestDbContext>();
 
-        (await ctx.Aggregates.AnyAsync(a => a.Id == committedAggregateId)).ShouldBeTrue();
-        (await ctx.Aggregates.AnyAsync(a => a.Id == rolledBackAggregateId)).ShouldBeFalse();
+        (await ctx.Aggregates.AnyAsync(
+            a => a.Id == committedAggregateId,
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldBeTrue();
+        (await ctx.Aggregates.AnyAsync(
+            a => a.Id == rolledBackAggregateId,
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldBeFalse();
 
         var committed = await ctx.OutboxMessages.AsNoTracking()
-            .SingleAsync(m => m.Id == committedMessageId);
+            .SingleAsync(m => m.Id == committedMessageId, cancellationToken: TestContext.Current.CancellationToken);
         var rolledBack = await ctx.OutboxMessages.AsNoTracking()
-            .SingleAsync(m => m.Id == rolledBackMessageId);
+            .SingleAsync(m => m.Id == rolledBackMessageId, cancellationToken: TestContext.Current.CancellationToken);
         committed.ProcessedOnUtc.ShouldNotBeNull();
         rolledBack.ProcessedOnUtc.ShouldBeNull();
         rolledBack.RetryCount.ShouldBe(1);
@@ -197,7 +203,7 @@ public sealed class OutboxDispatchTests
                 + "WHERE schemaname = {0} AND indexname = {1}",
                 TestDbContext.OutboxSchema,
                 "IX_OutboxMessages_Unprocessed")
-            .SingleOrDefaultAsync();
+            .SingleOrDefaultAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         indexDef.ShouldNotBeNull();
         indexDef.ShouldContain("ProcessedOnUtc");
@@ -217,7 +223,7 @@ public sealed class OutboxDispatchTests
                 "SELECT table_schema AS \"Value\" FROM information_schema.tables "
                 + "WHERE table_name = {0}",
                 "OutboxMessages")
-            .SingleOrDefaultAsync();
+            .SingleOrDefaultAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         schema.ShouldBe(TestDbContext.OutboxSchema);
     }
@@ -250,23 +256,23 @@ public sealed class OutboxDispatchTests
         await using (var scope = _services.CreateAsyncScope())
         {
             var ctx = scope.ServiceProvider.GetRequiredService<TestDbContext>();
-            await using var userTx = await ctx.Database.BeginTransactionAsync();
+            await using var userTx = await ctx.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
 
             ctx.Aggregates.Add(aggregate);
-            await ctx.SaveChangesAsync();
+            await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-            (await ctx.Aggregates.AsNoTracking().CountAsync()).ShouldBe(1);
-            (await ctx.OutboxMessages.AsNoTracking().CountAsync()).ShouldBe(1);
+            (await ctx.Aggregates.AsNoTracking().CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(1);
+            (await ctx.OutboxMessages.AsNoTracking().CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(1);
 
-            await userTx.RollbackAsync();
+            await userTx.RollbackAsync(TestContext.Current.CancellationToken);
         }
 
         // Assert — both rows vanish; interceptor honored the caller's rollback
         await using (var scope = _services.CreateAsyncScope())
         {
             var ctx = scope.ServiceProvider.GetRequiredService<TestDbContext>();
-            (await ctx.Aggregates.AsNoTracking().CountAsync()).ShouldBe(0);
-            (await ctx.OutboxMessages.AsNoTracking().CountAsync()).ShouldBe(0);
+            (await ctx.Aggregates.AsNoTracking().CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(0);
+            (await ctx.OutboxMessages.AsNoTracking().CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(0);
         }
     }
 
@@ -281,14 +287,14 @@ public sealed class OutboxDispatchTests
         {
             var ctx = scope.ServiceProvider.GetRequiredService<TestDbContext>();
             ctx.Aggregates.Add(seed);
-            await ctx.SaveChangesAsync();
+            await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using (var scope = _services.CreateAsyncScope())
         {
             var ctx = scope.ServiceProvider.GetRequiredService<TestDbContext>();
-            ctx.OutboxMessages.RemoveRange(await ctx.OutboxMessages.ToListAsync());
-            await ctx.SaveChangesAsync();
+            ctx.OutboxMessages.RemoveRange(await ctx.OutboxMessages.ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
+            await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         // Act — SaveChanges with a PK collision and no caller transaction
@@ -308,8 +314,8 @@ public sealed class OutboxDispatchTests
         await using (var scope = _services.CreateAsyncScope())
         {
             var ctx = scope.ServiceProvider.GetRequiredService<TestDbContext>();
-            (await ctx.OutboxMessages.AsNoTracking().CountAsync()).ShouldBe(0);
-            (await ctx.Aggregates.AsNoTracking().CountAsync()).ShouldBe(1);
+            (await ctx.OutboxMessages.AsNoTracking().CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(0);
+            (await ctx.Aggregates.AsNoTracking().CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(1);
         }
     }
 

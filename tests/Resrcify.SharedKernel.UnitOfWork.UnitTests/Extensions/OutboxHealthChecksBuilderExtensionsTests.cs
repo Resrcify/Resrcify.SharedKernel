@@ -103,8 +103,8 @@ public sealed class OutboxHealthChecksBuilderExtensionsTests
         builder.Services.AddDbContext<TestDbContext>(options => options.UseInMemoryDatabase(nameof(AddOutbox_ShouldLetTheHostStart_WithTheBareProcessingJob)));
         using var host = builder.Build();
 
-        await host.StartAsync();
-        await host.StopAsync();
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await host.StopAsync(TestContext.Current.CancellationToken);
 
         host.Services.GetServices<IHostedService>().OfType<OutboxBacklogMonitor<TestDbContext>>().ShouldHaveSingleItem();
     }

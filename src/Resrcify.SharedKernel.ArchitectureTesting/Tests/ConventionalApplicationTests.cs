@@ -45,9 +45,9 @@ namespace Resrcify.SharedKernel.ArchitectureTesting.Tests;
 /// Every test is <c>virtual</c>. Consumers can override and skip when they
 /// genuinely need to:
 /// <code>
-/// [SkippableFact]
+/// [Fact]
 /// public override void Commands_Should_HaveCommandPostfix()
-///     =&gt; Skip.If(true, "Reason here.");
+///     =&gt; Assert.Skip("Reason here.");
 /// </code>
 /// </summary>
 [SuppressMessage(
@@ -73,7 +73,7 @@ public abstract class ConventionalApplicationTests : BaseArchitectureTest
 
     // ─────────────────────────── Commands ───────────────────────────
 
-    [SkippableFact]
+    [Fact]
     public virtual void Commands_Should_HaveCommandPostfix()
     {
         SkipIfNoAssembly(Layer);
@@ -89,7 +89,7 @@ public abstract class ConventionalApplicationTests : BaseArchitectureTest
             .Evaluate();
     }
 
-    [SkippableFact]
+    [Fact]
     public virtual void Commands_Should_BeSealed()
     {
         SkipIfNoAssembly(Layer);
@@ -105,7 +105,7 @@ public abstract class ConventionalApplicationTests : BaseArchitectureTest
             .Evaluate();
     }
 
-    [SkippableFact]
+    [Fact]
     public virtual void Commands_Should_HaveResponsePostfix()
     {
         SkipIfNoAssembly(Layer);
@@ -123,7 +123,7 @@ public abstract class ConventionalApplicationTests : BaseArchitectureTest
 
     // ─────────────────────────── Queries ────────────────────────────
 
-    [SkippableFact]
+    [Fact]
     public virtual void Queries_Should_HaveQueryPostfix()
     {
         SkipIfNoAssembly(Layer);
@@ -139,7 +139,7 @@ public abstract class ConventionalApplicationTests : BaseArchitectureTest
             .Evaluate();
     }
 
-    [SkippableFact]
+    [Fact]
     public virtual void Queries_Should_BeSealed()
     {
         SkipIfNoAssembly(Layer);
@@ -155,7 +155,7 @@ public abstract class ConventionalApplicationTests : BaseArchitectureTest
             .Evaluate();
     }
 
-    [SkippableFact]
+    [Fact]
     public virtual void Queries_Should_HaveResponsePostfix()
     {
         SkipIfNoAssembly(Layer);
@@ -173,7 +173,7 @@ public abstract class ConventionalApplicationTests : BaseArchitectureTest
 
     // ─────────────────────── Command Handlers ───────────────────────
 
-    [SkippableFact]
+    [Fact]
     public virtual void CommandHandlers_Should_HaveCommandHandlerPostfix()
     {
         SkipIfNoAssembly(Layer);
@@ -191,7 +191,7 @@ public abstract class ConventionalApplicationTests : BaseArchitectureTest
             .Evaluate();
     }
 
-    [SkippableFact]
+    [Fact]
     public virtual void CommandHandlers_Should_BeSealed()
     {
         SkipIfNoAssembly(Layer);
@@ -209,7 +209,7 @@ public abstract class ConventionalApplicationTests : BaseArchitectureTest
             .Evaluate();
     }
 
-    [SkippableFact]
+    [Fact]
     public virtual void CommandHandlers_Should_ReturnTaskOfResult()
     {
         SkipIfNoAssembly(Layer);
@@ -229,7 +229,7 @@ public abstract class ConventionalApplicationTests : BaseArchitectureTest
 
     // ──────────────────────── Query Handlers ────────────────────────
 
-    [SkippableFact]
+    [Fact]
     public virtual void QueryHandlers_Should_HaveQueryHandlerPostfix()
     {
         SkipIfNoAssembly(Layer);
@@ -245,7 +245,7 @@ public abstract class ConventionalApplicationTests : BaseArchitectureTest
             .Evaluate();
     }
 
-    [SkippableFact]
+    [Fact]
     public virtual void QueryHandlers_Should_BeSealed()
     {
         SkipIfNoAssembly(Layer);
@@ -261,7 +261,7 @@ public abstract class ConventionalApplicationTests : BaseArchitectureTest
             .Evaluate();
     }
 
-    [SkippableFact]
+    [Fact]
     public virtual void QueryHandlers_Should_ReturnTaskOfResult()
     {
         SkipIfNoAssembly(Layer);
@@ -284,7 +284,7 @@ public abstract class ConventionalApplicationTests : BaseArchitectureTest
     // that don't differentiate. Filtering happens in C# (Linq) since
     // NetArchTest's chained And/Or operates on the same assertion target.
 
-    [SkippableFact]
+    [Fact]
     public virtual void Requests_Should_HaveRequestPostfix()
     {
         SkipIfNoAssembly(Layer);
@@ -297,7 +297,7 @@ public abstract class ConventionalApplicationTests : BaseArchitectureTest
         failing.ShouldBeEmpty();
     }
 
-    [SkippableFact]
+    [Fact]
     public virtual void Requests_Should_BeSealed()
     {
         SkipIfNoAssembly(Layer);
@@ -308,7 +308,7 @@ public abstract class ConventionalApplicationTests : BaseArchitectureTest
         failing.ShouldBeEmpty();
     }
 
-    [SkippableFact]
+    [Fact]
     public virtual void RequestHandlers_Should_HaveRequestHandlerPostfix()
     {
         SkipIfNoAssembly(Layer);
@@ -321,7 +321,7 @@ public abstract class ConventionalApplicationTests : BaseArchitectureTest
         failing.ShouldBeEmpty();
     }
 
-    [SkippableFact]
+    [Fact]
     public virtual void RequestHandlers_Should_BeSealed()
     {
         SkipIfNoAssembly(Layer);
@@ -332,7 +332,7 @@ public abstract class ConventionalApplicationTests : BaseArchitectureTest
         failing.ShouldBeEmpty();
     }
 
-    [SkippableFact]
+    [Fact]
     public virtual void RequestHandlers_Should_ReturnTaskOfResult()
     {
         SkipIfNoAssembly(Layer);
@@ -361,10 +361,10 @@ public abstract class ConventionalApplicationTests : BaseArchitectureTest
     /// (<see cref="Behaviors_Should_NotDependOnSenderOrMediator"/>). Every layer is checked, not only Application: a
     /// handler can live in Infrastructure (a scatter-gather request handler) or anywhere the mediator scans.
     /// </remarks>
-    [SkippableFact]
+    [Fact]
     public virtual void Handlers_Should_NotDependOnSenderOrMediator()
     {
-        Skip.If(LayerAssemblies.Count == 0);
+        Assert.SkipWhen(LayerAssemblies.Count == 0, "No layer assembly was found.");
 
         var failing = new List<string>();
         foreach (var (layer, assembly) in LayerAssemblies.OrderBy(pair => pair.Key, StringComparer.Ordinal))
@@ -397,10 +397,10 @@ public abstract class ConventionalApplicationTests : BaseArchitectureTest
     /// Integration event handlers and pipeline behaviors aren't request handlers, so they aren't checked; the same layer
     /// assemblies are.
     /// </remarks>
-    [SkippableFact]
+    [Fact]
     public virtual void Handlers_Should_NotDependOnOtherHandlers()
     {
-        Skip.If(LayerAssemblies.Count == 0);
+        Assert.SkipWhen(LayerAssemblies.Count == 0, "No layer assembly was found.");
 
         var failing = new List<string>();
         foreach (var (layer, assembly) in LayerAssemblies.OrderBy(pair => pair.Key, StringComparer.Ordinal))
@@ -421,10 +421,10 @@ public abstract class ConventionalApplicationTests : BaseArchitectureTest
     /// depend on <see cref="ISender"/>, <see cref="IMediator"/> or a request handler: it is a use case's logic, called by
     /// its handler and by orchestrators, and never sends. Every layer assembly is checked.
     /// </summary>
-    [SkippableFact]
+    [Fact]
     public virtual void FeatureSteps_Should_BeInternalSealed_AndNotDependOnSenderMediatorOrHandlers()
     {
-        Skip.If(LayerAssemblies.Count == 0);
+        Assert.SkipWhen(LayerAssemblies.Count == 0, "No layer assembly was found.");
 
         var failing = new List<string>();
         foreach (var (layer, assembly) in LayerAssemblies.OrderBy(pair => pair.Key, StringComparer.Ordinal))
@@ -452,7 +452,7 @@ public abstract class ConventionalApplicationTests : BaseArchitectureTest
     /// belong in the handler or a feature step (<see cref="IFeatureStep"/>), not the validator.
     /// </summary>
     /// <remarks><see cref="IPublisher"/> is allowed. Every layer assembly is checked.</remarks>
-    [SkippableFact]
+    [Fact]
     public virtual void Validators_Should_NotDependOnSenderOrMediator()
         => AssertNoSenderIn(PipelineParticipants.IsValidator);
 
@@ -464,13 +464,13 @@ public abstract class ConventionalApplicationTests : BaseArchitectureTest
     /// assemblies, so they aren't checked.
     /// </summary>
     /// <remarks><see cref="IPublisher"/> is allowed. Every layer assembly is checked.</remarks>
-    [SkippableFact]
+    [Fact]
     public virtual void Behaviors_Should_NotDependOnSenderOrMediator()
         => AssertNoSenderIn(PipelineParticipants.IsBehavior);
 
     private void AssertNoSenderIn(Func<Type, bool> participates)
     {
-        Skip.If(LayerAssemblies.Count == 0);
+        Assert.SkipWhen(LayerAssemblies.Count == 0, "No layer assembly was found.");
 
         var failing = new List<string>();
         foreach (var (layer, assembly) in LayerAssemblies.OrderBy(pair => pair.Key, StringComparer.Ordinal))

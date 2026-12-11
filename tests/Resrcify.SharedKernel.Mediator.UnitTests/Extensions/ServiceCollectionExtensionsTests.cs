@@ -160,7 +160,9 @@ public sealed class ServiceCollectionExtensionsTests
         await using var provider = services.BuildServiceProvider();
         await using var scope = provider.CreateAsyncScope();
 
-        var result = await scope.ServiceProvider.GetRequiredService<ISender>().Send(new ValidatedRequest(string.Empty));
+        var result = await scope.ServiceProvider.GetRequiredService<ISender>().Send(
+            new ValidatedRequest(string.Empty),
+            TestContext.Current.CancellationToken);
 
         result.IsFailure.ShouldBeTrue();
         result.Errors.ShouldHaveSingleItem().Code.ShouldBe(nameof(ValidatedRequest.Name));
@@ -254,9 +256,9 @@ public sealed class ServiceCollectionExtensionsTests
         await using var scope = provider.CreateAsyncScope();
         var sender = scope.ServiceProvider.GetRequiredService<ISender>();
 
-        var envelope = await sender.Send(new EnvelopeQuery("sent"));
-        var count = await sender.Send(new CountQuery());
-        var refused = await sender.Send(new EnvelopeQuery(string.Empty));
+        var envelope = await sender.Send(new EnvelopeQuery("sent"), TestContext.Current.CancellationToken);
+        var count = await sender.Send(new CountQuery(), TestContext.Current.CancellationToken);
+        var refused = await sender.Send(new EnvelopeQuery(string.Empty), TestContext.Current.CancellationToken);
 
         envelope.Value.Text.ShouldBe("sent, stamped");
         count.Value.ShouldBe(3);

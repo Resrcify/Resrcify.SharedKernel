@@ -45,8 +45,8 @@ public sealed class PostgresServiceCollectionExtensionsOutboxTests(PostgresFixtu
         await using var scope = provider.CreateAsyncScope();
         var shards = scope.ServiceProvider.GetRequiredService<TestDbContext>();
         var reports = scope.ServiceProvider.GetRequiredService<ReportDbContext>();
-        await shards.Database.EnsureCreatedAsync();
-        await reports.Database.EnsureCreatedAsync();
+        await shards.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
+        await reports.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
         try
         {
             // The report context's plain insert works under its retrying strategy: it no longer borrows the shard
@@ -54,9 +54,9 @@ public sealed class PostgresServiceCollectionExtensionsOutboxTests(PostgresFixtu
             var report = new Report(Guid.NewGuid());
             report.Publish();
             reports.Reports.Add(report);
-            await reports.SaveChangesAsync();
+            await reports.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-            (await reports.OutboxMessages.AsNoTracking().CountAsync()).ShouldBe(1);
+            (await reports.OutboxMessages.AsNoTracking().CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(1);
 
             // The shard context still inserts with ON CONFLICT (a direct save is refused under its strategy).
             var shard = new Shard(Guid.NewGuid(), "direct");
@@ -66,8 +66,8 @@ public sealed class PostgresServiceCollectionExtensionsOutboxTests(PostgresFixtu
         }
         finally
         {
-            await shards.Database.EnsureDeletedAsync();
-            await reports.Database.EnsureDeletedAsync();
+            await shards.Database.EnsureDeletedAsync(TestContext.Current.CancellationToken);
+            await reports.Database.EnsureDeletedAsync(TestContext.Current.CancellationToken);
         }
     }
 

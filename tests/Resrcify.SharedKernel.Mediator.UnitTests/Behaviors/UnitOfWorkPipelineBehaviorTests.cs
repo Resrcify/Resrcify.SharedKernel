@@ -35,7 +35,7 @@ public class UnitOfWorkPipelineBehaviorTests
     {
         // Arrange
         var result = Result.Success();
-        _next.Invoke().Returns(result);
+        _next.Invoke(CancellationToken.None).Returns(result);
 
         // Act
         var response = await _behavior.Handle(_command, _next, CancellationToken.None);
@@ -55,8 +55,7 @@ public class UnitOfWorkPipelineBehaviorTests
         // Arrange
         var result = Result.Failure(Error.NullValue);
         _next
-            .Invoke()
-            .Returns(result);
+            .Invoke(CancellationToken.None).Returns(result);
 
         // Act
         var response = await _behavior.Handle(_command, _next, CancellationToken.None);

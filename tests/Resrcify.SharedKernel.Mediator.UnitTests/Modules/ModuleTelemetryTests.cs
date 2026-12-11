@@ -24,8 +24,9 @@ namespace Resrcify.SharedKernel.Mediator.UnitTests.Modules;
 
 /// <summary>
 /// The module tag on a module's requests: on their span and duration, and as a logging scope around them. Listeners are
-/// process-wide, so each test looks only at its own request type.
+/// process-wide: the tests run alone (<see cref="MediatorTelemetryCollection"/>).
 /// </summary>
+[Collection(MediatorTelemetryCollection.Name)]
 [SuppressMessage(
     "Performance",
     "CA1515:Consider making public types internal",

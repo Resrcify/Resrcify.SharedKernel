@@ -33,10 +33,10 @@ public sealed class NonConcurrentPipelineBehaviorTests
     private ServiceProvider Provider
         => _services ?? throw new InvalidOperationException("Start the services first.");
 
-    public Task InitializeAsync()
-        => Task.CompletedTask;
+    public ValueTask InitializeAsync()
+        => ValueTask.CompletedTask;
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         if (_services is not null)
             await _services.DisposeAsync();
@@ -49,9 +49,9 @@ public sealed class NonConcurrentPipelineBehaviorTests
         var first = new RunJob("first", "shard-1");
         var second = new RunJob("second", "shard-1");
 
-        var firstSend = SendAsync(first);
+        var firstSend = SendAsync(first, TestContext.Current.CancellationToken);
         await first.Run.HasStarted;
-        var secondSend = SendAsync(second);
+        var secondSend = SendAsync(second, TestContext.Current.CancellationToken);
 
         second.Run.Started.ShouldBeFalse();
         secondSend.IsCompleted.ShouldBeFalse();
@@ -71,9 +71,9 @@ public sealed class NonConcurrentPipelineBehaviorTests
         var first = new RunJob("first", "shard-1");
         var second = new RunJob("second", "shard-2");
 
-        var firstSend = SendAsync(first);
+        var firstSend = SendAsync(first, TestContext.Current.CancellationToken);
         await first.Run.HasStarted;
-        var secondSend = SendAsync(second);
+        var secondSend = SendAsync(second, TestContext.Current.CancellationToken);
 
         await second.Run.HasStarted;
         firstSend.IsCompleted.ShouldBeFalse();
@@ -91,10 +91,10 @@ public sealed class NonConcurrentPipelineBehaviorTests
         var second = new RunOtherJob("second");
         var anotherType = new RunJob("another type", Key: null);
 
-        var firstSend = SendAsync(first);
+        var firstSend = SendAsync(first, TestContext.Current.CancellationToken);
         await first.Run.HasStarted;
-        var secondSend = SendAsync(second);
-        var anotherTypeSend = SendAsync(anotherType);
+        var secondSend = SendAsync(second, TestContext.Current.CancellationToken);
+        var anotherTypeSend = SendAsync(anotherType, TestContext.Current.CancellationToken);
 
         await anotherType.Run.HasStarted;   // another request type: side by side
         second.Run.Started.ShouldBeFalse(); // the same request type: waits
@@ -113,9 +113,9 @@ public sealed class NonConcurrentPipelineBehaviorTests
         var first = new RunJob("first", Key: null);
         var second = new RunJob("second", Key: string.Empty);
 
-        var firstSend = SendAsync(first);
+        var firstSend = SendAsync(first, TestContext.Current.CancellationToken);
         await first.Run.HasStarted;
-        var secondSend = SendAsync(second);
+        var secondSend = SendAsync(second, TestContext.Current.CancellationToken);
 
         second.Run.Started.ShouldBeFalse();
         first.Run.Finish();
@@ -134,7 +134,7 @@ public sealed class NonConcurrentPipelineBehaviorTests
         var third = new RunJob("third", "shard-1");
         using var cancellation = new CancellationTokenSource();
 
-        var firstSend = SendAsync(first);
+        var firstSend = SendAsync(first, TestContext.Current.CancellationToken);
         await first.Run.HasStarted;
         var cancelledSend = SendAsync(cancelled, cancellation.Token);
         await cancellation.CancelAsync();
@@ -144,7 +144,7 @@ public sealed class NonConcurrentPipelineBehaviorTests
         first.Run.Finish();
         await firstSend;
         third.Run.Finish();
-        (await SendAsync(third)).IsSuccess.ShouldBeTrue();
+        (await SendAsync(third, TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
         _journal.Entries.ShouldNotContain("cancelled started");
         Locks().Count.ShouldBe(0);
     }
@@ -156,9 +156,9 @@ public sealed class NonConcurrentPipelineBehaviorTests
         var first = new RunJob("first", "shard-1");
         var second = new RunJob("second", "shard-1");
 
-        var firstSend = SendAsync(first);
+        var firstSend = SendAsync(first, TestContext.Current.CancellationToken);
         await first.Run.HasStarted;
-        var secondSend = SendAsync(second);
+        var secondSend = SendAsync(second, TestContext.Current.CancellationToken);
         first.Run.Fail();
 
         await Should.ThrowAsync<InvalidOperationException>(() => firstSend);
@@ -183,9 +183,9 @@ public sealed class NonConcurrentPipelineBehaviorTests
         var first = new RunPlain("first");
         var second = new RunPlain("second");
 
-        var firstSend = SendAsync(first);
+        var firstSend = SendAsync(first, TestContext.Current.CancellationToken);
         await first.Run.HasStarted;
-        var secondSend = SendAsync(second);
+        var secondSend = SendAsync(second, TestContext.Current.CancellationToken);
 
         await second.Run.HasStarted;
         first.Run.Finish();
@@ -200,9 +200,9 @@ public sealed class NonConcurrentPipelineBehaviorTests
         var first = new RunJob("first", "shard-1");
         var second = new RunJob("second", "shard-1");
 
-        var firstSend = SendAsync(first);
+        var firstSend = SendAsync(first, TestContext.Current.CancellationToken);
         await first.Run.HasStarted;
-        var secondSend = SendAsync(second);
+        var secondSend = SendAsync(second, TestContext.Current.CancellationToken);
 
         second.Run.Started.ShouldBeFalse();
         first.Run.Finish();
@@ -221,9 +221,9 @@ public sealed class NonConcurrentPipelineBehaviorTests
         var first = new RunJob("first", "shard-1");
         var second = new RunJob("second", "shard-1");
 
-        var firstSend = SendAsync(first);
+        var firstSend = SendAsync(first, TestContext.Current.CancellationToken);
         await first.Run.HasStarted;
-        var secondSend = SendAsync(second);
+        var secondSend = SendAsync(second, TestContext.Current.CancellationToken);
 
         await second.Run.HasStarted;
         firstSend.IsCompleted.ShouldBeFalse();

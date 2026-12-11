@@ -38,7 +38,7 @@ public sealed class InMemoryBusTests
         using var host = await StartServiceAsync(new InMemNetwork(), responder: new Responder());
 
         var reply = await host.Services.GetRequiredService<IScatterGatherClient>()
-            .RequestAsync<Ping, Pong>(new Ping("hello"), Timeout);
+            .RequestAsync<Ping, Pong>(new Ping("hello"), Timeout, TestContext.Current.CancellationToken);
 
         reply.IsSuccess.ShouldBeTrue();
         reply.Value.ShouldBe(new Pong("pong hello"));
@@ -51,7 +51,7 @@ public sealed class InMemoryBusTests
         using var host = await StartServiceAsync(new InMemNetwork(), responder: new Responder { Answer = _ => noData });
 
         var reply = await host.Services.GetRequiredService<IScatterGatherClient>()
-            .RequestAsync<Ping, Pong>(new Ping("hello"), Timeout);
+            .RequestAsync<Ping, Pong>(new Ping("hello"), Timeout, TestContext.Current.CancellationToken);
 
         reply.Errors.ShouldBe([noData]);
     }
@@ -62,7 +62,7 @@ public sealed class InMemoryBusTests
         using var host = await StartServiceAsync(new InMemNetwork(), responder: null);
 
         var reply = await host.Services.GetRequiredService<IScatterGatherClient>()
-            .RequestAsync<Ping, Pong>(new Ping("hello"), TimeSpan.FromMilliseconds(300));
+            .RequestAsync<Ping, Pong>(new Ping("hello"), TimeSpan.FromMilliseconds(300), TestContext.Current.CancellationToken);
 
         reply.Errors.Single().Type.ShouldBe(ErrorType.Timeout);
     }
@@ -74,10 +74,10 @@ public sealed class InMemoryBusTests
         using var host = await StartServiceAsync(new InMemNetwork(), responder);
 
         var reply = await host.Services.GetRequiredService<IScatterGatherClient>()
-            .RequestAsync<Ping, Pong>(new Ping("slow"), TimeSpan.FromMilliseconds(500));
+            .RequestAsync<Ping, Pong>(new Ping("slow"), TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken);
 
         reply.Errors.Single().Type.ShouldBe(ErrorType.Timeout);
-        (await responder.Cancelled.Task.WaitAsync(Timeout)).ShouldBeTrue();
+        (await responder.Cancelled.Task.WaitAsync(Timeout, TestContext.Current.CancellationToken)).ShouldBeTrue();
     }
 
     [Fact]
@@ -90,7 +90,9 @@ public sealed class InMemoryBusTests
         using var discord = await StartServiceAsync(network, inputQueue: "discord", events: discordLog);
         using var publisher = await StartServiceAsync(network);
 
-        await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(new PlayerRenamedPublished("p1", "Han"));
+        await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(
+            new PlayerRenamedPublished("p1", "Han"),
+            TestContext.Current.CancellationToken);
 
         (await shardLog.WaitForAsync(1)).ShouldBe([new PlayerRenamed("p1", "Han")]);
         (await discordLog.WaitForAsync(1)).ShouldBe([new PlayerRenamed("p1", "Han")]);
@@ -107,10 +109,10 @@ public sealed class InMemoryBusTests
         var eventBus = publisher.Services.GetRequiredService<IEventBus>();
 
         for (var i = 0; i < 10; i++)
-            await eventBus.PublishAsync(new PlayerRenamedPublished($"p{i}", "Han"));
+            await eventBus.PublishAsync(new PlayerRenamedPublished($"p{i}", "Han"), TestContext.Current.CancellationToken);
 
         (await log.WaitForAsync(10)).Select(renamed => renamed.PlayerId).Distinct().Count().ShouldBe(10);
-        await Task.Delay(200);
+        await Task.Delay(200, TestContext.Current.CancellationToken);
         log.Received.Count.ShouldBe(10);
     }
 
@@ -124,10 +126,15 @@ public sealed class InMemoryBusTests
         using var host = await StartServiceAsync(network, inputQueue: "shard", events: log, responder: new Responder());
         using var publisher = await StartServiceAsync(network);
 
-        await host.Services.GetRequiredService<IScatterGatherClient>().RequestAsync<Ping, Pong>(new Ping("hello"), Timeout);
-        await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(new PlayerRenamedPublished("p1", "Han"));
+        await host.Services.GetRequiredService<IScatterGatherClient>().RequestAsync<Ping, Pong>(
+            new Ping("hello"),
+            Timeout,
+            TestContext.Current.CancellationToken);
+        await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(
+            new PlayerRenamedPublished("p1", "Han"),
+            TestContext.Current.CancellationToken);
         await log.WaitForAsync(1);
-        await Task.Delay(100);
+        await Task.Delay(100, TestContext.Current.CancellationToken);
 
         measurements.ShouldContain("messagebus.requests.handled outcome=success");
         measurements.ShouldContain("messagebus.scatter_gather.items outcome=answered");

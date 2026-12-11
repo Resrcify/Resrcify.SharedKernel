@@ -34,7 +34,7 @@ public sealed class ErrorQueueTests
     {
         await using var service = await FailingServiceAsync("e1");
 
-        var listed = await service.ErrorQueue.ListAsync();
+        var listed = await service.ErrorQueue.ListAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         listed.IsSuccess.ShouldBeTrue();
         listed.Value.Queue.ShouldBe(service.ErrorQueueName);
@@ -56,7 +56,8 @@ public sealed class ErrorQueueTests
             new TransientFailureException([Error.ExternalFailure("SwgohApi.Unreachable", "SwgohApi could not be reached.")]),
             "e1");
 
-        var failed = (await service.ErrorQueue.ListAsync()).Value.Messages.ShouldHaveSingleItem();
+        var failed = (await service.ErrorQueue.ListAsync(
+            cancellationToken: TestContext.Current.CancellationToken)).Value.Messages.ShouldHaveSingleItem();
 
         failed.Error!.ShouldContain("SwgohApi.Unreachable (ExternalFailure): SwgohApi could not be reached.");
     }
@@ -66,8 +67,8 @@ public sealed class ErrorQueueTests
     {
         await using var service = await FailingServiceAsync("e1", "e2", "e3");
 
-        var first = await service.ErrorQueue.ListAsync(max: 2);
-        var all = await service.ErrorQueue.ListAsync();
+        var first = await service.ErrorQueue.ListAsync(max: 2, cancellationToken: TestContext.Current.CancellationToken);
+        var all = await service.ErrorQueue.ListAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         first.Value.Count.ShouldBe(3);
         first.Value.Messages.Select(message => message.Text).ShouldBe([Json("e1"), Json("e2")]);
@@ -78,9 +79,9 @@ public sealed class ErrorQueueTests
     public async Task RetryAsync_ShouldHandleTheEventAgain_ResumingAtTheHandlerThatFailed()
     {
         await using var service = await FailingServiceAsync("e1");
-        var failed = (await service.ErrorQueue.ListAsync()).Value.Messages.Single();
+        var failed = (await service.ErrorQueue.ListAsync(cancellationToken: TestContext.Current.CancellationToken)).Value.Messages.Single();
 
-        var retried = await service.ErrorQueue.RetryAsync(failed.MessageId);
+        var retried = await service.ErrorQueue.RetryAsync(failed.MessageId, TestContext.Current.CancellationToken);
 
         retried.IsSuccess.ShouldBeTrue();
         await InMemoryServices.WaitUntilAsync(() => service.Log.Handled.Contains("e1"));
@@ -92,13 +93,13 @@ public sealed class ErrorQueueTests
     public async Task RetryAsync_ShouldPutTheEventBackInTheErrorQueue_WhenItFailsAgain()
     {
         await using var service = await FailingServiceAsync("e1");
-        var failed = (await service.ErrorQueue.ListAsync()).Value.Messages.Single();
+        var failed = (await service.ErrorQueue.ListAsync(cancellationToken: TestContext.Current.CancellationToken)).Value.Messages.Single();
         service.Log.Answers.Enqueue(Result.Failure(Error.Failure("Discord.StillDown", "Still down.")));
 
-        await service.ErrorQueue.RetryAsync(failed.MessageId);
+        await service.ErrorQueue.RetryAsync(failed.MessageId, TestContext.Current.CancellationToken);
 
         await InMemoryServices.WaitUntilAsync(() => service.Network.GetCount(service.ErrorQueueName) == 1);
-        var again = (await service.ErrorQueue.ListAsync()).Value.Messages.Single();
+        var again = (await service.ErrorQueue.ListAsync(cancellationToken: TestContext.Current.CancellationToken)).Value.Messages.Single();
         again.MessageId.ShouldBe(failed.MessageId);
         again.Error!.ShouldContain("Discord.StillDown");
         service.Log.FirstRuns.ShouldBe(1);
@@ -109,8 +110,8 @@ public sealed class ErrorQueueTests
     {
         await using var service = await FailingServiceAsync("e1", "e2");
 
-        var otherType = await service.ErrorQueue.RetryAllAsync("SomethingElse");
-        var scripted = await service.ErrorQueue.RetryAllAsync(nameof(ScriptedEvent));
+        var otherType = await service.ErrorQueue.RetryAllAsync("SomethingElse", TestContext.Current.CancellationToken);
+        var scripted = await service.ErrorQueue.RetryAllAsync(nameof(ScriptedEvent), TestContext.Current.CancellationToken);
 
         otherType.Value.ShouldBe(0);
         scripted.Value.ShouldBe(2);
@@ -122,12 +123,12 @@ public sealed class ErrorQueueTests
     public async Task DeleteAsync_ShouldRemoveThatMessageOnly()
     {
         await using var service = await FailingServiceAsync("e1", "e2");
-        var first = (await service.ErrorQueue.ListAsync()).Value.Messages[0];
+        var first = (await service.ErrorQueue.ListAsync(cancellationToken: TestContext.Current.CancellationToken)).Value.Messages[0];
 
-        var deleted = await service.ErrorQueue.DeleteAsync(first.MessageId);
+        var deleted = await service.ErrorQueue.DeleteAsync(first.MessageId, TestContext.Current.CancellationToken);
 
         deleted.IsSuccess.ShouldBeTrue();
-        var left = (await service.ErrorQueue.ListAsync()).Value;
+        var left = (await service.ErrorQueue.ListAsync(cancellationToken: TestContext.Current.CancellationToken)).Value;
         left.Count.ShouldBe(1);
         left.Messages.Single().Text.ShouldBe(Json("e2"));
     }
@@ -137,10 +138,10 @@ public sealed class ErrorQueueTests
     {
         await using var service = await FailingServiceAsync("e1", "e2");
 
-        var deleted = await service.ErrorQueue.DeleteAllAsync();
+        var deleted = await service.ErrorQueue.DeleteAllAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         deleted.Value.ShouldBe(2);
-        (await service.ErrorQueue.ListAsync()).Value.Count.ShouldBe(0);
+        (await service.ErrorQueue.ListAsync(cancellationToken: TestContext.Current.CancellationToken)).Value.Count.ShouldBe(0);
         service.Log.Handled.ShouldBeEmpty();
     }
 
@@ -149,8 +150,8 @@ public sealed class ErrorQueueTests
     {
         await using var service = await FailingServiceAsync("e1");
 
-        var deleted = await service.ErrorQueue.DeleteAsync("no-such-message");
-        var retried = await service.ErrorQueue.RetryAsync("no-such-message");
+        var deleted = await service.ErrorQueue.DeleteAsync("no-such-message", TestContext.Current.CancellationToken);
+        var retried = await service.ErrorQueue.RetryAsync("no-such-message", TestContext.Current.CancellationToken);
 
         deleted.Errors.ShouldHaveSingleItem().Code.ShouldBe("ErrorQueue.MessageNotFound");
         retried.Errors.ShouldHaveSingleItem().Type.ShouldBe(ErrorType.NotFound);
@@ -163,9 +164,13 @@ public sealed class ErrorQueueTests
         using var host = await InMemoryServices.StartAsync(new InMemNetwork(), _ => { });
         var errorQueue = host.Services.GetRequiredService<IErrorQueue>();
 
-        (await errorQueue.ListAsync()).Errors.ShouldHaveSingleItem().Code.ShouldBe("ErrorQueue.None");
-        (await errorQueue.RetryAllAsync()).Errors.ShouldHaveSingleItem().Code.ShouldBe("ErrorQueue.None");
-        (await errorQueue.DeleteAsync("id")).Errors.ShouldHaveSingleItem().Code.ShouldBe("ErrorQueue.None");
+        (await errorQueue.ListAsync(
+            cancellationToken: TestContext.Current.CancellationToken)).Errors.ShouldHaveSingleItem().Code.ShouldBe("ErrorQueue.None");
+        (await errorQueue.RetryAllAsync(
+            cancellationToken: TestContext.Current.CancellationToken)).Errors.ShouldHaveSingleItem().Code.ShouldBe("ErrorQueue.None");
+        (await errorQueue.DeleteAsync(
+            "id",
+            TestContext.Current.CancellationToken)).Errors.ShouldHaveSingleItem().Code.ShouldBe("ErrorQueue.None");
     }
 
     private static string Json(string id)

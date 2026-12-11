@@ -40,7 +40,7 @@ public class DistributedCachingServiceTests
         _mockCache.GetAsync(key, Arg.Any<CancellationToken>()).Returns(serializedData);
 
         // Act
-        var result = await _cachingService.GetAsync<Adress>(key);
+        var result = await _cachingService.GetAsync<Adress>(key, cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
         result?
@@ -70,7 +70,8 @@ public class DistributedCachingServiceTests
         await ((ICachingService)_cachingService).SetSlidingAsync(
             key,
             obj,
-            slidingExpiration: expiration);
+            slidingExpiration: expiration,
+            cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
         // Verify SetAsync was called once
@@ -97,7 +98,11 @@ public class DistributedCachingServiceTests
         _mockCache.WhenForAnyArgs(x => x.SetAsync(key, null!, null!, default))
             .Do(info => capturedOptions = info.Arg<DistributedCacheEntryOptions>());
 
-        await ((ICachingService)_cachingService).SetAsync(key, obj, absoluteExpiration);
+        await ((ICachingService)_cachingService).SetAsync(
+            key,
+            obj,
+            absoluteExpiration,
+            cancellationToken: TestContext.Current.CancellationToken);
 
         capturedOptions.ShouldNotBeNull();
         capturedOptions.AbsoluteExpiration.ShouldBe(absoluteExpiration);
@@ -116,7 +121,11 @@ public class DistributedCachingServiceTests
         _mockCache.WhenForAnyArgs(x => x.SetAsync(key, null!, null!, default))
             .Do(info => capturedOptions = info.Arg<DistributedCacheEntryOptions>());
 
-        await ((ICachingService)_cachingService).SetAsync(key, obj, absoluteExpiration);
+        await ((ICachingService)_cachingService).SetAsync(
+            key,
+            obj,
+            absoluteExpiration,
+            cancellationToken: TestContext.Current.CancellationToken);
 
         capturedOptions.ShouldNotBeNull();
         capturedOptions.AbsoluteExpiration.ShouldBe(absoluteExpiration);
@@ -134,7 +143,11 @@ public class DistributedCachingServiceTests
         _mockCache.WhenForAnyArgs(x => x.SetAsync(key, null!, null!, default))
             .Do(info => capturedOptions = info.Arg<DistributedCacheEntryOptions>());
 
-        await ((ICachingService)_cachingService).SetSlidingAsync(key, obj, slidingExpiration);
+        await ((ICachingService)_cachingService).SetSlidingAsync(
+            key,
+            obj,
+            slidingExpiration,
+            cancellationToken: TestContext.Current.CancellationToken);
 
         capturedOptions.ShouldNotBeNull();
         capturedOptions.SlidingExpiration.ShouldBe(slidingExpiration);
@@ -149,7 +162,7 @@ public class DistributedCachingServiceTests
         var key = "test-key";
 
         // Act
-        await _cachingService.RemoveAsync(key);
+        await _cachingService.RemoveAsync(key, TestContext.Current.CancellationToken);
 
         // Assert
         await _mockCache
@@ -175,7 +188,7 @@ public class DistributedCachingServiceTests
         _mockCache.GetAsync("key2", Arg.Any<CancellationToken>()).Returns(serializedData2);
 
         // Act
-        var results = await _cachingService.GetBulkAsync<Adress>(keys);
+        var results = await _cachingService.GetBulkAsync<Adress>(keys, cancellationToken: TestContext.Current.CancellationToken);
         var adressList = results.ToList();
 
         // Assert
@@ -198,7 +211,7 @@ public class DistributedCachingServiceTests
         _mockCache.GetAsync("key1", Arg.Any<CancellationToken>()).Returns(serializedData);
         _mockCache.GetAsync("key2", Arg.Any<CancellationToken>()).Returns((byte[]?)null);
 
-        var results = (await _cachingService.GetBulkAsync<Adress>(keys)).ToList();
+        var results = (await _cachingService.GetBulkAsync<Adress>(keys, cancellationToken: TestContext.Current.CancellationToken)).ToList();
 
         results.Count.ShouldBe(2);
         results[0].ShouldBe(expectedObject);
@@ -220,7 +233,7 @@ public class DistributedCachingServiceTests
                 .Returns(JsonSerializer.SerializeToUtf8Bytes(obj));
         }
 
-        var results = (await _cachingService.GetBulkAsync<Adress>(keys)).ToList();
+        var results = (await _cachingService.GetBulkAsync<Adress>(keys, cancellationToken: TestContext.Current.CancellationToken)).ToList();
 
         results.Count.ShouldBe(300);
         results.ShouldAllBe(result => result != null);
@@ -239,7 +252,11 @@ public class DistributedCachingServiceTests
         _mockCache.WhenForAnyArgs(x => x.SetAsync("for-key", null!, null!, default))
             .Do(info => capturedOptions = info.Arg<DistributedCacheEntryOptions>());
 
-        await ((ICachingService)_cachingService).SetForAsync("for-key", obj, TimeSpan.FromMinutes(5));
+        await ((ICachingService)_cachingService).SetForAsync(
+            "for-key",
+            obj,
+            TimeSpan.FromMinutes(5),
+            cancellationToken: TestContext.Current.CancellationToken);
 
         capturedOptions.ShouldNotBeNull();
         capturedOptions.AbsoluteExpirationRelativeToNow.ShouldBe(TimeSpan.FromMinutes(5));
@@ -264,7 +281,7 @@ public class DistributedCachingServiceTests
             serializerOptions: null,
             cancellationToken: CancellationToken.None));
 
-        await _mockCache.DidNotReceiveWithAnyArgs().SetAsync(default!, default!, default!, default);
+        await _mockCache.DidNotReceiveWithAnyArgs().SetAsync(default!, default!, default!, CancellationToken.None);
     }
 
     [Fact]
@@ -283,9 +300,13 @@ public class DistributedCachingServiceTests
     [Fact]
     public async Task SetForAsync_ShouldCache_ForTheLongestKept()
     {
-        await ((ICachingService)_cachingService).SetForAsync("for-key", new Adress("Test", 123), ICachingService.MaxLifetime);
+        await ((ICachingService)_cachingService).SetForAsync(
+            "for-key",
+            new Adress("Test", 123),
+            ICachingService.MaxLifetime,
+            cancellationToken: TestContext.Current.CancellationToken);
 
-        await _mockCache.ReceivedWithAnyArgs(1).SetAsync(default!, default!, default!, default);
+        await _mockCache.ReceivedWithAnyArgs(1).SetAsync(default!, default!, default!, CancellationToken.None);
     }
 
     [Theory]
@@ -298,7 +319,7 @@ public class DistributedCachingServiceTests
         await Should.ThrowAsync<ArgumentOutOfRangeException>(
             () => ((ICachingService)_cachingService).SetSlidingAsync("sliding-key", new Adress("Test", 123), window));
 
-        await _mockCache.DidNotReceiveWithAnyArgs().SetAsync(default!, default!, default!, default);
+        await _mockCache.DidNotReceiveWithAnyArgs().SetAsync(default!, default!, default!, CancellationToken.None);
     }
 
     [Fact]
@@ -312,7 +333,7 @@ public class DistributedCachingServiceTests
                 new Adress("Test", 123),
                 DateTimeOffset.UtcNow.AddDays(400)));
 
-        await _mockCache.DidNotReceiveWithAnyArgs().SetAsync(default!, default!, default!, default);
+        await _mockCache.DidNotReceiveWithAnyArgs().SetAsync(default!, default!, default!, CancellationToken.None);
     }
 
     [Fact]
@@ -335,7 +356,12 @@ public class DistributedCachingServiceTests
             .Do(info => capturedBytes = info.Arg<byte[]>());
 
         // Act
-        await ((ICachingService)_cachingService).SetForAsync("options-key", obj, TimeSpan.FromMinutes(5), options);
+        await ((ICachingService)_cachingService).SetForAsync(
+            "options-key",
+            obj,
+            TimeSpan.FromMinutes(5),
+            options,
+            TestContext.Current.CancellationToken);
 
         // Assert
         capturedBytes.ShouldBe(JsonSerializer.SerializeToUtf8Bytes(obj, options));
@@ -375,14 +401,17 @@ public class DistributedCachingServiceTests
         var cachingService = new DistributedCachingService(
             new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions())),
             TimeProvider.System);
-        (await cachingService.TryClaimForAsync("claim-key", TimeSpan.FromMinutes(5))).ShouldBeTrue();
-        (await cachingService.TryClaimForAsync("claim-key", TimeSpan.FromMinutes(5))).ShouldBeFalse();
+        (await cachingService.TryClaimForAsync("claim-key", TimeSpan.FromMinutes(5), TestContext.Current.CancellationToken)).ShouldBeTrue();
+        (await cachingService.TryClaimForAsync(
+            "claim-key",
+            TimeSpan.FromMinutes(5),
+            TestContext.Current.CancellationToken)).ShouldBeFalse();
 
         // Act
-        await cachingService.RemoveAsync("claim-key");
+        await cachingService.RemoveAsync("claim-key", TestContext.Current.CancellationToken);
 
         // Assert
-        (await cachingService.TryClaimForAsync("claim-key", TimeSpan.FromMinutes(5))).ShouldBeTrue();
+        (await cachingService.TryClaimForAsync("claim-key", TimeSpan.FromMinutes(5), TestContext.Current.CancellationToken)).ShouldBeTrue();
     }
 
     [Fact]
@@ -395,7 +424,7 @@ public class DistributedCachingServiceTests
             .Do(info => capturedOptions = info.Arg<DistributedCacheEntryOptions>());
 
         // Act
-        var claimed = await _cachingService.TryClaimForAsync("claim-key", TimeSpan.FromMinutes(5));
+        var claimed = await _cachingService.TryClaimForAsync("claim-key", TimeSpan.FromMinutes(5), TestContext.Current.CancellationToken);
 
         // Assert
         claimed.ShouldBeTrue();

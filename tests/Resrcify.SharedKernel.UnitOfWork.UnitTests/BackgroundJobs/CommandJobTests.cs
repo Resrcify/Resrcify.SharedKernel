@@ -37,7 +37,7 @@ public sealed class CommandJobTests
     {
         Sends(Result.Success());
 
-        await _job.Execute(Context());
+        await _job.Execute(Context(), TestContext.Current.CancellationToken);
 
         await _sender.Received(1).Send<Result>(Arg.Any<PingCommand>(), Arg.Any<CancellationToken>());
         _logger.Entries.ShouldBeEmpty();
@@ -48,7 +48,7 @@ public sealed class CommandJobTests
     {
         Sends(Result.Failure(Error.ExternalFailure("Upstream.Down", "The upstream is down.")));
 
-        await _job.Execute(Context());
+        await _job.Execute(Context(), TestContext.Current.CancellationToken);
 
         var entry = _logger.Entries.ShouldHaveSingleItem();
         entry.Level.ShouldBe(LogLevel.Warning);
@@ -64,7 +64,7 @@ public sealed class CommandJobTests
     {
         Sends(Result.Failure(new Error("Shard.Refused", "No shard.", type)));
 
-        await _job.Execute(Context());
+        await _job.Execute(Context(), TestContext.Current.CancellationToken);
 
         var entry = _logger.Entries.ShouldHaveSingleItem();
         entry.Level.ShouldBe(LogLevel.Warning);
@@ -160,7 +160,7 @@ public sealed class CommandJobTests
         _sender.Send<Result<int>>(Arg.Any<CountCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(3));
         var job = new SendCommandJob<CountCommand, Result<int>>(_sender, new RecordingLogger<SendCommandJob<CountCommand, Result<int>>>());
 
-        await job.Execute(Context());
+        await job.Execute(Context(), TestContext.Current.CancellationToken);
 
         await _sender.Received(1).Send<Result<int>>(Arg.Any<CountCommand>(), Arg.Any<CancellationToken>());
     }
@@ -175,7 +175,7 @@ public sealed class CommandJobTests
         _sender.Send<Result<int>>(Arg.Any<CountCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(3));
         var job = new CountReportingJob(_sender);
 
-        await job.Execute(Context());
+        await job.Execute(Context(), TestContext.Current.CancellationToken);
 
         job.Reported.ShouldBe([3]);
     }
@@ -187,7 +187,7 @@ public sealed class CommandJobTests
             .Returns(Result.Failure<int>(Error.NotFound("Count.None", "Nothing to count.")));
         var job = new CountReportingJob(_sender);
 
-        await job.Execute(Context());
+        await job.Execute(Context(), TestContext.Current.CancellationToken);
 
         job.Reported.ShouldBeEmpty();
     }

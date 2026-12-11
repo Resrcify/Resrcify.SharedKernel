@@ -44,16 +44,18 @@ public sealed class RateLimitedQueueHostTests
         // The first request to arrive holds the queue's only slot until the test lets it go, so the other waits behind it.
         var gathered = await client.GatherAsync<SlowRequest, SlowResponse>(
             new Dictionary<string, SlowRequest> { ["a"] = new("a"), ["b"] = new("b") },
-            TimeSpan.FromMilliseconds(300));
+            TimeSpan.FromMilliseconds(300),
+            TestContext.Current.CancellationToken);
         // The gather returning means the requester stopped waiting. The second was sent a moment after the gather
         // started, so its own expiry can be just behind: this margin only ever has to be long enough, never short enough.
-        await Task.Delay(TimeSpan.FromMilliseconds(300));
+        await Task.Delay(TimeSpan.FromMilliseconds(300), TestContext.Current.CancellationToken);
         calls.ReleaseHeld();
         // A fresh request behind them: once it is handled, the queue has taken the expired one (one at a time, in
         // order), so it was dropped (by the transport, or by the queue's own deadline check), not just not reached yet.
         var marker = await client.GatherAsync<SlowRequest, SlowResponse>(
             new Dictionary<string, SlowRequest> { ["c"] = new("c") },
-            TimeSpan.FromSeconds(30));
+            TimeSpan.FromSeconds(30),
+            TestContext.Current.CancellationToken);
 
         gathered.UnansweredKeys.Count.ShouldBe(2);
         marker.UnansweredKeys.ShouldBeEmpty();
@@ -77,9 +79,9 @@ public sealed class RateLimitedQueueHostTests
         using var priorityRequester = await InMemoryServices.StartAsync(network, bus => bus.AddRequest<SlowRequest, SlowResponse>(priority).AddScatterGather());
 
         var fromRegular = await regularRequester.Services.GetRequiredService<IScatterGatherClient>()
-            .RequestAsync<SlowRequest, SlowResponse>(new SlowRequest("a"), TimeSpan.FromSeconds(5));
+            .RequestAsync<SlowRequest, SlowResponse>(new SlowRequest("a"), TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         var fromPriority = await priorityRequester.Services.GetRequiredService<IScatterGatherClient>()
-            .RequestAsync<SlowRequest, SlowResponse>(new SlowRequest("b"), TimeSpan.FromSeconds(5));
+            .RequestAsync<SlowRequest, SlowResponse>(new SlowRequest("b"), TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         fromRegular.Value.Key.ShouldBe("regular a");
         fromPriority.Value.Key.ShouldBe("priority b");
@@ -104,7 +106,7 @@ public sealed class RateLimitedQueueHostTests
         using var requester = await InMemoryServices.StartAsync(network, bus => bus.AddRequest<SlowRequest, SlowResponse>(queue).AddScatterGather());
 
         var reply = await requester.Services.GetRequiredService<IScatterGatherClient>()
-            .RequestAsync<SlowRequest, SlowResponse>(new SlowRequest("a"), TimeSpan.FromSeconds(5));
+            .RequestAsync<SlowRequest, SlowResponse>(new SlowRequest("a"), TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         // It threw ("Couldn't find IBus in the incoming step context") on every try, and was answered ResponderFailed.
         reply.IsSuccess.ShouldBeTrue();
@@ -134,7 +136,7 @@ public sealed class RateLimitedQueueHostTests
         // Tried again 5 s later, on the container's clock.
         await InMemoryServices.WaitUntilAsync(() => consumer.IsConsuming, TimeSpan.FromSeconds(15));
         var reply = await requester.Services.GetRequiredService<IScatterGatherClient>()
-            .RequestAsync<SlowRequest, SlowResponse>(new SlowRequest("a"), TimeSpan.FromSeconds(5));
+            .RequestAsync<SlowRequest, SlowResponse>(new SlowRequest("a"), TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         reply.Value.Key.ShouldBe("regular a");
         strategy.Failed.ShouldBe(1);

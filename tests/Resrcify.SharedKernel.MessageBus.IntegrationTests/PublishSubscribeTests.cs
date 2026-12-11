@@ -9,7 +9,6 @@ using Resrcify.SharedKernel.MessageBus.IntegrationTests.Hosts;
 using Resrcify.SharedKernel.MessageBus.IntegrationTests.Strategies;
 using Shouldly;
 using Xunit;
-using Xunit.Abstractions;
 
 namespace Resrcify.SharedKernel.MessageBus.IntegrationTests;
 
@@ -75,7 +74,7 @@ public sealed class PublishSubscribeTests(BusFixture bus, ITestOutputHelper outp
         for (var i = 0; i < 20; i++)
             await publisher.PublishAsync(new PlayerRenamedPublished($"p{i}", "Han"));
         await WaitUntilAsync(() => first.Log.Handled.Count + second.Log.Handled.Count >= 20);
-        await Task.Delay(TimeSpan.FromSeconds(1));
+        await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
 
         output.WriteLine($"first instance {first.Log.Handled.Count}, second {second.Log.Handled.Count}");
         var handled = first.Log.Handled.Concat(second.Log.Handled).ToList();
@@ -94,7 +93,7 @@ public sealed class PublishSubscribeTests(BusFixture bus, ITestOutputHelper outp
         for (var i = 0; i < 20; i++)
             await publisher.PublishAsync(new PlayerRenamedPublished($"p{i}", "Han"));
         await WaitUntilAsync(() => first.Log.Handled.Count + second.Log.Handled.Count >= 20);
-        await Task.Delay(TimeSpan.FromSeconds(1));
+        await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
 
         output.WriteLine($"first instance {first.Log.Handled.Count}, second {second.Log.Handled.Count}");
         new[] { first.Log.Handled.Count, second.Log.Handled.Count }.ShouldBe([0, 20], ignoreOrder: true);
@@ -195,7 +194,7 @@ public sealed class PublishSubscribeTests(BusFixture bus, ITestOutputHelper outp
         // The handler publishes, then fails; the outbox retries it and it publishes again under the same message ID.
         await WaitUntilAsync(() => RequesterHost.NoteSharedHandler.Attempts.TryGetValue(noteId, out var attempts) && attempts >= 2);
         await WaitUntilAsync(() => shard.Log.Attempts >= 1);
-        await Task.Delay(TimeSpan.FromSeconds(1));
+        await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
 
         shard.Log.Handled.Count.ShouldBe(1);
         shard.Log.Handled.Single().PlayerId.ShouldBe(noteId.ToString("N"));

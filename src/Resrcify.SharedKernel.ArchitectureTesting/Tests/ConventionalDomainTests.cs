@@ -53,12 +53,12 @@ public abstract class ConventionalDomainTests : BaseArchitectureTest
     {
     }
 
-    [SkippableFact]
+    [Fact]
     public virtual void ValueObjects_Should_BeInAValueObjectsFolder()
         => ShouldBeIn(IsValueObject, "ValueObjects", "a value object");
 
     /// <summary>A value object written as a struct is a <c>readonly</c> struct: its value never changes.</summary>
-    [SkippableFact]
+    [Fact]
     public virtual void ValueObjectStructs_Should_BeReadOnly()
         => ValueObjectStructsShould(
             type => type.IsDefined(typeof(IsReadOnlyAttribute), inherit: false),
@@ -68,25 +68,25 @@ public abstract class ConventionalDomainTests : BaseArchitectureTest
     /// A value object written as a struct implements <see cref="IEquatable{T}"/> of itself (a <c>record struct</c>
     /// does), so it is compared by its values without the boxing and reflection of <see cref="ValueType.Equals(object)"/>.
     /// </summary>
-    [SkippableFact]
+    [Fact]
     public virtual void ValueObjectStructs_Should_BeEquatable()
         => ValueObjectStructsShould(
             type => typeof(IEquatable<>).MakeGenericType(type).IsAssignableFrom(type),
             "a value object struct that doesn't implement IEquatable of itself");
 
-    [SkippableFact]
+    [Fact]
     public virtual void Enums_Should_BeInAnEnumsFolder()
         => ShouldBeIn(type => type.IsEnum, "Enums", "an enum");
 
-    [SkippableFact]
+    [Fact]
     public virtual void DomainEvents_Should_BeInAnEventsFolder()
         => ShouldBeIn(type => type.IsClass && typeof(IDomainEvent).IsAssignableFrom(type), "Events", "a domain event");
 
-    [SkippableFact]
+    [Fact]
     public virtual void ChildEntities_Should_BeInAnEntitiesFolder()
         => ShouldBeIn(type => Derives(type, typeof(Entity<>)) && !Derives(type, typeof(AggregateRoot<>)), "Entities", "an entity that isn't an aggregate root");
 
-    [SkippableFact]
+    [Fact]
     public virtual void AggregateRoots_Should_NotBeInARoleFolder()
     {
         SkipIfNoAssembly(Layer);
@@ -100,7 +100,7 @@ public abstract class ConventionalDomainTests : BaseArchitectureTest
         failing.ShouldBeEmpty();
     }
 
-    [SkippableFact]
+    [Fact]
     public virtual void Errors_Should_BeInAnErrorsFolder()
     {
         SkipIfNoAssembly(Layer);
@@ -114,7 +114,7 @@ public abstract class ConventionalDomainTests : BaseArchitectureTest
         failing.ShouldBeEmpty();
     }
 
-    [SkippableFact]
+    [Fact]
     public virtual void DomainEvents_Should_BeSealed()
     {
         SkipIfNoAssembly(Layer);
@@ -130,7 +130,7 @@ public abstract class ConventionalDomainTests : BaseArchitectureTest
             .Evaluate();
     }
 
-    [SkippableFact]
+    [Fact]
     public virtual void DomainEvents_Should_HaveEventPostfix()
     {
         SkipIfNoAssembly(Layer);
@@ -144,7 +144,7 @@ public abstract class ConventionalDomainTests : BaseArchitectureTest
             .Evaluate();
     }
 
-    [SkippableFact]
+    [Fact]
     public virtual void Entities_Should_HavePrivateConstructor()
     {
         SkipIfNoAssembly(Layer);

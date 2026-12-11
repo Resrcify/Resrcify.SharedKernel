@@ -31,7 +31,9 @@ public sealed class DeadLetterCountingErrorHandlerTests
             services => services.AddSingleton(log));
         using var publisher = await InMemoryServices.StartAsync(network, _ => { });
 
-        await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(new PayoutRotated("shard-1", 1));
+        await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(
+            new PayoutRotated("shard-1", 1),
+            TestContext.Current.CancellationToken);
 
         // 5 tries in place, 0.5 + 1 + 2 + 4 s apart.
         await InMemoryServices.WaitUntilAsync(() => network.Count($"{queue}.error") == 1, TimeSpan.FromSeconds(15));
@@ -55,7 +57,9 @@ public sealed class DeadLetterCountingErrorHandlerTests
         using var next = await InMemoryServices.StartAsync(network, bus => bus.WithInputQueue(queue));
         using var publisher = await InMemoryServices.StartAsync(network, _ => { });
 
-        await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(new PayoutRotated("shard-1", 1));
+        await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(
+            new PayoutRotated("shard-1", 1),
+            TestContext.Current.CancellationToken);
 
         await InMemoryServices.WaitUntilAsync(() => network.Count($"{queue}.error") == 1);
         metrics.Count("messagebus.messages.unknown message=PayoutRotated").ShouldBeGreaterThanOrEqualTo(1);

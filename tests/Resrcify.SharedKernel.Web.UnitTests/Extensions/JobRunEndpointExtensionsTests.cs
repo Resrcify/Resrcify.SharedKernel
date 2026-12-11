@@ -45,7 +45,10 @@ public sealed class JobRunEndpointExtensionsTests
         _sender.Send(Arg.Any<IRequest<Result>>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
         await using var app = await StartAsync(endpoints => MapAllJobs(endpoints));
 
-        using var response = await app.GetTestClient().PostAsJsonAsync(Route, new RunJobRequest(JobType.PurgeLogs));
+        using var response = await app.GetTestClient().PostAsJsonAsync(
+            Route,
+            new RunJobRequest(JobType.PurgeLogs),
+            cancellationToken: TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         await _sender.Received(1).Send(Arg.Any<PurgeLogs>(), Arg.Any<CancellationToken>());
@@ -59,10 +62,13 @@ public sealed class JobRunEndpointExtensionsTests
             .Returns(Result.Failure(Error.NotFound("Guild.NotFound", "No guild.")));
         await using var app = await StartAsync(endpoints => MapAllJobs(endpoints));
 
-        using var response = await app.GetTestClient().PostAsJsonAsync(Route, new RunJobRequest(JobType.UpdateGuilds));
+        using var response = await app.GetTestClient().PostAsJsonAsync(
+            Route,
+            new RunJobRequest(JobType.UpdateGuilds),
+            cancellationToken: TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        var answer = await response.ToResultAsync();
+        var answer = await response.ToResultAsync(cancellationToken: TestContext.Current.CancellationToken);
         answer.Errors.Single().Code.ShouldBe("Guild.NotFound");
     }
 
@@ -75,7 +81,10 @@ public sealed class JobRunEndpointExtensionsTests
         await using var app = await StartAsync(endpoints => MapAllJobs(endpoints));
 
         using var content = new StringContent(body, Encoding.UTF8, "application/json");
-        using var response = await app.GetTestClient().PostAsync(new Uri(Route, UriKind.Relative), content);
+        using var response = await app.GetTestClient().PostAsync(
+            new Uri(Route, UriKind.Relative),
+            content,
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         await _sender.DidNotReceiveWithAnyArgs().Send(Arg.Any<IRequest<Result>>(), Arg.Any<CancellationToken>());
@@ -87,10 +96,13 @@ public sealed class JobRunEndpointExtensionsTests
         await using var app = await StartAsync(endpoints => MapAllJobs(endpoints));
 
         using var content = new StringContent("""{ "job": 42 }""", Encoding.UTF8, "application/json");
-        using var response = await app.GetTestClient().PostAsync(new Uri(Route, UriKind.Relative), content);
+        using var response = await app.GetTestClient().PostAsync(
+            new Uri(Route, UriKind.Relative),
+            content,
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        var error = (await response.ToResultAsync()).Errors.Single();
+        var error = (await response.ToResultAsync(cancellationToken: TestContext.Current.CancellationToken)).Errors.Single();
         error.Code.ShouldBe(ErrorCodes.Jobs.UnknownJob);
         error.Message.ShouldBe("The requested job is not recognized.");
         await _sender.DidNotReceiveWithAnyArgs().Send(Arg.Any<IRequest<Result>>(), Arg.Any<CancellationToken>());
@@ -106,9 +118,18 @@ public sealed class JobRunEndpointExtensionsTests
             services => services.AddSingleton(new Retention(30)));
         var client = app.GetTestClient();
 
-        using var paid = await client.PostAsJsonAsync(Route, new RunJobRequest(JobType.Payouts, PayoutTime));
-        using var purged = await client.PostAsJsonAsync(Route, new RunJobRequest(JobType.PurgeOld));
-        using var counted = await client.PostAsJsonAsync(Route, new RunJobRequest(JobType.CountGuilds));
+        using var paid = await client.PostAsJsonAsync(
+            Route,
+            new RunJobRequest(JobType.Payouts, PayoutTime),
+            cancellationToken: TestContext.Current.CancellationToken);
+        using var purged = await client.PostAsJsonAsync(
+            Route,
+            new RunJobRequest(JobType.PurgeOld),
+            cancellationToken: TestContext.Current.CancellationToken);
+        using var counted = await client.PostAsJsonAsync(
+            Route,
+            new RunJobRequest(JobType.CountGuilds),
+            cancellationToken: TestContext.Current.CancellationToken);
 
         paid.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         purged.StatusCode.ShouldBe(HttpStatusCode.NoContent);

@@ -19,7 +19,7 @@ public sealed class GateTests
     {
         var gate = new Gate();
 
-        gate.PassAsync().IsCompletedSuccessfully.ShouldBeTrue();
+        gate.PassAsync(TestContext.Current.CancellationToken).IsCompletedSuccessfully.ShouldBeTrue();
         gate.WaitUntilHeldAsync().IsCompleted.ShouldBeFalse();
     }
 
@@ -29,8 +29,8 @@ public sealed class GateTests
         var gate = new Gate();
         gate.Hold();
 
-        var first = gate.PassAsync();
-        var second = gate.PassAsync();
+        var first = gate.PassAsync(TestContext.Current.CancellationToken);
+        var second = gate.PassAsync(TestContext.Current.CancellationToken);
         await gate.WaitUntilHeldAsync();
 
         first.IsCompleted.ShouldBeFalse();
@@ -40,7 +40,7 @@ public sealed class GateTests
         gate.Release();
         await Task.WhenAll(first, second);
         gate.HeldCount.ShouldBe(0);
-        gate.PassAsync().IsCompletedSuccessfully.ShouldBeTrue();
+        gate.PassAsync(TestContext.Current.CancellationToken).IsCompletedSuccessfully.ShouldBeTrue();
     }
 
     [Fact]
@@ -49,8 +49,8 @@ public sealed class GateTests
         var gate = new Gate();
         gate.HoldNext();
 
-        var held = gate.PassAsync();
-        var after = gate.PassAsync();
+        var held = gate.PassAsync(TestContext.Current.CancellationToken);
+        var after = gate.PassAsync(TestContext.Current.CancellationToken);
         await gate.WaitUntilHeldAsync();
 
         after.IsCompletedSuccessfully.ShouldBeTrue();
@@ -65,7 +65,7 @@ public sealed class GateTests
     {
         var gate = new Gate();
         gate.HoldNext();
-        var first = gate.PassAsync();
+        var first = gate.PassAsync(TestContext.Current.CancellationToken);
         await gate.WaitUntilHeldAsync();
         gate.Release();
         await first;
@@ -73,7 +73,7 @@ public sealed class GateTests
         gate.HoldNext();
         var held = gate.WaitUntilHeldAsync();
         held.IsCompleted.ShouldBeFalse();
-        var second = gate.PassAsync();
+        var second = gate.PassAsync(TestContext.Current.CancellationToken);
 
         await held;
         gate.Release();

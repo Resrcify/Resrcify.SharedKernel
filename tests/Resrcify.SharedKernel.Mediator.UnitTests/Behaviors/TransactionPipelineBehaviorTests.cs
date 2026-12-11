@@ -36,7 +36,7 @@ public class TransactionPipelineBehaviorTests
     {
         // Arrange
         var result = Result.Success();
-        _next.Invoke().Returns(result);
+        _next.Invoke(CancellationToken.None).Returns(result);
         ExecuteTransactionByRunningOperation();
 
         // Act
@@ -44,7 +44,7 @@ public class TransactionPipelineBehaviorTests
 
         // Assert — the handler ran through ExecuteInTransactionAsync.
         response.ShouldBe(result);
-        await _next.Received(1).Invoke();
+        await _next.Received(1).Invoke(CancellationToken.None);
         await _unitOfWork
             .Received(1)
             .ExecuteInTransactionAsync(
@@ -59,7 +59,7 @@ public class TransactionPipelineBehaviorTests
     {
         // Arrange — a failure result is rolled back by the unit of work and handed back.
         var result = Result.Failure(Error.NullValue);
-        _next.Invoke().Returns(result);
+        _next.Invoke(CancellationToken.None).Returns(result);
         ExecuteTransactionByRunningOperation();
 
         // Act
@@ -161,7 +161,7 @@ public class TransactionPipelineBehaviorTests
         // Arrange
         _command.CommandTimeout.Returns((TimeSpan?)null);
         _command.IsolationLevel.Returns((IsolationLevel?)null);
-        _next.Invoke().Returns(Result.Success());
+        _next.Invoke(CancellationToken.None).Returns(Result.Success());
         ExecuteTransactionByRunningOperation();
 
         // Act

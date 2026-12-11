@@ -1,0 +1,3 @@
+# A fixture's DisposeWithFixture takes what it is handed: the fixture disposes it when it is torn down.
+[*.cs]
+dotnet_code_quality.CA2000.dispose_ownership_transfer_at_method_call = true

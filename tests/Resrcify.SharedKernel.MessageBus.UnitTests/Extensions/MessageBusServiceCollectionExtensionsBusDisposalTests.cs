@@ -59,7 +59,7 @@ public sealed class MessageBusServiceCollectionExtensionsBusDisposalTests
         stopped.ShouldBeOfType<DisposeOnceBus>();
         disposed.ShouldHaveSingleItem().ShouldBeSameAs(stopped);
         strategy.Probes.ShouldHaveSingleItem().Inner.ShouldNotBeOfType<DisposeOnceBus>();
-        await host.StopAsync();
+        await host.StopAsync(TestContext.Current.CancellationToken);
     }
 
     [Theory]

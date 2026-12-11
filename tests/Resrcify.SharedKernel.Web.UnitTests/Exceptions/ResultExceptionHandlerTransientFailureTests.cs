@@ -47,8 +47,8 @@ public sealed class ResultExceptionHandlerTransientFailureTests
         await using var app = await StartAsync(logs);
         using var client = app.GetTestClient();
 
-        using var response = await client.GetAsync(new Uri("/database", UriKind.Relative));
-        var result = await response.ToResultAsync<string>();
+        using var response = await client.GetAsync(new Uri("/database", UriKind.Relative), TestContext.Current.CancellationToken);
+        var result = await response.ToResultAsync<string>(cancellationToken: TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
         response.Headers.RetryAfter.ShouldNotBeNull().Delta.ShouldBe(TimeSpan.FromSeconds(1));
@@ -67,7 +67,7 @@ public sealed class ResultExceptionHandlerTransientFailureTests
             services: services => services.AddTransientFailureRule(exception => exception is NotSupportedException));
         using var client = app.GetTestClient();
 
-        using var response = await client.GetAsync(new Uri("/unsupported", UriKind.Relative));
+        using var response = await client.GetAsync(new Uri("/unsupported", UriKind.Relative), TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
     }
@@ -78,8 +78,8 @@ public sealed class ResultExceptionHandlerTransientFailureTests
         await using var app = await StartAsync();
         using var client = app.GetTestClient();
 
-        using var response = await client.GetAsync(new Uri("/unsupported", UriKind.Relative));
-        var result = await response.ToResultAsync<string>();
+        using var response = await client.GetAsync(new Uri("/unsupported", UriKind.Relative), TestContext.Current.CancellationToken);
+        var result = await response.ToResultAsync<string>(cancellationToken: TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
         response.Headers.RetryAfter.ShouldBeNull();
@@ -93,7 +93,7 @@ public sealed class ResultExceptionHandlerTransientFailureTests
             configure: options => options.TransientFailureRetryAfter = TimeSpan.FromSeconds(2.5));
         using var client = app.GetTestClient();
 
-        using var response = await client.GetAsync(new Uri("/database", UriKind.Relative));
+        using var response = await client.GetAsync(new Uri("/database", UriKind.Relative), TestContext.Current.CancellationToken);
 
         response.Headers.GetValues("Retry-After").ShouldHaveSingleItem().ShouldBe("3");
     }
@@ -104,7 +104,7 @@ public sealed class ResultExceptionHandlerTransientFailureTests
         await using var app = await StartAsync();
         using var client = app.GetTestClient();
 
-        using var response = await client.GetAsync(new Uri("/with-errors", UriKind.Relative));
+        using var response = await client.GetAsync(new Uri("/with-errors", UriKind.Relative), TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadGateway);
         response.Headers.RetryAfter.ShouldBeNull();

@@ -38,8 +38,11 @@ public sealed class RunnableJobsTests
     public void AJobNotAdded_ShouldRunNothing()
         => new RunnableJobs<RunJobRequest, JobType>()
             .Add<UpdateGuilds>(JobType.UpdateGuilds)
-            .Run(JobType.PurgeLogs, new RunJobRequest(JobType.PurgeLogs), new EmptyServices(), default)
-            .ShouldBeNull();
+            .Run(
+                JobType.PurgeLogs,
+                new RunJobRequest(JobType.PurgeLogs),
+                new EmptyServices(),
+                TestContext.Current.CancellationToken).ShouldBeNull();
 
     internal enum JobType
     {

@@ -18,7 +18,6 @@ using Resrcify.SharedKernel.UnitOfWork.IntegrationTests.Migrations;
 using Resrcify.SharedKernel.UnitOfWork.IntegrationTests.Models;
 using Shouldly;
 using Xunit;
-using Xunit.Abstractions;
 
 namespace Resrcify.SharedKernel.UnitOfWork.IntegrationTests;
 
@@ -45,10 +44,10 @@ public sealed class MigrateOnStartupServiceTests(
         var connectionString = postgres.CreateIsolatedConnectionString();
         using var host = BuildHost(connectionString, run: "true");
 
-        await host.StartAsync();
+        await host.StartAsync(TestContext.Current.CancellationToken);
 
         (await AppliedMigrationsAsync(host)).ShouldBe(["20261006000000_CreateLedgers"]);
-        await host.StopAsync();
+        await host.StopAsync(TestContext.Current.CancellationToken);
         await DropAsync(host);
     }
 
@@ -58,11 +57,12 @@ public sealed class MigrateOnStartupServiceTests(
         var connectionString = postgres.CreateIsolatedConnectionString();
         using var host = BuildHost(connectionString, run: null);
 
-        await host.StartAsync();
+        await host.StartAsync(TestContext.Current.CancellationToken);
 
         await using var scope = host.Services.CreateAsyncScope();
-        (await scope.ServiceProvider.GetRequiredService<MigratedDbContext>().Database.CanConnectAsync()).ShouldBeFalse();
-        await host.StopAsync();
+        (await scope.ServiceProvider.GetRequiredService<MigratedDbContext>().Database.CanConnectAsync(
+            TestContext.Current.CancellationToken)).ShouldBeFalse();
+        await host.StopAsync(TestContext.Current.CancellationToken);
     }
 
     /// <summary>
@@ -79,9 +79,10 @@ public sealed class MigrateOnStartupServiceTests(
 
         (await AppliedMigrationsAsync(hosts[0])).ShouldBe(["20261006000000_CreateLedgers"]);
         await using (var scope = hosts[0].Services.CreateAsyncScope())
-            (await scope.ServiceProvider.GetRequiredService<MigratedDbContext>().Ledgers.CountAsync()).ShouldBe(0);
+            (await scope.ServiceProvider.GetRequiredService<MigratedDbContext>().Ledgers.CountAsync(
+                cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(0);
         foreach (var host in hosts)
-            await host.StopAsync();
+            await host.StopAsync(TestContext.Current.CancellationToken);
         await DropAsync(hosts[0]);
         hosts.ForEach(host => host.Dispose());
     }

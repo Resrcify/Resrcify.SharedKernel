@@ -44,8 +44,8 @@ public sealed class ResultExceptionHandlerTests
         await using var app = await StartAsync();
         using var client = app.GetTestClient();
 
-        using var response = await client.GetAsync(new Uri("/boom", UriKind.Relative));
-        var result = await response.ToResultAsync<string>();
+        using var response = await client.GetAsync(new Uri("/boom", UriKind.Relative), TestContext.Current.CancellationToken);
+        var result = await response.ToResultAsync<string>(cancellationToken: TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
         result.IsFailure.ShouldBeTrue();
@@ -70,8 +70,8 @@ public sealed class ResultExceptionHandlerTests
         await using var app = await StartAsync();
         using var client = app.GetTestClient();
 
-        using var response = await client.GetAsync(new Uri("/boom", UriKind.Relative));
-        var body = await response.Content.ReadAsStringAsync();
+        using var response = await client.GetAsync(new Uri("/boom", UriKind.Relative), TestContext.Current.CancellationToken);
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         body.ShouldNotContain(Secret);
         response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
@@ -83,9 +83,9 @@ public sealed class ResultExceptionHandlerTests
         await using var app = await StartAsync(environment: Environments.Development);
         using var client = app.GetTestClient();
 
-        using var response = await client.GetAsync(new Uri("/boom", UriKind.Relative));
-        var result = await response.ToResultAsync();
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var response = await client.GetAsync(new Uri("/boom", UriKind.Relative), TestContext.Current.CancellationToken);
+        var result = await response.ToResultAsync(cancellationToken: TestContext.Current.CancellationToken);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
 
         var error = result.Errors.ShouldHaveSingleItem();
         error.Code.ShouldBe(ErrorCodes.Request.Unhandled);
@@ -101,9 +101,9 @@ public sealed class ResultExceptionHandlerTests
             configure: options => options.IncludeExceptionDetails = false);
         using var client = app.GetTestClient();
 
-        using var response = await client.GetAsync(new Uri("/boom", UriKind.Relative));
+        using var response = await client.GetAsync(new Uri("/boom", UriKind.Relative), TestContext.Current.CancellationToken);
 
-        (await response.Content.ReadAsStringAsync()).ShouldNotContain(Secret);
+        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldNotContain(Secret);
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public sealed class ResultExceptionHandlerTests
         await using var app = await StartAsync(logs: logs);
         using var client = app.GetTestClient();
 
-        using var response = await client.GetAsync(new Uri("/boom", UriKind.Relative));
+        using var response = await client.GetAsync(new Uri("/boom", UriKind.Relative), TestContext.Current.CancellationToken);
 
         var logged = logs.Collector.GetSnapshot().Where(entry => entry.Exception is not null).ShouldHaveSingleItem();
         logged.Level.ShouldBe(LogLevel.Error);
@@ -132,8 +132,8 @@ public sealed class ResultExceptionHandlerTests
         await using var app = await StartAsync(logs: logs);
         using var client = app.GetTestClient();
 
-        using (await client.GetAsync(new Uri("/cached", UriKind.Relative)))
-        using (await client.GetAsync(new Uri("/cached", UriKind.Relative)))
+        using (await client.GetAsync(new Uri("/cached", UriKind.Relative), TestContext.Current.CancellationToken))
+        using (await client.GetAsync(new Uri("/cached", UriKind.Relative), TestContext.Current.CancellationToken))
         {
             logs.Collector.GetSnapshot()
                 .Where(entry => entry.Level == LogLevel.Error)
@@ -196,8 +196,8 @@ public sealed class ResultExceptionHandlerTests
         await using var app = await StartAsync(logs: logs);
         using var client = app.GetTestClient();
 
-        using var response = await client.GetAsync(new Uri("/transient", UriKind.Relative));
-        var result = await response.ToResultAsync<string>();
+        using var response = await client.GetAsync(new Uri("/transient", UriKind.Relative), TestContext.Current.CancellationToken);
+        var result = await response.ToResultAsync<string>(cancellationToken: TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadGateway);
         result.Errors.ShouldBe([Unreachable]);

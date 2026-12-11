@@ -26,7 +26,7 @@ public sealed class WakeSignalTests
         _signal.Set();
 
         var waiting = _signal.WaitAsync(Poll, _clock, CancellationToken.None);
-        await waiting.WaitAsync(TimeSpan.FromSeconds(5));
+        await waiting.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         waiting.IsCompletedSuccessfully.ShouldBeTrue();
     }
 
@@ -38,7 +38,7 @@ public sealed class WakeSignalTests
 
         _signal.Set();
 
-        await waiting.WaitAsync(TimeSpan.FromSeconds(5));
+        await waiting.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public sealed class WakeSignalTests
 
         _clock.Advance(Poll);
 
-        await waiting.WaitAsync(TimeSpan.FromSeconds(5));
+        await waiting.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         waiting.IsCompletedSuccessfully.ShouldBeTrue();
     }
 
@@ -59,11 +59,11 @@ public sealed class WakeSignalTests
         await _signal.WaitAsync(Poll, _clock, CancellationToken.None);
 
         var waiting = _signal.WaitAsync(Poll, _clock, CancellationToken.None);
-        await Task.Delay(TimeSpan.FromMilliseconds(50));
+        await Task.Delay(TimeSpan.FromMilliseconds(50), TestContext.Current.CancellationToken);
 
         waiting.IsCompleted.ShouldBeFalse();
         _signal.Set();
-        await waiting.WaitAsync(TimeSpan.FromSeconds(5));
+        await waiting.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
     }
 
     [Fact]

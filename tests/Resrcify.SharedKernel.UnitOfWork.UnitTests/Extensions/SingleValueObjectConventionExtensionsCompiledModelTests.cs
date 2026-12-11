@@ -51,7 +51,7 @@ public sealed class SingleValueObjectConventionExtensionsCompiledModelTests
 
     public static TheoryData<string> OnSqlite => [Sqlite, SqliteNativeAot];
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         foreach (var variant in new[] { Sqlite, SqliteNativeAot })
         {
@@ -62,8 +62,8 @@ public sealed class SingleValueObjectConventionExtensionsCompiledModelTests
         }
     }
 
-    public Task DisposeAsync()
-        => Task.CompletedTask;
+    public ValueTask DisposeAsync()
+        => ValueTask.CompletedTask;
 
     public void Dispose()
     {
@@ -134,8 +134,10 @@ public sealed class SingleValueObjectConventionExtensionsCompiledModelTests
             await using var built = Built(variant);
             await using var compiled = Compiled(variant);
 
-            var expected = Describe(await PlayerQueries[query](built).ToListAsync());
-            var actual = Describe(await PlayerQueries[query](compiled).ToListAsync());
+            var expected = Describe(
+                await PlayerQueries[query](built).ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
+            var actual = Describe(
+                await PlayerQueries[query](compiled).ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
 
             actual.ShouldBe(expected, variant);
             expected.ShouldNotBeEmpty(variant);
@@ -149,8 +151,8 @@ public sealed class SingleValueObjectConventionExtensionsCompiledModelTests
         await using var built = Built(variant);
         await using var compiled = Compiled(variant);
 
-        var expected = await built.Players.FindAsync(Second);
-        var actual = await compiled.Players.FindAsync(Second);
+        var expected = await built.Players.FindAsync(new object?[] { Second }, TestContext.Current.CancellationToken);
+        var actual = await compiled.Players.FindAsync(new object?[] { Second }, TestContext.Current.CancellationToken);
 
         Describe([actual!]).ShouldBe(Describe([expected!]));
     }
@@ -175,17 +177,19 @@ public sealed class SingleValueObjectConventionExtensionsCompiledModelTests
                 TrackingId.Create(Guid.NewGuid()).Value));
             compiled.Players.Add(third);
             compiled.Tickets.Add(new VoTicket(OrderNumber.Create(8).Value, TrackingId.Create(Guid.NewGuid()).Value));
-            await compiled.SaveChangesAsync();
+            await compiled.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using var built = Built(variant);
         await using var readBack = Compiled(variant);
-        var written = await built.Players.Include(player => player.Memberships).OrderBy(player => player.Id).ToListAsync();
-        var read = await readBack.Players.Include(player => player.Memberships).OrderBy(player => player.Id).ToListAsync();
+        var written = await built.Players.Include(player => player.Memberships).OrderBy(player => player.Id).ToListAsync(
+            cancellationToken: TestContext.Current.CancellationToken);
+        var read = await readBack.Players.Include(player => player.Memberships).OrderBy(player => player.Id).ToListAsync(
+            cancellationToken: TestContext.Current.CancellationToken);
 
         Describe(read).ShouldBe(Describe(written));
         written.Count.ShouldBe(3);
-        (await built.Tickets.CountAsync()).ShouldBe(2);
+        (await built.Tickets.CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(2);
     }
 
     [Theory]
@@ -193,7 +197,9 @@ public sealed class SingleValueObjectConventionExtensionsCompiledModelTests
     public async Task CompiledModel_ShouldTrackChanges_AsTheBuiltModel(string variant)
     {
         await using var context = Compiled(variant);
-        var player = await context.Players.SingleAsync(player => player.Id == Second);
+        var player = await context.Players.SingleAsync(
+            player => player.Id == Second,
+            cancellationToken: TestContext.Current.CancellationToken);
 
         // An equal value object (another instance) is no change; another value is.
         player.AllyCode = AllyCode.Create(SecondAllyCode.Value).Value;
@@ -212,7 +218,9 @@ public sealed class SingleValueObjectConventionExtensionsCompiledModelTests
     public async Task CompiledModel_ShouldThrowOnAStoredValueThatNoLongerValidates_AsTheBuiltModel(string variant)
     {
         await using (var context = Built(variant))
-            await context.Database.ExecuteSqlRawAsync("UPDATE \"Players\" SET \"AllyCode\" = 5 WHERE \"Id\" = 'P1'");
+            await context.Database.ExecuteSqlRawAsync(
+                "UPDATE \"Players\" SET \"AllyCode\" = 5 WHERE \"Id\" = 'P1'",
+                cancellationToken: TestContext.Current.CancellationToken);
 
         await using var built = Built(variant);
         await using var compiled = Compiled(variant);
@@ -228,11 +236,15 @@ public sealed class SingleValueObjectConventionExtensionsCompiledModelTests
     public async Task CompiledModel_ShouldReadThroughFromPersisted_AsTheBuiltModel(string variant)
     {
         await using (var context = Built(variant))
-            await context.Database.ExecuteSqlRawAsync("UPDATE \"Players\" SET \"Code\" = 'TOOLONG' WHERE \"Id\" = 'P1'");
+            await context.Database.ExecuteSqlRawAsync(
+                "UPDATE \"Players\" SET \"Code\" = 'TOOLONG' WHERE \"Id\" = 'P1'",
+                cancellationToken: TestContext.Current.CancellationToken);
 
         await using var compiled = Compiled(variant);
 
-        var player = await compiled.Players.SingleAsync(player => player.Id == First);
+        var player = await compiled.Players.SingleAsync(
+            player => player.Id == First,
+            cancellationToken: TestContext.Current.CancellationToken);
         player.Code!.Value.ShouldBe("TOOLONG");
     }
 

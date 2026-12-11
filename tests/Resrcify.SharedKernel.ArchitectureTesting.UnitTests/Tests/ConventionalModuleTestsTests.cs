@@ -29,13 +29,13 @@ public sealed class ConventionalModuleTestsTests
 
     [Fact]
     public void ThePublicSurfaceRule_Passes_WhenAModuleUsesAnothersContractOnly()
-        => Should.NotThrow(new ModuleRules("Orders", "Billing").Modules_Should_ReachAnotherModuleOnlyThroughItsPublicSurface);
+        => Should.NotThrow(new ModuleRules(null, "Orders", "Billing").Modules_Should_ReachAnotherModuleOnlyThroughItsPublicSurface);
 
     [Fact]
     public void ThePublicSurfaceRule_NamesTheTypeThatReachesPastAnotherModulesContract()
     {
         var failure = Should.Throw<ShouldAssertException>(
-            new ModuleRules("Orders", "Billing", "Shipping").Modules_Should_ReachAnotherModuleOnlyThroughItsPublicSurface);
+            new ModuleRules(null, "Orders", "Billing", "Shipping").Modules_Should_ReachAnotherModuleOnlyThroughItsPublicSurface);
 
         failure.Message.ShouldContain($"{typeof(ShipsOrderLines).FullName} → reaches module 'Orders' beyond its public surface");
         failure.Message.ShouldNotContain(typeof(BillsPlacedOrders).FullName!);
@@ -45,7 +45,7 @@ public sealed class ConventionalModuleTestsTests
     public void TheDbContextRule_NamesTheTypeThatReferencesAnotherModulesDbContext()
     {
         var failure = Should.Throw<ShouldAssertException>(
-            new ModuleRules("Orders", "Billing", "Shipping").Modules_Should_NotReferenceAnotherModulesDbContext);
+            new ModuleRules(null, "Orders", "Billing", "Shipping").Modules_Should_NotReferenceAnotherModulesDbContext);
 
         failure.Message.ShouldContain($"{typeof(ReadsOrdersDatabase).FullName} → references module 'Orders''s DbContext");
         failure.Message.ShouldNotContain(typeof(ShipsOrderLines).FullName!);
@@ -53,7 +53,7 @@ public sealed class ConventionalModuleTestsTests
 
     [Fact]
     public void TheDbContextRule_Passes_WhenNoModuleReadsAnothersDbContext()
-        => Should.NotThrow(new ModuleRules("Orders", "Billing").Modules_Should_NotReferenceAnotherModulesDbContext);
+        => Should.NotThrow(new ModuleRules(null, "Orders", "Billing").Modules_Should_NotReferenceAnotherModulesDbContext);
 
     [Fact]
     public void TheContainerRule_NamesAHandlerNoListedModuleOwns()
@@ -83,11 +83,6 @@ public sealed class ConventionalModuleTestsTests
         params string[] modules)
         : ConventionalModuleTests
     {
-        public ModuleRules(params string[] modules)
-            : this(null, modules)
-        {
-        }
-
         protected override ModuleScope Modules { get; } = new(modules.Select(name => new SampleModule(name)));
 
         protected override IReadOnlyCollection<Assembly> Assemblies { get; } = [typeof(ShipsOrderLines).Assembly];

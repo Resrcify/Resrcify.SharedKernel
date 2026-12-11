@@ -33,7 +33,9 @@ public sealed class SagaDispatcherTests
     [Fact]
     public async Task HandleAsync_StartsNothing_WhenTheFirstMessageDoesNotStartTheSaga()
     {
-        var outcome = await _harness.HandleAsync(new PaymentReceived(OrderId, 10));
+        var outcome = await _harness.HandleAsync(
+            new PaymentReceived(OrderId, 10),
+            cancellationToken: TestContext.Current.CancellationToken);
 
         outcome.ShouldBe("unexpected");
         _harness.Data.ShouldBeNull();
@@ -53,7 +55,9 @@ public sealed class SagaDispatcherTests
     {
         await PlaceAsync();
 
-        (await _harness.HandleAsync(new OrderShipped(OrderId))).ShouldBe("unexpected");
+        (await _harness.HandleAsync(
+            new OrderShipped(OrderId),
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldBe("unexpected");
         _harness.State.ShouldBe(OrderState.Placed);
     }
 
@@ -62,11 +66,11 @@ public sealed class SagaDispatcherTests
     {
         await PlaceAsync();
 
-        await _harness.HandleAsync(new PaymentReceived(OrderId, 60));
+        await _harness.HandleAsync(new PaymentReceived(OrderId, 60), cancellationToken: TestContext.Current.CancellationToken);
         _harness.State.ShouldBe(OrderState.Placed);
         _harness.Data!.Paid.ShouldBe(60);
 
-        await _harness.HandleAsync(new PaymentReceived(OrderId, 40));
+        await _harness.HandleAsync(new PaymentReceived(OrderId, 40), cancellationToken: TestContext.Current.CancellationToken);
         _harness.State.ShouldBe(OrderState.Paid);
         _harness.Transitions[^1].ShouldBe(new SagaTransitionRecord("Placed", "Paid", "PaymentReceived", false, Now));
     }
@@ -85,7 +89,7 @@ public sealed class SagaDispatcherTests
     {
         await PlaceAsync();
 
-        await _harness.HandleAsync(new CancelOrder(OrderId));
+        await _harness.HandleAsync(new CancelOrder(OrderId), cancellationToken: TestContext.Current.CancellationToken);
 
         _harness.State.ShouldBe(OrderState.Cancelled);
         _harness.IsFinished.ShouldBeTrue();
@@ -95,9 +99,11 @@ public sealed class SagaDispatcherTests
     public async Task HandleAsync_IgnoresEverything_OnceTheSagaFinished()
     {
         await PlaceAsync();
-        await _harness.HandleAsync(new CancelOrder(OrderId));
+        await _harness.HandleAsync(new CancelOrder(OrderId), cancellationToken: TestContext.Current.CancellationToken);
 
-        (await _harness.HandleAsync(new PaymentReceived(OrderId, 100))).ShouldBe("finished");
+        (await _harness.HandleAsync(
+            new PaymentReceived(OrderId, 100),
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldBe("finished");
         _harness.State.ShouldBe(OrderState.Cancelled);
     }
 
@@ -107,7 +113,7 @@ public sealed class SagaDispatcherTests
         await PlaceAsync();
         _harness.Timeouts.Count.ShouldBe(2);
 
-        await _harness.HandleAsync(new CancelOrder(OrderId));
+        await _harness.HandleAsync(new CancelOrder(OrderId), cancellationToken: TestContext.Current.CancellationToken);
 
         _harness.Timeouts.ShouldBeEmpty();
         _harness.TimeoutTickets.ShouldBeEmpty();
@@ -118,7 +124,7 @@ public sealed class SagaDispatcherTests
     {
         await PlaceAsync(payBy: TimeSpan.FromDays(3));
 
-        await _harness.AdvanceAsync(TimeSpan.FromHours(2.5));
+        await _harness.AdvanceAsync(TimeSpan.FromHours(2.5), TestContext.Current.CancellationToken);
 
         // Remind was due after 1 h and scheduled itself again each time: delivered twice, one pending.
         _harness.Data!.Reminders.ShouldBe(2);
@@ -133,7 +139,7 @@ public sealed class SagaDispatcherTests
         var due = Now.AddHours(1.5);
         await PlaceAsync(payBy: TimeSpan.FromHours(1.5));
 
-        await _harness.AdvanceAsync(TimeSpan.FromHours(2));
+        await _harness.AdvanceAsync(TimeSpan.FromHours(2), TestContext.Current.CancellationToken);
 
         _harness.State.ShouldBe(OrderState.Cancelled);
         _harness.IsFinished.ShouldBeTrue();
@@ -146,9 +152,9 @@ public sealed class SagaDispatcherTests
     public async Task Unschedule_KeepsATimeoutFromComing()
     {
         await PlaceAsync(payBy: TimeSpan.FromHours(1.5));
-        await _harness.HandleAsync(new PaymentReceived(OrderId, 100));
+        await _harness.HandleAsync(new PaymentReceived(OrderId, 100), cancellationToken: TestContext.Current.CancellationToken);
 
-        await _harness.AdvanceAsync(TimeSpan.FromDays(1));
+        await _harness.AdvanceAsync(TimeSpan.FromDays(1), TestContext.Current.CancellationToken);
 
         _harness.State.ShouldBe(OrderState.Paid);
         _harness.Timeouts.ShouldBeEmpty();
@@ -159,10 +165,10 @@ public sealed class SagaDispatcherTests
     {
         await PlaceAsync();
         var first = _harness.Timeouts.Single(timeout => timeout.Name == nameof(Remind));
-        await _harness.AdvanceAsync(TimeSpan.FromHours(1));
+        await _harness.AdvanceAsync(TimeSpan.FromHours(1), TestContext.Current.CancellationToken);
 
         // The first Remind came again (a redelivery, or one cancelled after it went out): its ticket was used up.
-        var outcome = await _harness.HandleAsync(new Remind(OrderId), first.Delivery.Headers);
+        var outcome = await _harness.HandleAsync(new Remind(OrderId), first.Delivery.Headers, TestContext.Current.CancellationToken);
 
         outcome.ShouldBe("stale_timeout");
         _harness.Data!.Reminders.ShouldBe(1);
@@ -186,15 +192,15 @@ public sealed class SagaDispatcherTests
     {
         await PayAsync();
 
-        await _harness.HandleAsync(new Pump());
+        await _harness.HandleAsync(new Pump(), cancellationToken: TestContext.Current.CancellationToken);
         _harness.Requests.Select(request => request.ItemKey).ShouldBe(["sku-0", "sku-1"]);
-        await _harness.HandleAsync(new Pump());
+        await _harness.HandleAsync(new Pump(), cancellationToken: TestContext.Current.CancellationToken);
         _harness.SentOf<AskForStock>().Count.ShouldBe(2);
 
         // One answered, the other's deadline passes: the next pump asks the expired again and fills the free slot.
         _harness.Answer(OrderSaga.StockKind, "sku-0").ShouldBeTrue();
-        await _harness.AdvanceAsync(TimeSpan.FromMinutes(6));
-        await _harness.HandleAsync(new Pump());
+        await _harness.AdvanceAsync(TimeSpan.FromMinutes(6), TestContext.Current.CancellationToken);
+        await _harness.HandleAsync(new Pump(), cancellationToken: TestContext.Current.CancellationToken);
 
         _harness.Requests.Select(request => request.ItemKey).Order().ShouldBe(["sku-1", "sku-2"]);
         _harness.SentOf<AskForStock>().Select(request => request.Sku).ShouldBe(["new", "new", "sku-1", "new"]);
@@ -205,7 +211,7 @@ public sealed class SagaDispatcherTests
     {
         await PayAsync();
 
-        await _harness.HandleAsync(new Pump());
+        await _harness.HandleAsync(new Pump(), cancellationToken: TestContext.Current.CancellationToken);
 
         var headers = _harness.Sent.First(send => send.Message is AskForStock).Headers;
         headers["resrcify-scatter-batch-id"].ShouldBe(_harness.SagaId.ToString("D"));
@@ -222,7 +228,7 @@ public sealed class SagaDispatcherTests
     {
         await PayAsync();
 
-        await _harness.HandleAsync(new OrderShipped(OrderId));
+        await _harness.HandleAsync(new OrderShipped(OrderId), cancellationToken: TestContext.Current.CancellationToken);
 
         _harness.Sent[^1].ShouldBe(new SagaSend(SagaDelivery.Publish, new OrderShipped(OrderId), new Dictionary<string, string>()), SendComparer.Instance);
         _harness.IsFinished.ShouldBeTrue();
@@ -233,7 +239,7 @@ public sealed class SagaDispatcherTests
     {
         var local = Now.AddHours(5).ToLocalTime();
 
-        await _harness.HandleAsync(new OrderPlaced(OrderId, local));
+        await _harness.HandleAsync(new OrderPlaced(OrderId, local), cancellationToken: TestContext.Current.CancellationToken);
 
         var due = _harness.Timeouts.Single(timeout => timeout.Delivery.Message is PaymentDue).DueOnUtc;
         due.ShouldBe(Now.AddHours(5));

@@ -34,7 +34,11 @@ public sealed class ScatterGatherTransportGatherInChunksTests
         using (requester)
         {
             var chunks = new List<GatheredChunk<Echoed>>();
-            await foreach (var chunk in Client(requester).GatherInChunksAsync<Echo, Echoed>(Requests(5), 2, _ => TimeSpan.FromMinutes(1)))
+            await foreach (var chunk in Client(requester).GatherInChunksAsync<Echo, Echoed>(
+                Requests(5),
+                2,
+                _ => TimeSpan.FromMinutes(1),
+                cancellationToken: TestContext.Current.CancellationToken))
                 chunks.Add(chunk);
 
             chunks.Select(chunk => string.Join(",", chunk.Keys)).ShouldBe(["0,1", "2,3", "4"]);
@@ -58,7 +62,8 @@ public sealed class ScatterGatherTransportGatherInChunksTests
                 Requests(4),
                 1,
                 _ => TimeSpan.FromSeconds(4),
-                budget: TimeSpan.FromSeconds(9)))
+                budget: TimeSpan.FromSeconds(9),
+                cancellationToken: TestContext.Current.CancellationToken))
             {
                 chunks.Add(chunk);
                 // The caller's work on each chunk, 3 s on the container's clock, while the next chunk is gathered (it

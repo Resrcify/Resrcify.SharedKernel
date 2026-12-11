@@ -23,7 +23,9 @@ public sealed class ImageUnderTestTests
     {
         var image = new ImageUnderTest("Postgres", Image, "the fixtures' image", ImageAcquisition.LocalOnly, "set the image");
 
-        await using var container = await image.StartAsync(builder => builder.WithEnvironment("POSTGRES_PASSWORD", "test"));
+        await using var container = await image.StartAsync(
+            builder => builder.WithEnvironment("POSTGRES_PASSWORD", "test"),
+            TestContext.Current.CancellationToken);
 
         image.Description.ShouldStartWith($"Postgres: {Image} (the fixtures' image; local copy, not pulled fresh) = version ");
         image.Description.ShouldContain("postgres@sha256:");

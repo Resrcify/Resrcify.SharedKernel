@@ -38,7 +38,7 @@ public sealed class ServiceAccountServiceCollectionExtensionsTests
         using var api = new RecordingHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
         using var provider = Build(identity, api);
 
-        using var response = await Client(provider).GetAsync(ApiUrl);
+        using var response = await Client(provider).GetAsync(ApiUrl, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         api.Requests.Single().Authorization.ShouldBe("Bearer token-1");
@@ -52,9 +52,9 @@ public sealed class ServiceAccountServiceCollectionExtensionsTests
         using var provider = Build(identity, api);
         var client = Client(provider);
 
-        using var refused = await client.GetAsync(ApiUrl);
-        using var accepted = await client.GetAsync(ApiUrl);
-        using var again = await client.GetAsync(ApiUrl);
+        using var refused = await client.GetAsync(ApiUrl, TestContext.Current.CancellationToken);
+        using var accepted = await client.GetAsync(ApiUrl, TestContext.Current.CancellationToken);
+        using var again = await client.GetAsync(ApiUrl, TestContext.Current.CancellationToken);
 
         refused.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         accepted.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -69,11 +69,11 @@ public sealed class ServiceAccountServiceCollectionExtensionsTests
         using var api = new RecordingHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
         using var provider = Build(identity, api);
 
-        using var response = await Client(provider).GetAsync(ApiUrl);
+        using var response = await Client(provider).GetAsync(ApiUrl, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
         response.Content.Headers.ContentType!.MediaType.ShouldBe("application/problem+json");
-        var error = (await response.ToResultAsync()).Errors.Single();
+        var error = (await response.ToResultAsync(cancellationToken: TestContext.Current.CancellationToken)).Errors.Single();
         error.Code.ShouldBe(ErrorCodes.ServiceAccount.SignInFailed);
         error.Type.ShouldBe(ErrorType.ExternalFailure);
         api.Calls.ShouldBe(0);

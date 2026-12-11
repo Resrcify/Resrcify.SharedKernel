@@ -37,8 +37,11 @@ public sealed class ScatterGatherClientStandInTests
             .Answer<PlayerQuestion, GuildAnswer>("a", new GuildAnswer("player a"))
             .AnswerEvery<GuildQuestion, GuildAnswer>((key, question) => new GuildAnswer($"every {key} {question.Detail}"));
 
-        var guilds = await standIn.GatherAsync<GuildQuestion, GuildAnswer>(Guilds("a", "b"), Timeout);
-        var players = await standIn.GatherAsync<PlayerQuestion, GuildAnswer>(Players("a"), Timeout);
+        var guilds = await standIn.GatherAsync<GuildQuestion, GuildAnswer>(
+            Guilds("a", "b"),
+            Timeout,
+            TestContext.Current.CancellationToken);
+        var players = await standIn.GatherAsync<PlayerQuestion, GuildAnswer>(Players("a"), Timeout, TestContext.Current.CancellationToken);
 
         guilds.Results["a"].Name.ShouldBe("guild a");
         guilds.Results["b"].Name.ShouldBe("every b detail-b");
@@ -53,7 +56,10 @@ public sealed class ScatterGatherClientStandInTests
             .Fail<GuildQuestion>("missing", NotFound)
             .Fail<GuildQuestion>("unavailable", Down);
 
-        var gathered = await standIn.GatherAsync<GuildQuestion, GuildAnswer>(Guilds("missing", "unavailable"), Timeout);
+        var gathered = await standIn.GatherAsync<GuildQuestion, GuildAnswer>(
+            Guilds("missing", "unavailable"),
+            Timeout,
+            TestContext.Current.CancellationToken);
 
         gathered.Failures.Keys.ShouldBe(["missing", "unavailable"], ignoreOrder: true);
         gathered.SettledKeys.ShouldBe(["missing"]);
@@ -67,7 +73,10 @@ public sealed class ScatterGatherClientStandInTests
             .Answer<GuildQuestion, GuildAnswer>("a", new GuildAnswer("guild a"))
             .NeverAnswer<GuildQuestion>("silent");
 
-        var gathering = standIn.GatherAsync<GuildQuestion, GuildAnswer>(Guilds("a", "silent", "unscripted"), Timeout);
+        var gathering = standIn.GatherAsync<GuildQuestion, GuildAnswer>(
+            Guilds("a", "silent", "unscripted"),
+            Timeout,
+            TestContext.Current.CancellationToken);
         await standIn.TimeoutWaitsReachedAsync(1);
         _time.Advance(Timeout - TimeSpan.FromTicks(1));
         gathering.IsCompleted.ShouldBeFalse();
@@ -84,7 +93,10 @@ public sealed class ScatterGatherClientStandInTests
     {
         var standIn = new ScatterGatherClientStandIn(_time) { OnCall = call => _time.Advance(call.Timeout) };
 
-        var gathered = await standIn.GatherAsync<GuildQuestion, GuildAnswer>(Guilds("silent"), Timeout);
+        var gathered = await standIn.GatherAsync<GuildQuestion, GuildAnswer>(
+            Guilds("silent"),
+            Timeout,
+            TestContext.Current.CancellationToken);
 
         gathered.UnansweredKeys.ShouldBe(["silent"]);
         standIn.TimeoutWaits.ShouldBe(1);
@@ -97,9 +109,9 @@ public sealed class ScatterGatherClientStandInTests
             .AnswerEvery<GuildQuestion, GuildAnswer>((key, _) => new GuildAnswer(key))
             .NeverAnswerAny<GuildQuestion>();
 
-        var down = await standIn.GatherAsync<GuildQuestion, GuildAnswer>(Guilds("a"), Timeout);
+        var down = await standIn.GatherAsync<GuildQuestion, GuildAnswer>(Guilds("a"), Timeout, TestContext.Current.CancellationToken);
         standIn.ResumeAnswering<GuildQuestion>();
-        var up = await standIn.GatherAsync<GuildQuestion, GuildAnswer>(Guilds("a"), Timeout);
+        var up = await standIn.GatherAsync<GuildQuestion, GuildAnswer>(Guilds("a"), Timeout, TestContext.Current.CancellationToken);
 
         down.UnansweredKeys.ShouldBe(["a"]);
         up.Results.Keys.ShouldBe(["a"]);
@@ -117,7 +129,10 @@ public sealed class ScatterGatherClientStandInTests
 
         (await Should.ThrowAsync<InvalidOperationException>(() => standIn.GatherAsync<GuildQuestion, GuildAnswer>(Guilds("a"), Timeout)))
             .ShouldBeSameAs(first);
-        (await standIn.GatherAsync<GuildQuestion, GuildAnswer>(Guilds("a"), Timeout)).IsComplete.ShouldBeTrue();
+        (await standIn.GatherAsync<GuildQuestion, GuildAnswer>(
+            Guilds("a"),
+            Timeout,
+            TestContext.Current.CancellationToken)).IsComplete.ShouldBeTrue();
         (await Should.ThrowAsync<InvalidOperationException>(() => standIn.GatherAsync<GuildQuestion, GuildAnswer>(Guilds("a"), Timeout)))
             .ShouldBeSameAs(third);
         standIn.Calls.Count.ShouldBe(3);
@@ -130,14 +145,17 @@ public sealed class ScatterGatherClientStandInTests
             .AnswerEvery<GuildQuestion, GuildAnswer>((key, _) => new GuildAnswer(key));
         standIn.Hold();
 
-        var gathering = standIn.GatherAsync<GuildQuestion, GuildAnswer>(Guilds("a"), Timeout);
+        var gathering = standIn.GatherAsync<GuildQuestion, GuildAnswer>(Guilds("a"), Timeout, TestContext.Current.CancellationToken);
         await standIn.WaitUntilHeldAsync();
 
         gathering.IsCompleted.ShouldBeFalse();
         standIn.Calls.ShouldHaveSingleItem().Keys.ShouldBe(["a"]);
         standIn.Release();
         (await gathering).Results.Keys.ShouldBe(["a"]);
-        (await standIn.GatherAsync<GuildQuestion, GuildAnswer>(Guilds("b"), Timeout)).Results.Keys.ShouldBe(["b"]);
+        (await standIn.GatherAsync<GuildQuestion, GuildAnswer>(
+            Guilds("b"),
+            Timeout,
+            TestContext.Current.CancellationToken)).Results.Keys.ShouldBe(["b"]);
     }
 
     [Fact]
@@ -147,8 +165,11 @@ public sealed class ScatterGatherClientStandInTests
             .AnswerEvery<GuildQuestion, GuildAnswer>((key, _) => new GuildAnswer(key))
             .AnswerEvery<PlayerQuestion, GuildAnswer>((key, _) => new GuildAnswer(key));
 
-        await standIn.GatherAsync<GuildQuestion, GuildAnswer>(Guilds("a", "b"), Timeout);
-        await standIn.GatherAsync<PlayerQuestion, GuildAnswer>(Players("p"), TimeSpan.FromSeconds(5));
+        await standIn.GatherAsync<GuildQuestion, GuildAnswer>(Guilds("a", "b"), Timeout, TestContext.Current.CancellationToken);
+        await standIn.GatherAsync<PlayerQuestion, GuildAnswer>(
+            Players("p"),
+            TimeSpan.FromSeconds(5),
+            TestContext.Current.CancellationToken);
 
         standIn.Calls.Select(call => call.RequestType).ShouldBe([typeof(GuildQuestion), typeof(PlayerQuestion)]);
         var guilds = standIn.CallsOf<GuildQuestion>().ShouldHaveSingleItem();
@@ -165,7 +186,10 @@ public sealed class ScatterGatherClientStandInTests
         var standIn = new ScatterGatherClientStandIn(_time)
             .Answer<GuildQuestion, GuildAnswer>(ScatterGatherClientStandIn.RequestKey, new GuildAnswer("one"));
 
-        var answer = await standIn.RequestAsync<GuildQuestion, GuildAnswer>(new GuildQuestion("x"), Timeout);
+        var answer = await standIn.RequestAsync<GuildQuestion, GuildAnswer>(
+            new GuildQuestion("x"),
+            Timeout,
+            TestContext.Current.CancellationToken);
 
         answer.Value.Name.ShouldBe("one");
         standIn.Calls.ShouldHaveSingleItem().Kind.ShouldBe(ScatterGatherCallKind.Request);
@@ -179,7 +203,10 @@ public sealed class ScatterGatherClientStandInTests
             .Fail<GuildQuestion>("b", NotFound);
 
         var replies = new List<IScatterReply<GuildAnswer>>();
-        await foreach (var reply in standIn.StreamAsync<GuildQuestion, GuildAnswer>(Guilds("a", "b", "silent"), Timeout))
+        await foreach (var reply in standIn.StreamAsync<GuildQuestion, GuildAnswer>(
+            Guilds("a", "b", "silent"),
+            Timeout,
+            TestContext.Current.CancellationToken))
             replies.Add(reply);
 
         replies.Select(reply => reply.Key).ShouldBe(["a", "b"]);
@@ -199,7 +226,8 @@ public sealed class ScatterGatherClientStandInTests
             Guilds("a", "b", "c", "d", "e"),
             1,
             _ => TimeSpan.FromSeconds(4),
-            budget: TimeSpan.FromSeconds(13)))
+            budget: TimeSpan.FromSeconds(13),
+            cancellationToken: TestContext.Current.CancellationToken))
             chunks.Add(chunk);
 
         chunks.Select(chunk => chunk.Status).ShouldBe(
@@ -221,7 +249,7 @@ public sealed class ScatterGatherClientStandInTests
         var client = provider.GetRequiredService<IScatterGatherClient>();
         standIn.Hold();
 
-        var gathering = client.GatherAsync<GuildQuestion, GuildAnswer>(Guilds("a"), Timeout);
+        var gathering = client.GatherAsync<GuildQuestion, GuildAnswer>(Guilds("a"), Timeout, TestContext.Current.CancellationToken);
         await standIn.WaitUntilHeldAsync();
         inner.Sent.ShouldBeEmpty();
         standIn.Release();

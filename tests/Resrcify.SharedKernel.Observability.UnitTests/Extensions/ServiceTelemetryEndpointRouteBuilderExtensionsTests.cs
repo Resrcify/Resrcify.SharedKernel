@@ -32,8 +32,8 @@ public sealed class ServiceTelemetryEndpointRouteBuilderExtensionsTests
         meter.CreateCounter<long>("scrape_test.requests").Add(3);
         using var client = app.GetTestClient();
 
-        using var response = await client.GetAsync(new Uri("/metrics", UriKind.Relative));
-        var body = await response.Content.ReadAsStringAsync();
+        using var response = await client.GetAsync(new Uri("/metrics", UriKind.Relative), TestContext.Current.CancellationToken);
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         body.ShouldContain("scrape_test_requests_total");
@@ -45,7 +45,7 @@ public sealed class ServiceTelemetryEndpointRouteBuilderExtensionsTests
         await using var app = await StartAsync(app => app.MapServiceMetrics("/internal/metrics"));
         using var client = app.GetTestClient();
 
-        using var response = await client.GetAsync(new Uri("/internal/metrics", UriKind.Relative));
+        using var response = await client.GetAsync(new Uri("/internal/metrics", UriKind.Relative), TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }

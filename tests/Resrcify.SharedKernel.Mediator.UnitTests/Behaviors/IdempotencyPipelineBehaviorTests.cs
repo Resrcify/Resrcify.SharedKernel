@@ -55,8 +55,8 @@ public sealed class IdempotencyPipelineBehaviorTests
         var first = new CreateShard("Main", "key-1");
         var repeat = new CreateShard("Main", "key-1");
 
-        var firstResult = await scope.ServiceProvider.GetRequiredService<ISender>().Send(first);
-        var repeated = await scope.ServiceProvider.GetRequiredService<ISender>().Send(repeat);
+        var firstResult = await scope.ServiceProvider.GetRequiredService<ISender>().Send(first, TestContext.Current.CancellationToken);
+        var repeated = await scope.ServiceProvider.GetRequiredService<ISender>().Send(repeat, TestContext.Current.CancellationToken);
 
         _handled.Count.ShouldBe(1);
         repeated.Value.ShouldBe(firstResult.Value);
@@ -223,7 +223,11 @@ public sealed class IdempotencyPipelineBehaviorTests
         await SendAsync(services, new CreateShardInTransaction("key-1"));
 
         _handled.Count.ShouldBe(1);
-        await unitOfWork.ReceivedWithAnyArgs(1).ExecuteInTransactionAsync<Result<ShardView>>(default!, default, default, default);
+        await unitOfWork.ReceivedWithAnyArgs(1).ExecuteInTransactionAsync<Result<ShardView>>(
+            default!,
+            default,
+            default,
+            CancellationToken.None);
     }
 
     [Fact]

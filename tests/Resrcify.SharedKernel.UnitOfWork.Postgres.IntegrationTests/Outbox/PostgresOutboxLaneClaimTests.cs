@@ -25,17 +25,20 @@ public sealed class PostgresOutboxLaneClaimTests(PostgresFixture pg)
     {
         var connectionString = pg.CreateIsolatedConnectionString();
         await using var context = SnakeCaseOutboxContext.Create(connectionString);
-        await context.Database.EnsureCreatedAsync();
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
         var waiting = Message();
         var processed = Message();
         processed.ProcessedOnUtc = DateTime.UtcNow;
         context.AddRange(waiting, processed);
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        await using var transaction = await context.Database.BeginTransactionAsync();
+        await using var transaction = await context.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
 
-        (await PostgresOutboxLaneClaim.Instance.TryClaimAsync(context, waiting.Id, default)).ShouldBeTrue();
-        (await PostgresOutboxLaneClaim.Instance.TryClaimAsync(context, processed.Id, default)).ShouldBeFalse();
+        (await PostgresOutboxLaneClaim.Instance.TryClaimAsync(context, waiting.Id, TestContext.Current.CancellationToken)).ShouldBeTrue();
+        (await PostgresOutboxLaneClaim.Instance.TryClaimAsync(
+            context,
+            processed.Id,
+            TestContext.Current.CancellationToken)).ShouldBeFalse();
     }
 
     [Fact]
@@ -43,17 +46,17 @@ public sealed class PostgresOutboxLaneClaimTests(PostgresFixture pg)
     {
         var connectionString = pg.CreateIsolatedConnectionString();
         await using var holder = SnakeCaseOutboxContext.Create(connectionString);
-        await holder.Database.EnsureCreatedAsync();
+        await holder.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
         var message = Message();
         holder.Add(message);
-        await holder.SaveChangesAsync();
-        await using var held = await holder.Database.BeginTransactionAsync();
-        (await PostgresOutboxLaneClaim.Instance.TryClaimAsync(holder, message.Id, default)).ShouldBeTrue();
+        await holder.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await using var held = await holder.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        (await PostgresOutboxLaneClaim.Instance.TryClaimAsync(holder, message.Id, TestContext.Current.CancellationToken)).ShouldBeTrue();
 
         await using var other = SnakeCaseOutboxContext.Create(connectionString);
-        await using var otherTransaction = await other.Database.BeginTransactionAsync();
+        await using var otherTransaction = await other.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
 
-        (await PostgresOutboxLaneClaim.Instance.TryClaimAsync(other, message.Id, default)).ShouldBeFalse();
+        (await PostgresOutboxLaneClaim.Instance.TryClaimAsync(other, message.Id, TestContext.Current.CancellationToken)).ShouldBeFalse();
     }
 
     private static OutboxMessage Message()

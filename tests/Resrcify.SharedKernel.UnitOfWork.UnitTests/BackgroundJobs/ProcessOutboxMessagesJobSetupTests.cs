@@ -44,7 +44,7 @@ public class ProcessOutboxMessagesJobSetupTests
             quartz.AddProcessOutboxMessagesJob<TestDbContext>()));
         var scheduler = await GetSchedulerAsync(provider);
 
-        var job = await scheduler.GetJobDetail(OutboxJobKey);
+        var job = await scheduler.GetJobDetail(OutboxJobKey, TestContext.Current.CancellationToken);
 
         job.ShouldNotBeNull();
         job.JobType.ShouldBe(typeof(ProcessOutboxMessagesJob<TestDbContext>));
@@ -64,7 +64,7 @@ public class ProcessOutboxMessagesJobSetupTests
                 transientRetries: new RetrySchedule(9, TimeSpan.FromSeconds(3), TimeSpan.FromMinutes(1), Jitter: true))));
         var scheduler = await GetSchedulerAsync(provider);
 
-        var job = await scheduler.GetJobDetail(OutboxJobKey);
+        var job = await scheduler.GetJobDetail(OutboxJobKey, TestContext.Current.CancellationToken);
 
         job.ShouldNotBeNull();
         job.JobDataMap.TryGetValue("ProcessBatchSize", out var batchSize).ShouldBeTrue();
@@ -88,13 +88,15 @@ public class ProcessOutboxMessagesJobSetupTests
             quartz.AddProcessOutboxMessagesJob<TestDbContext>(processInterval: TimeSpan.FromSeconds(45))));
         var scheduler = await GetSchedulerAsync(provider);
 
-        var trigger = (await scheduler.GetTriggersOfJob(OutboxJobKey)).ShouldHaveSingleItem();
+        var trigger = (await scheduler.GetTriggersOfJob(
+            OutboxJobKey,
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldHaveSingleItem();
 
         var simple = trigger.ShouldBeAssignableTo<ISimpleTrigger>();
         simple.ShouldNotBeNull();
         simple.RepeatInterval.ShouldBe(TimeSpan.FromSeconds(45));
         simple.RepeatCount.ShouldBe(-1);
-        var job = (await scheduler.GetJobDetail(OutboxJobKey)).ShouldNotBeNull();
+        var job = (await scheduler.GetJobDetail(OutboxJobKey, TestContext.Current.CancellationToken)).ShouldNotBeNull();
         job.JobDataMap["ProcessIntervalInMilliseconds"].ShouldBe(45_000L);
         job.JobDataMap.ContainsKey("ProcessIntervalInSeconds").ShouldBeFalse();
     }
@@ -113,7 +115,9 @@ public class ProcessOutboxMessagesJobSetupTests
         var scheduler = await GetSchedulerAsync(provider);
         var after = DateTimeOffset.UtcNow;
 
-        var trigger = (await scheduler.GetTriggersOfJob(OutboxJobKey)).ShouldHaveSingleItem();
+        var trigger = (await scheduler.GetTriggersOfJob(
+            OutboxJobKey,
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldHaveSingleItem();
 
         trigger.StartTimeUtc.ShouldBeGreaterThanOrEqualTo(before.AddSeconds(120).AddSeconds(-1));
         trigger.StartTimeUtc.ShouldBeLessThanOrEqualTo(after.AddSeconds(120).AddSeconds(1));
@@ -126,8 +130,10 @@ public class ProcessOutboxMessagesJobSetupTests
             quartz.AddProcessOutboxMessagesJob<TestDbContext>()));
         var scheduler = await GetSchedulerAsync(provider);
 
-        var job = await scheduler.GetJobDetail(OutboxJobKey);
-        var trigger = (await scheduler.GetTriggersOfJob(OutboxJobKey)).ShouldHaveSingleItem();
+        var job = await scheduler.GetJobDetail(OutboxJobKey, TestContext.Current.CancellationToken);
+        var trigger = (await scheduler.GetTriggersOfJob(
+            OutboxJobKey,
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldHaveSingleItem();
 
         job.ShouldNotBeNull();
         job.JobDataMap.TryGetValue("ProcessBatchSize", out var batchSize).ShouldBeTrue();
@@ -158,8 +164,8 @@ public class ProcessOutboxMessagesJobSetupTests
         });
         var scheduler = await GetSchedulerAsync(provider);
 
-        (await scheduler.GetJobDetail(OutboxJobKey)).ShouldNotBeNull();
-        (await scheduler.GetTriggersOfJob(OutboxJobKey)).Count.ShouldBe(1);
+        (await scheduler.GetJobDetail(OutboxJobKey, TestContext.Current.CancellationToken)).ShouldNotBeNull();
+        (await scheduler.GetTriggersOfJob(OutboxJobKey, cancellationToken: TestContext.Current.CancellationToken)).Count.ShouldBe(1);
     }
 
     [Fact]
@@ -172,8 +178,8 @@ public class ProcessOutboxMessagesJobSetupTests
         });
         var scheduler = await GetSchedulerAsync(provider);
 
-        (await scheduler.GetJobDetail(OutboxJobKey)).ShouldNotBeNull();
-        (await scheduler.GetTriggersOfJob(OutboxJobKey)).Count.ShouldBe(1);
+        (await scheduler.GetJobDetail(OutboxJobKey, TestContext.Current.CancellationToken)).ShouldNotBeNull();
+        (await scheduler.GetTriggersOfJob(OutboxJobKey, cancellationToken: TestContext.Current.CancellationToken)).Count.ShouldBe(1);
     }
 
     [Fact]
@@ -190,8 +196,8 @@ public class ProcessOutboxMessagesJobSetupTests
             }));
         var scheduler = await GetSchedulerAsync(provider);
 
-        var job = await scheduler.GetJobDetail(OutboxJobKey);
-        var trigger = (await scheduler.GetTriggersOfJob(OutboxJobKey)).Single();
+        var job = await scheduler.GetJobDetail(OutboxJobKey, TestContext.Current.CancellationToken);
+        var trigger = (await scheduler.GetTriggersOfJob(OutboxJobKey, cancellationToken: TestContext.Current.CancellationToken)).Single();
 
         job.ShouldNotBeNull();
         job.JobDataMap.TryGetValue("ProcessBatchSize", out var batchSize).ShouldBeTrue();
@@ -218,10 +224,10 @@ public class ProcessOutboxMessagesJobSetupTests
 
         var scheduler = await GetSchedulerAsync(provider);
 
-        (await scheduler.GetJobDetail(OutboxJobs.Process<TestDbContext>())).ShouldNotBeNull();
-        (await scheduler.GetJobDetail(OutboxJobs.Process<SecondTestDbContext>())).ShouldNotBeNull();
-        (await scheduler.GetJobDetail(OutboxJobs.Cleanup<TestDbContext>())).ShouldNotBeNull();
-        (await scheduler.GetJobDetail(OutboxJobs.Cleanup<SecondTestDbContext>())).ShouldNotBeNull();
+        (await scheduler.GetJobDetail(OutboxJobs.Process<TestDbContext>(), TestContext.Current.CancellationToken)).ShouldNotBeNull();
+        (await scheduler.GetJobDetail(OutboxJobs.Process<SecondTestDbContext>(), TestContext.Current.CancellationToken)).ShouldNotBeNull();
+        (await scheduler.GetJobDetail(OutboxJobs.Cleanup<TestDbContext>(), TestContext.Current.CancellationToken)).ShouldNotBeNull();
+        (await scheduler.GetJobDetail(OutboxJobs.Cleanup<SecondTestDbContext>(), TestContext.Current.CancellationToken)).ShouldNotBeNull();
     }
 
     [Fact]
@@ -231,7 +237,9 @@ public class ProcessOutboxMessagesJobSetupTests
             quartz.AddProcessOutboxMessagesJob<TestDbContext>()));
         var scheduler = await GetSchedulerAsync(provider);
 
-        var trigger = (await scheduler.GetTriggersOfJob(OutboxJobs.Cleanup<TestDbContext>())).ShouldHaveSingleItem();
+        var trigger = (await scheduler.GetTriggersOfJob(
+            OutboxJobs.Cleanup<TestDbContext>(),
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldHaveSingleItem();
 
         trigger.ShouldBeAssignableTo<ISimpleTrigger>().RepeatInterval.ShouldBe(TimeSpan.FromHours(1));
     }
@@ -243,7 +251,7 @@ public class ProcessOutboxMessagesJobSetupTests
             quartz.AddProcessOutboxMessagesJob<TestDbContext>(processedRetention: TimeSpan.Zero)));
         var scheduler = await GetSchedulerAsync(provider);
 
-        (await scheduler.GetJobDetail(OutboxJobs.Cleanup<TestDbContext>())).ShouldBeNull();
+        (await scheduler.GetJobDetail(OutboxJobs.Cleanup<TestDbContext>(), TestContext.Current.CancellationToken)).ShouldBeNull();
     }
 
     [Fact]
@@ -281,7 +289,7 @@ public class ProcessOutboxMessagesJobSetupTests
         await using var provider = services.BuildServiceProvider();
         var scheduler = await GetSchedulerAsync(provider);
 
-        var job = await scheduler.GetJobDetail(OutboxJobKey);
+        var job = await scheduler.GetJobDetail(OutboxJobKey, TestContext.Current.CancellationToken);
 
         job.ShouldNotBeNull();
         job.JobDataMap.TryGetValue("ProcessMaxRetryCount", out var stored).ShouldBeTrue();
@@ -303,7 +311,7 @@ public class ProcessOutboxMessagesJobSetupTests
                 retries: OutboxRetryLimits.DefaultRetries with { MaxAttempts = 20 })));
         var scheduler = await GetSchedulerAsync(provider);
 
-        var job = await scheduler.GetJobDetail(OutboxJobKey);
+        var job = await scheduler.GetJobDetail(OutboxJobKey, TestContext.Current.CancellationToken);
 
         job.ShouldNotBeNull();
         job.JobDataMap.TryGetValue("ProcessMaxTransientRetryCount", out var maxTransientRetryCount).ShouldBeTrue();
@@ -351,8 +359,12 @@ public class ProcessOutboxMessagesJobSetupTests
         });
         var scheduler = await GetSchedulerAsync(provider);
 
-        var process = (await scheduler.GetTriggersOfJob(OutboxJobKey)).ShouldHaveSingleItem();
-        var cleanup = (await scheduler.GetTriggersOfJob(OutboxJobs.Cleanup<TestDbContext>())).ShouldHaveSingleItem();
+        var process = (await scheduler.GetTriggersOfJob(
+            OutboxJobKey,
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldHaveSingleItem();
+        var cleanup = (await scheduler.GetTriggersOfJob(
+            OutboxJobs.Cleanup<TestDbContext>(),
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldHaveSingleItem();
 
         process.StartTimeUtc.ShouldBe(fake.GetUtcNow().AddSeconds(60));
         cleanup.StartTimeUtc.ShouldBe(fake.GetUtcNow().AddMinutes(5));

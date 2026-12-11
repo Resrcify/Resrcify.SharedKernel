@@ -83,7 +83,7 @@ public abstract class ConventionalModuleTests
     protected virtual IServiceCollection? AppServices()
         => null;
 
-    [SkippableFact]
+    [Fact]
     public virtual void Modules_Should_ReachAnotherModuleOnlyThroughItsPublicSurface()
     {
         var violations = new List<string>();
@@ -100,7 +100,7 @@ public abstract class ConventionalModuleTests
         violations.ShouldBeEmpty();
     }
 
-    [SkippableFact]
+    [Fact]
     public virtual void Modules_Should_NotReferenceAnotherModulesDbContext()
     {
         var violations = new List<string>();
@@ -117,11 +117,11 @@ public abstract class ConventionalModuleTests
         violations.ShouldBeEmpty();
     }
 
-    [SkippableFact]
+    [Fact]
     public virtual void AppContainer_Should_HoldOnlyItsModulesHandlersAndConsumers()
     {
         var services = AppServices();
-        Skip.If(services is null, "No app registrations to check: override AppServices().");
+        Assert.SkipWhen(services is null, "No app registrations to check: override AppServices().");
 
         var violations = services
             .Where(IsHandlerOrConsumer)

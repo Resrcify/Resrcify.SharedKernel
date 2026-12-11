@@ -34,7 +34,7 @@ public sealed class MessageBusTestHarnessTests
 
         await host.Services.GetRequiredService<IBus>().Send(new OrderPlaced("o1"));
 
-        (await harness.Consumed.WaitForAsync<OrderPlaced>()).Id.ShouldBe("o1");
+        (await harness.Consumed.WaitForAsync<OrderPlaced>(cancellationToken: TestContext.Current.CancellationToken)).Id.ShouldBe("o1");
         var sent = harness.Sent.All.ShouldHaveSingleItem();
         sent.Message.ShouldBe(new OrderPlaced("o1"));
         sent.Destinations.ShouldBe(["orders"]);
@@ -46,10 +46,16 @@ public sealed class MessageBusTestHarnessTests
     {
         using var host = await StartAsync(new MessageBusTestNetwork());
         var harness = Harness(host);
-        var waiting = harness.Published.WaitForAsync<PlayerRenamed>(renamed => renamed.Name == "Han");
+        var waiting = harness.Published.WaitForAsync<PlayerRenamed>(
+            renamed => renamed.Name == "Han",
+            cancellationToken: TestContext.Current.CancellationToken);
 
-        await host.Services.GetRequiredService<IEventBus>().PublishAsync(new PlayerRenamed("p1", "Leia"));
-        await host.Services.GetRequiredService<IEventBus>().PublishAsync(new PlayerRenamed("p1", "Han"));
+        await host.Services.GetRequiredService<IEventBus>().PublishAsync(
+            new PlayerRenamed("p1", "Leia"),
+            TestContext.Current.CancellationToken);
+        await host.Services.GetRequiredService<IEventBus>().PublishAsync(
+            new PlayerRenamed("p1", "Han"),
+            TestContext.Current.CancellationToken);
 
         (await waiting).ShouldBe(new PlayerRenamed("p1", "Han"));
         harness.Published.Of<PlayerRenamed>().Count.ShouldBe(2);
@@ -61,7 +67,7 @@ public sealed class MessageBusTestHarnessTests
     {
         using var host = await StartAsync(new MessageBusTestNetwork());
         await host.Services.GetRequiredService<IBus>().Send(new OrderPlaced("o1"));
-        await Harness(host).Consumed.WaitForAsync<OrderPlaced>();
+        await Harness(host).Consumed.WaitForAsync<OrderPlaced>(cancellationToken: TestContext.Current.CancellationToken);
 
         var timeout = await Should.ThrowAsync<TimeoutException>(
             () => Harness(host).Consumed.WaitForAsync<OrderPlaced>(order => order.Id == "o2", TimeSpan.FromMilliseconds(100)));
@@ -79,7 +85,7 @@ public sealed class MessageBusTestHarnessTests
 
         await host.Services.GetRequiredService<IBus>().Send(new OrderPlaced("o1"));
 
-        await harness.Consumed.WaitForAsync<OrderPlaced>();
+        await harness.Consumed.WaitForAsync<OrderPlaced>(cancellationToken: TestContext.Current.CancellationToken);
         harness.Faulted.All.Count.ShouldBe(2);
         harness.Faulted.All.ShouldAllBe(faulted => faulted.Exception is InvalidOperationException && faulted.Queue == "orders");
         host.Services.GetRequiredService<Orders>().Placed.ShouldBe(["o1"]);
@@ -95,12 +101,12 @@ public sealed class MessageBusTestHarnessTests
 
         await host.Services.GetRequiredService<IBus>().Send(new OrderPlaced("o1"));
 
-        var deadLettered = await harness.DeadLettered.WaitForAsync<OrderPlaced>();
+        var deadLettered = await harness.DeadLettered.WaitForAsync<OrderPlaced>(cancellationToken: TestContext.Current.CancellationToken);
         deadLettered.Id.ShouldBe("o1");
         harness.DeadLettered.All.ShouldHaveSingleItem().Exception!.Message.ShouldBe("the warehouse is down");
         harness.Consumed.All.ShouldBeEmpty();
         // The error queue holds it, and isn't waited for.
-        await network.WaitUntilIdleAsync();
+        await network.WaitUntilIdleAsync(cancellationToken: TestContext.Current.CancellationToken);
         network.Network.GetCount("orders.error").ShouldBe(1);
     }
 

@@ -116,7 +116,7 @@ public sealed class RabbitMqOptionsTests
             configureServices: services => services.AddMessageBusTestHarness());
 
         await Should.NotThrowAsync(() => host.StartAsync());
-        await host.StopAsync();
+        await host.StopAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public sealed class RabbitMqOptionsTests
             bus => bus.UseRabbitMqFromConfiguration().UseInMemory());
 
         await Should.NotThrowAsync(() => host.StartAsync());
-        await host.StopAsync();
+        await host.StopAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]

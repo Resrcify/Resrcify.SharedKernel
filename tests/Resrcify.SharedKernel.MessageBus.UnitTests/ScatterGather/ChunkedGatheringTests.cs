@@ -32,7 +32,7 @@ public sealed class ChunkedGatheringTests
     {
         var client = new ScriptedClient();
 
-        var chunks = await ToListAsync(Gather(client, Requests("a", "b", "c", "d", "e"), chunkSize: 2));
+        var chunks = await ToListAsync(Gather(client, Requests("a", "b", "c", "d", "e"), chunkSize: 2, cancellationToken: TestContext.Current.CancellationToken));
 
         chunks.Select(chunk => chunk.Index).ShouldBe([0, 1, 2]);
         chunks.ShouldAllBe(chunk => chunk.Count == 3 && chunk.IsGathered);
@@ -47,10 +47,10 @@ public sealed class ChunkedGatheringTests
     public async Task GatherAsync_ShouldAskTheFirstChunkWhenTheCallerAsksForIt_AndEachNextOneAheadOfTheCaller()
     {
         var client = new ScriptedClient();
-        var chunks = Gather(client, Requests("a", "b", "c", "d"), chunkSize: 1);
+        var chunks = Gather(client, Requests("a", "b", "c", "d"), chunkSize: 1, cancellationToken: TestContext.Current.CancellationToken);
 
         client.Calls.ShouldBeEmpty();
-        await using var enumerator = chunks.GetAsyncEnumerator();
+        await using var enumerator = chunks.GetAsyncEnumerator(TestContext.Current.CancellationToken);
         client.Calls.ShouldBeEmpty();
 
         // The caller holds a chunk while the next one is asked; the one after that waits for the caller to take it.
@@ -67,7 +67,7 @@ public sealed class ChunkedGatheringTests
         var failure = new InvalidOperationException("The broker went away.");
         var client = new ScriptedClient { ThrowOnCall = { [1] = failure } };
 
-        var chunks = await ToListAsync(Gather(client, Requests("a", "b", "c"), chunkSize: 1));
+        var chunks = await ToListAsync(Gather(client, Requests("a", "b", "c"), chunkSize: 1, cancellationToken: TestContext.Current.CancellationToken));
 
         chunks.Select(chunk => chunk.Status)
             .ShouldBe([GatheredChunkStatus.Gathered, GatheredChunkStatus.Failed, GatheredChunkStatus.Gathered]);
@@ -89,7 +89,8 @@ public sealed class ChunkedGatheringTests
             Requests("a", "b", "c", "d", "e"),
             chunkSize: 1,
             timeoutForChunk: _ => Seconds(4),
-            budget: Seconds(10)));
+            budget: Seconds(10),
+            cancellationToken: TestContext.Current.CancellationToken));
 
         chunks.Count.ShouldBe(3);
         chunks.Take(2).ShouldAllBe(chunk => chunk.IsGathered);
@@ -109,7 +110,13 @@ public sealed class ChunkedGatheringTests
         var client = new ScriptedClient();
         var chunks = new List<GatheredChunk<Answer>>();
 
-        await foreach (var chunk in Gather(client, Requests("a", "b", "c"), chunkSize: 1, timeoutForChunk: _ => Seconds(2), budget: Seconds(5)))
+        await foreach (var chunk in Gather(
+            client,
+            Requests("a", "b", "c"),
+            chunkSize: 1,
+            timeoutForChunk: _ => Seconds(2),
+            budget: Seconds(5),
+            cancellationToken: TestContext.Current.CancellationToken))
         {
             chunks.Add(chunk);
             _time.Advance(Seconds(4));   // the caller stores the chunk
@@ -127,7 +134,7 @@ public sealed class ChunkedGatheringTests
     {
         var client = new ScriptedClient { NotFoundKeys = { "b", "e" } };
 
-        var chunks = await ToListAsync(Gather(client, Requests("a", "b", "c", "d", "e"), chunkSize: 2));
+        var chunks = await ToListAsync(Gather(client, Requests("a", "b", "c", "d", "e"), chunkSize: 2, cancellationToken: TestContext.Current.CancellationToken));
         var total = chunks.Aggregate(GatheredCounts.None, (sum, chunk) => sum + chunk.Counts);
 
         total.Asked.ShouldBe(5);
@@ -142,7 +149,7 @@ public sealed class ChunkedGatheringTests
     {
         var client = new ScriptedClient();
 
-        (await ToListAsync(Gather(client, Requests(), chunkSize: 10))).ShouldBeEmpty();
+        (await ToListAsync(Gather(client, Requests(), chunkSize: 10, cancellationToken: TestContext.Current.CancellationToken))).ShouldBeEmpty();
         client.Calls.ShouldBeEmpty();
     }
 

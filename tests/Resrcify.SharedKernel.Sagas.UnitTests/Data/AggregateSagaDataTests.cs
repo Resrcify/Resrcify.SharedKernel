@@ -24,7 +24,7 @@ public sealed class AggregateSagaDataTests
     [Fact]
     public async Task TheSaga_Should_CreateTheAggregate_WithItsFactory_UnderItsOwnId()
     {
-        await _harness.HandleAsync(new ParcelSent(ParcelId, "Main Street 1"));
+        await _harness.HandleAsync(new ParcelSent(ParcelId, "Main Street 1"), cancellationToken: TestContext.Current.CancellationToken);
 
         var parcel = _harness.Data!;
         parcel.ShouldSatisfyAllConditions(
@@ -38,9 +38,9 @@ public sealed class AggregateSagaDataTests
     [Fact]
     public async Task WhatTheAggregateRaises_Should_BeTheHarnessDomainEvents_InOrder()
     {
-        await _harness.HandleAsync(new ParcelSent(ParcelId, "Main Street 1"));
-        await _harness.HandleAsync(new ParcelScanned(ParcelId, "North"));
-        await _harness.HandleAsync(new ParcelDelivered(ParcelId));
+        await _harness.HandleAsync(new ParcelSent(ParcelId, "Main Street 1"), cancellationToken: TestContext.Current.CancellationToken);
+        await _harness.HandleAsync(new ParcelScanned(ParcelId, "North"), cancellationToken: TestContext.Current.CancellationToken);
+        await _harness.HandleAsync(new ParcelDelivered(ParcelId), cancellationToken: TestContext.Current.CancellationToken);
 
         _harness.DomainEventsOf<ParcelEvent>().ShouldSatisfyAllConditions(
             events => events.Count.ShouldBe(2),
@@ -53,10 +53,10 @@ public sealed class AggregateSagaDataTests
     [Fact]
     public async Task AMessageNotHandled_Should_RaiseNothing_AndClearDomainEvents_ForgetWhatWasRaised()
     {
-        await _harness.HandleAsync(new ParcelSent(ParcelId, "Main Street 1"));
+        await _harness.HandleAsync(new ParcelSent(ParcelId, "Main Street 1"), cancellationToken: TestContext.Current.CancellationToken);
         _harness.ClearDomainEvents();
 
-        await _harness.HandleAsync(new ParcelSent(ParcelId, "Elsewhere"));
+        await _harness.HandleAsync(new ParcelSent(ParcelId, "Elsewhere"), cancellationToken: TestContext.Current.CancellationToken);
 
         _harness.DomainEvents.ShouldBeEmpty();
         _harness.Data!.Address.ShouldBe("Main Street 1");
@@ -65,7 +65,7 @@ public sealed class AggregateSagaDataTests
     [Fact]
     public async Task AMessageThatThrows_Should_KeepNothingOfIt_AndTheHarness_RefuseMore()
     {
-        await _harness.HandleAsync(new ParcelSent(ParcelId, "Main Street 1"));
+        await _harness.HandleAsync(new ParcelSent(ParcelId, "Main Street 1"), cancellationToken: TestContext.Current.CancellationToken);
         _harness.ClearDomainEvents();
 
         await Should.ThrowAsync<InvalidOperationException>(() => _harness.HandleAsync(new ParcelLost(ParcelId)));

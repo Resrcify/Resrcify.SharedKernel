@@ -42,7 +42,9 @@ public sealed class ModuleConsumersTests
             });
         using var publisher = await InMemoryServices.StartAsync(network, _ => { });
 
-        await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(new AccountOpened("a-1"));
+        await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(
+            new AccountOpened("a-1"),
+            TestContext.Current.CancellationToken);
         await InMemoryServices.WaitUntilAsync(() => logs.Collector.GetSnapshot()
             .Any(entry => entry.Message == LedgerAccountOpenedHandler.Message));
 

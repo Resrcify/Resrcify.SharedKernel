@@ -149,7 +149,7 @@ public sealed class QuartzJobsHealthCheckTests
     {
         await using var host = await BuildAsync(quartz => quartz.AddIntervalJob<NoopJob>(TimeSpan.FromMinutes(1)));
         var scheduler = await host.SchedulerAsync();
-        await scheduler.PauseJob(Ranks);
+        await scheduler.PauseJob(Ranks, TestContext.Current.CancellationToken);
 
         host.Clock.Advance(TimeSpan.FromHours(1));
         var result = await host.CheckAsync();
@@ -257,7 +257,9 @@ public sealed class QuartzJobsHealthCheckTests
         await using var provider = services.BuildServiceProvider();
 
         var registration = provider.GetRequiredService<IOptions<HealthCheckServiceOptions>>().Value.Registrations.Single();
-        var result = await registration.Factory(provider).CheckHealthAsync(new HealthCheckContext { Registration = registration });
+        var result = await registration.Factory(provider).CheckHealthAsync(
+            new HealthCheckContext { Registration = registration },
+            TestContext.Current.CancellationToken);
 
         registration.Tags.ShouldContain("live");
         registration.FailureStatus.ShouldBe(HealthStatus.Unhealthy);

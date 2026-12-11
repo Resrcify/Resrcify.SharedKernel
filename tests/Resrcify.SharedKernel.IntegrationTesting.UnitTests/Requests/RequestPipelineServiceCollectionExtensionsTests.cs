@@ -29,8 +29,8 @@ public sealed class RequestPipelineServiceCollectionExtensionsTests
         await using var provider = Build(services => services.RecordHandledRequests(handled));
         var sender = provider.GetRequiredService<ISender>();
 
-        await sender.Send(new Rename("first"));
-        await sender.Send(new Count());
+        await sender.Send(new Rename("first"), TestContext.Current.CancellationToken);
+        await sender.Send(new Count(), TestContext.Current.CancellationToken);
 
         handled.All.Select(entry => entry.Request).ShouldBe([new Rename("first"), new Count()]);
         handled.All[1].Response.ShouldBeOfType<Result<int>>().Value.ShouldBe(7);
@@ -43,7 +43,7 @@ public sealed class RequestPipelineServiceCollectionExtensionsTests
         var handled = new HandledRequests();
         await using var provider = Build(services => services.RecordHandledRequests(handled));
 
-        await provider.GetRequiredService<ISender>().Send(new Rename("first"));
+        await provider.GetRequiredService<ISender>().Send(new Rename("first"), TestContext.Current.CancellationToken);
 
         // The recorder entered before the service's behavior and left after it: the request's whole effect is done.
         _steps.All.ShouldBe(["behavior entered, recorder: Entered", "handler", "behavior left, recorder: Entered"]);
@@ -56,7 +56,7 @@ public sealed class RequestPipelineServiceCollectionExtensionsTests
         var handled = new HandledRequests();
         await using var provider = Build(services => services.RecordHandledRequests(handled, HandledRequestsPosition.Innermost));
 
-        await provider.GetRequiredService<ISender>().Send(new Rename("first"));
+        await provider.GetRequiredService<ISender>().Send(new Rename("first"), TestContext.Current.CancellationToken);
 
         _steps.All.ShouldBe(["behavior entered, recorder: ", "handler", "behavior left, recorder: Entered+Left"]);
         handled.StepsOf<Rename>().ShouldBe([HandlingStep.Entered, HandlingStep.Left]);
@@ -70,10 +70,10 @@ public sealed class RequestPipelineServiceCollectionExtensionsTests
         var sender = provider.GetRequiredService<ISender>();
 
         var twoNamedB = handled.WaitForAsync<Rename>(rename => rename.Name == "b", count: 2);
-        await sender.Send(new Rename("a"));
-        await sender.Send(new Rename("b"));
+        await sender.Send(new Rename("a"), TestContext.Current.CancellationToken);
+        await sender.Send(new Rename("b"), TestContext.Current.CancellationToken);
         twoNamedB.IsCompleted.ShouldBeFalse();
-        await sender.Send(new Rename("b"));
+        await sender.Send(new Rename("b"), TestContext.Current.CancellationToken);
 
         (await twoNamedB).Select(entry => entry.Request).ShouldBe([new Rename("b"), new Rename("b")]);
         (await handled.WaitForAsync<Rename>()).Single().Request.ShouldBe(new Rename("a"));
@@ -89,7 +89,7 @@ public sealed class RequestPipelineServiceCollectionExtensionsTests
                 .AddSingleton(release)
                 .RecordHandledRequests(handled, HandledRequestsPosition.Innermost));
 
-        var sent = provider.GetRequiredService<ISender>().Send(new Wait());
+        var sent = provider.GetRequiredService<ISender>().Send(new Wait(), TestContext.Current.CancellationToken);
         var entered = await handled.WaitUntilEnteredAsync<Wait>();
 
         entered.ShouldBe(new Wait());
@@ -111,7 +111,7 @@ public sealed class RequestPipelineServiceCollectionExtensionsTests
         var sender = provider.GetRequiredService<ISender>();
 
         var thrown = await Should.ThrowAsync<TimeoutException>(() => sender.Send(new Rename("first")));
-        await sender.Send(new Count());
+        await sender.Send(new Count(), TestContext.Current.CancellationToken);
 
         thrown.ShouldBeSameAs(failure);
         _steps.All.Count(step => step == "handler").ShouldBe(1);
@@ -138,7 +138,7 @@ public sealed class RequestPipelineServiceCollectionExtensionsTests
         var handled = new HandledRequests();
         await using var provider = Build(services => services.RecordHandledRequests(handled));
 
-        await provider.GetRequiredService<ISender>().Send(new Ping());
+        await provider.GetRequiredService<ISender>().Send(new Ping(), TestContext.Current.CancellationToken);
 
         handled.All.Single().Response.ShouldBe("pong");
     }

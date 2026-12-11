@@ -38,7 +38,7 @@ public sealed class OutboxDedupTests
 
     public OutboxDedupTests(PostgresFixture pg) => _pg = pg;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         var collection = new ServiceCollection();
 
@@ -58,7 +58,7 @@ public sealed class OutboxDedupTests
         await ctx.Database.EnsureCreatedAsync();
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         await using (var scope = _services.CreateAsyncScope())
         {
@@ -84,7 +84,7 @@ public sealed class OutboxDedupTests
                 + "WHERE schemaname = {0} AND indexname = {1}",
                 TestDbContext.OutboxSchema,
                 "IX_OutboxMessages_Dedup")
-            .SingleOrDefaultAsync();
+            .SingleOrDefaultAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         indexDef.ShouldNotBeNull();
         indexDef.ShouldContain("UNIQUE", Case.Insensitive);
@@ -104,10 +104,10 @@ public sealed class OutboxDedupTests
         ctx.Aggregates.Add(aggregate);
 
         // Act
-        await ctx.SaveChangesAsync();
+        await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        var rows = await ctx.OutboxMessages.AsNoTracking().ToListAsync();
+        var rows = await ctx.OutboxMessages.AsNoTracking().ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
         rows.ShouldHaveSingleItem();
         rows[0].DedupKey.ShouldBe($"{typeof(TestDedupableEvent).FullName}:shard-1");
     }
@@ -123,7 +123,7 @@ public sealed class OutboxDedupTests
         {
             var ctx = firstScope.ServiceProvider.GetRequiredService<TestDbContext>();
             ctx.Aggregates.Add(first);
-            await ctx.SaveChangesAsync();
+            await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         // Act — second transaction tries the same dedup key from a fresh DbContext.
@@ -155,7 +155,7 @@ public sealed class OutboxDedupTests
         await using (var verifyScope = _services.CreateAsyncScope())
         {
             var ctx = verifyScope.ServiceProvider.GetRequiredService<TestDbContext>();
-            var rows = await ctx.OutboxMessages.AsNoTracking().ToListAsync();
+            var rows = await ctx.OutboxMessages.AsNoTracking().ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
             rows.ShouldHaveSingleItem();
         }
     }
@@ -171,11 +171,11 @@ public sealed class OutboxDedupTests
         {
             var ctx = scope.ServiceProvider.GetRequiredService<TestDbContext>();
             ctx.Aggregates.Add(aggregate);
-            await ctx.SaveChangesAsync();
+            await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-            var row = await ctx.OutboxMessages.SingleAsync();
+            var row = await ctx.OutboxMessages.SingleAsync(cancellationToken: TestContext.Current.CancellationToken);
             row.ProcessedOnUtc = DateTime.UtcNow;
-            await ctx.SaveChangesAsync();
+            await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         // Act — fresh aggregate, same dedup key. Partial unique index filters on
@@ -187,7 +187,7 @@ public sealed class OutboxDedupTests
         {
             var ctx = scope.ServiceProvider.GetRequiredService<TestDbContext>();
             ctx.Aggregates.Add(second);
-            await ctx.SaveChangesAsync();
+            await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         // Assert — two rows now: first (processed), second (unprocessed)
@@ -196,7 +196,7 @@ public sealed class OutboxDedupTests
             var ctx = scope.ServiceProvider.GetRequiredService<TestDbContext>();
             var rows = await ctx.OutboxMessages.AsNoTracking()
                 .OrderBy(m => m.OccurredOnUtc)
-                .ToListAsync();
+                .ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
             rows.Count.ShouldBe(2);
             rows[0].ProcessedOnUtc.ShouldNotBeNull();
             rows[1].ProcessedOnUtc.ShouldBeNull();
@@ -214,23 +214,23 @@ public sealed class OutboxDedupTests
         await using (var scope = _services.CreateAsyncScope())
         {
             var ctx = scope.ServiceProvider.GetRequiredService<TestDbContext>();
-            await using var userTx = await ctx.Database.BeginTransactionAsync();
+            await using var userTx = await ctx.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
 
             ctx.Aggregates.Add(aggregate);
-            await ctx.SaveChangesAsync();
+            await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-            (await ctx.Aggregates.AsNoTracking().CountAsync()).ShouldBe(1);
-            (await ctx.OutboxMessages.AsNoTracking().CountAsync()).ShouldBe(1);
+            (await ctx.Aggregates.AsNoTracking().CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(1);
+            (await ctx.OutboxMessages.AsNoTracking().CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(1);
 
-            await userTx.RollbackAsync();
+            await userTx.RollbackAsync(TestContext.Current.CancellationToken);
         }
 
         // Assert — both rows vanish; interceptor honored the caller's rollback
         await using (var scope = _services.CreateAsyncScope())
         {
             var ctx = scope.ServiceProvider.GetRequiredService<TestDbContext>();
-            (await ctx.Aggregates.AsNoTracking().CountAsync()).ShouldBe(0);
-            (await ctx.OutboxMessages.AsNoTracking().CountAsync()).ShouldBe(0);
+            (await ctx.Aggregates.AsNoTracking().CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(0);
+            (await ctx.OutboxMessages.AsNoTracking().CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(0);
         }
     }
 
@@ -245,14 +245,14 @@ public sealed class OutboxDedupTests
         {
             var ctx = scope.ServiceProvider.GetRequiredService<TestDbContext>();
             ctx.Aggregates.Add(seed);
-            await ctx.SaveChangesAsync();
+            await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using (var scope = _services.CreateAsyncScope())
         {
             var ctx = scope.ServiceProvider.GetRequiredService<TestDbContext>();
-            ctx.OutboxMessages.RemoveRange(await ctx.OutboxMessages.ToListAsync());
-            await ctx.SaveChangesAsync();
+            ctx.OutboxMessages.RemoveRange(await ctx.OutboxMessages.ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
+            await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         // Act — SaveChanges with a PK collision and no caller transaction
@@ -272,8 +272,8 @@ public sealed class OutboxDedupTests
         await using (var scope = _services.CreateAsyncScope())
         {
             var ctx = scope.ServiceProvider.GetRequiredService<TestDbContext>();
-            (await ctx.OutboxMessages.AsNoTracking().CountAsync()).ShouldBe(0);
-            (await ctx.Aggregates.AsNoTracking().CountAsync()).ShouldBe(1);
+            (await ctx.OutboxMessages.AsNoTracking().CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(0);
+            (await ctx.Aggregates.AsNoTracking().CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(1);
         }
     }
 }

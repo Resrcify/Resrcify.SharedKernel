@@ -336,12 +336,12 @@ public sealed partial class ServiceTelemetryServiceCollectionExtensionsTests
         app.MapGet("/health/ready", () => "ok");
         app.MapGet("/metrics", () => "ok");
         app.MapGet("/players", () => "ok");
-        await app.StartAsync();
+        await app.StartAsync(TestContext.Current.CancellationToken);
         using var client = app.GetTestClient();
 
-        await client.GetAsync(new Uri("/health/ready", UriKind.Relative));
-        await client.GetAsync(new Uri("/metrics", UriKind.Relative));
-        await client.GetAsync(new Uri("/players", UriKind.Relative));
+        await client.GetAsync(new Uri("/health/ready", UriKind.Relative), TestContext.Current.CancellationToken);
+        await client.GetAsync(new Uri("/metrics", UriKind.Relative), TestContext.Current.CancellationToken);
+        await client.GetAsync(new Uri("/players", UriKind.Relative), TestContext.Current.CancellationToken);
         await WaitUntilAsync(() => PathsOf(exported).Contains("/players"));
 
         PathsOf(exported).ShouldBe(["/players"]);

@@ -27,7 +27,7 @@ public sealed class CleanupOutboxMessagesJobTests(PostgresFixture pg)
 {
     private ServiceProvider _services = default!;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         var connectionString = pg.CreateIsolatedConnectionString();
         _services = new ServiceCollection()
@@ -37,7 +37,7 @@ public sealed class CleanupOutboxMessagesJobTests(PostgresFixture pg)
         await scope.ServiceProvider.GetRequiredService<TestDbContext>().Database.EnsureCreatedAsync();
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         await using (var scope = _services.CreateAsyncScope())
             await scope.ServiceProvider.GetRequiredService<TestDbContext>().Database.EnsureDeletedAsync();

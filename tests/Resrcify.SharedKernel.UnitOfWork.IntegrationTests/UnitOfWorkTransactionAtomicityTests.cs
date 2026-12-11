@@ -51,14 +51,13 @@ public sealed class UnitOfWorkTransactionAtomicityTests
             var ctx = scope.ServiceProvider.GetRequiredService<TestDbContext>();
             var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
-            var result = await uow.ExecuteInTransactionAsync<Result>(
-                async _ =>
+            var result = await uow.ExecuteInTransactionAsync<Result>(async _ =>
                 {
                     var aggregate = new TestAggregate(aggregateId, "success-path");
                     aggregate.ChangeName("renamed");
                     ctx.Aggregates.Add(aggregate);
                     return Result.Success();
-                });
+                }, cancellationToken: TestContext.Current.CancellationToken);
 
             result.IsSuccess.ShouldBeTrue();
         }
@@ -67,8 +66,8 @@ public sealed class UnitOfWorkTransactionAtomicityTests
         await using (var scope = services.CreateAsyncScope())
         {
             var ctx = scope.ServiceProvider.GetRequiredService<TestDbContext>();
-            (await ctx.Aggregates.AsNoTracking().CountAsync()).ShouldBe(1);
-            (await ctx.OutboxMessages.AsNoTracking().CountAsync()).ShouldBe(1);
+            (await ctx.Aggregates.AsNoTracking().CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(1);
+            (await ctx.OutboxMessages.AsNoTracking().CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(1);
         }
     }
 
@@ -88,14 +87,13 @@ public sealed class UnitOfWorkTransactionAtomicityTests
             var ctx = scope.ServiceProvider.GetRequiredService<TestDbContext>();
             var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
-            var result = await uow.ExecuteInTransactionAsync<Result>(
-                async _ =>
+            var result = await uow.ExecuteInTransactionAsync<Result>(async _ =>
                 {
                     var aggregate = new TestAggregate(aggregateId, "failure-path");
                     aggregate.ChangeName("renamed");
                     ctx.Aggregates.Add(aggregate);
                     return Result.Failure(Error.Failure("test", "intentional failure"));
-                });
+                }, cancellationToken: TestContext.Current.CancellationToken);
 
             result.IsFailure.ShouldBeTrue();
         }
@@ -104,8 +102,8 @@ public sealed class UnitOfWorkTransactionAtomicityTests
         await using (var scope = services.CreateAsyncScope())
         {
             var ctx = scope.ServiceProvider.GetRequiredService<TestDbContext>();
-            (await ctx.Aggregates.AsNoTracking().CountAsync()).ShouldBe(0);
-            (await ctx.OutboxMessages.AsNoTracking().CountAsync()).ShouldBe(0);
+            (await ctx.Aggregates.AsNoTracking().CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(0);
+            (await ctx.OutboxMessages.AsNoTracking().CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(0);
         }
     }
 
@@ -144,8 +142,8 @@ public sealed class UnitOfWorkTransactionAtomicityTests
         await using (var scope = services.CreateAsyncScope())
         {
             var ctx = scope.ServiceProvider.GetRequiredService<TestDbContext>();
-            (await ctx.Aggregates.AsNoTracking().CountAsync()).ShouldBe(0);
-            (await ctx.OutboxMessages.AsNoTracking().CountAsync()).ShouldBe(0);
+            (await ctx.Aggregates.AsNoTracking().CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(0);
+            (await ctx.OutboxMessages.AsNoTracking().CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(0);
         }
     }
 
@@ -163,8 +161,7 @@ public sealed class UnitOfWorkTransactionAtomicityTests
         var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
         // Act + Assert — CurrentTransaction must be the same reference before and after SaveChanges
-        await uow.ExecuteInTransactionAsync<Result>(
-            async ct =>
+        await uow.ExecuteInTransactionAsync<Result>(async ct =>
             {
                 var txBeforeSave = ctx.Database.CurrentTransaction;
                 txBeforeSave.ShouldNotBeNull();
@@ -179,7 +176,7 @@ public sealed class UnitOfWorkTransactionAtomicityTests
                 txAfterSave.ShouldBeSameAs(txBeforeSave);
 
                 return Result.Success();
-            });
+            }, cancellationToken: TestContext.Current.CancellationToken);
     }
 
     private async Task<ServiceProvider> BuildServicesAsync(string strategyKey)

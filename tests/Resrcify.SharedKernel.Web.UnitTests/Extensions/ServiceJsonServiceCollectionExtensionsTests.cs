@@ -75,9 +75,12 @@ public sealed class ServiceJsonServiceCollectionExtensionsTests
             app => app.MapPost("/readings", (Reading reading) => TypedResults.Ok(reading)));
         using var body = new StringContent("""{ "LIGHT": "Green", "value": "NaN", }""", Encoding.UTF8, "application/json");
 
-        using var response = await app.GetTestClient().PostAsync(new Uri("/readings", UriKind.Relative), body);
+        using var response = await app.GetTestClient().PostAsync(
+            new Uri("/readings", UriKind.Relative),
+            body,
+            TestContext.Current.CancellationToken);
 
-        (await response.Content.ReadAsStringAsync()).ShouldBe("""{"light":"Green","value":"NaN"}""");
+        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldBe("""{"light":"Green","value":"NaN"}""");
     }
 
     private static JsonSerializerOptions OptionsOf(IServiceCollection services)

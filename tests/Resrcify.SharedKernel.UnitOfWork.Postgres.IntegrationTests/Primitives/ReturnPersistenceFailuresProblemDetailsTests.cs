@@ -62,14 +62,16 @@ public sealed class ReturnPersistenceFailuresProblemDetailsTests(PostgresFixture
 
         using var response = await client.PostAsJsonAsync(
             new Uri(Path, UriKind.Relative),
-            CommandBreaking(violation, shardId));
-        var result = await response.ToResultAsync();
+            CommandBreaking(violation, shardId),
+            cancellationToken: TestContext.Current.CancellationToken);
+        var result = await response.ToResultAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         ((int)response.StatusCode).ShouldBe(status, violation);
         response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
         result.Errors.ShouldHaveSingleItem().Code.ShouldBe(code, violation);
         await using var check = app.Services.CreateAsyncScope();
-        (await check.ServiceProvider.GetRequiredService<TestDbContext>().Members.AnyAsync()).ShouldBeFalse();
+        (await check.ServiceProvider.GetRequiredService<TestDbContext>().Members.AnyAsync(
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldBeFalse();
     }
 
     [Fact]
@@ -81,7 +83,8 @@ public sealed class ReturnPersistenceFailuresProblemDetailsTests(PostgresFixture
 
         using var response = await client.PostAsJsonAsync(
             new Uri(Path, UriKind.Relative),
-            new AddMemberCommand(shardId, "valid", 1));
+            new AddMemberCommand(shardId, "valid", 1),
+            cancellationToken: TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }

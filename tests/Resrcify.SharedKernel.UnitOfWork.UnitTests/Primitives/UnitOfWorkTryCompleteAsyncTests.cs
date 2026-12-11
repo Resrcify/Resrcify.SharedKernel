@@ -38,11 +38,13 @@ public sealed class UnitOfWorkTryCompleteAsyncTests : DbSetupBase
     {
         DbContext.Persons.Add(new Person(SocialSecurityNumber.Create(300000001), "TrySaved"));
 
-        var result = await UnitOfWork.TryCompleteAsync();
+        var result = await UnitOfWork.TryCompleteAsync(TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         DbContext.ChangeTracker.Clear();
-        (await DbContext.Persons.AnyAsync(person => person.Name == "TrySaved")).ShouldBeTrue();
+        (await DbContext.Persons.AnyAsync(
+            person => person.Name == "TrySaved",
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldBeTrue();
     }
 
     [Fact]
@@ -51,7 +53,7 @@ public sealed class UnitOfWorkTryCompleteAsyncTests : DbSetupBase
         _failure.Exception = new DbUpdateConcurrencyException("stale");
         DbContext.Persons.Add(new Person(SocialSecurityNumber.Create(300000002)));
 
-        var result = await UnitOfWork.TryCompleteAsync();
+        var result = await UnitOfWork.TryCompleteAsync(TestContext.Current.CancellationToken);
 
         result.Errors.ShouldHaveSingleItem().ShouldBe(PersistenceErrors.Concurrency);
     }
@@ -62,7 +64,7 @@ public sealed class UnitOfWorkTryCompleteAsyncTests : DbSetupBase
         _failure.Exception = new DbUpdateException("save failed", DbExceptions.WithSqlState("40001"));
         DbContext.Persons.Add(new Person(SocialSecurityNumber.Create(300000003)));
 
-        var result = await UnitOfWork.TryCompleteAsync();
+        var result = await UnitOfWork.TryCompleteAsync(TestContext.Current.CancellationToken);
 
         result.Errors.ShouldHaveSingleItem().ShouldBe(PersistenceErrors.SerializationFailure);
     }
@@ -71,7 +73,7 @@ public sealed class UnitOfWorkTryCompleteAsyncTests : DbSetupBase
     public async Task TryCompleteAsync_ShouldThrowASerializationFailure_InsideATransaction_ForItsOwnerToRetry()
     {
         _failure.Exception = new DbUpdateException("save failed", DbExceptions.WithSqlState("40001"));
-        await using var transaction = await DbContext.Database.BeginTransactionAsync();
+        await using var transaction = await DbContext.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
         DbContext.Persons.Add(new Person(SocialSecurityNumber.Create(300000004)));
 
         await Should.ThrowAsync<DbUpdateException>(() => UnitOfWork.TryCompleteAsync());
@@ -82,13 +84,13 @@ public sealed class UnitOfWorkTryCompleteAsyncTests : DbSetupBase
     {
         var saved = new Person(SocialSecurityNumber.Create(300000006), "Saved");
         DbContext.Persons.Add(saved);
-        await UnitOfWork.CompleteAsync();
+        await UnitOfWork.CompleteAsync(TestContext.Current.CancellationToken);
         _failure.Exception = new DbUpdateException("save failed", DbExceptions.WithSqlState("23505"));
         var refused = new Person(SocialSecurityNumber.Create(300000007), "Refused");
         DbContext.Persons.Add(refused);
         saved.Rename("Renamed");
 
-        var result = await UnitOfWork.TryCompleteAsync();
+        var result = await UnitOfWork.TryCompleteAsync(TestContext.Current.CancellationToken);
 
         result.Errors.ShouldHaveSingleItem().ShouldBe(PersistenceErrors.UniqueViolation);
         DbContext.Entry(refused).State.ShouldBe(EntityState.Detached);
@@ -98,9 +100,10 @@ public sealed class UnitOfWorkTryCompleteAsyncTests : DbSetupBase
 
         _failure.Exception = null;
         DbContext.Persons.Add(new Person(SocialSecurityNumber.Create(300000008), "Next"));
-        await UnitOfWork.CompleteAsync();
+        await UnitOfWork.CompleteAsync(TestContext.Current.CancellationToken);
         DbContext.ChangeTracker.Clear();
-        (await DbContext.Persons.Select(person => person.Name).ToListAsync()).Order().ShouldBe(["Next", "Saved"]);
+        (await DbContext.Persons.Select(person => person.Name).ToListAsync(
+            cancellationToken: TestContext.Current.CancellationToken)).Order().ShouldBe(["Next", "Saved"]);
     }
 
     [Fact]

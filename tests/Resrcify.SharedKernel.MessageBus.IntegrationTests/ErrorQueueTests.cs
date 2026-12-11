@@ -53,9 +53,10 @@ public sealed class ErrorQueueTests(BusFixture bus)
 
         // A quorum queue drops a message after 20 deliveries unless it was handed back explicitly.
         for (var i = 0; i < 25; i++)
-            (await shard.ErrorQueue.ListAsync()).Value.Count.ShouldBe(1);
+            (await shard.ErrorQueue.ListAsync(cancellationToken: TestContext.Current.CancellationToken)).Value.Count.ShouldBe(1);
 
-        (await shard.ErrorQueue.ListAsync()).Value.Messages.ShouldHaveSingleItem().Text!.ShouldContain("p1");
+        (await shard.ErrorQueue.ListAsync(
+            cancellationToken: TestContext.Current.CancellationToken)).Value.Messages.ShouldHaveSingleItem().Text!.ShouldContain("p1");
     }
 
     [Fact]
@@ -64,10 +65,10 @@ public sealed class ErrorQueueTests(BusFixture bus)
         var queue = Queue("shard");
         await using var shard = await StartFailingSubscriberAsync(bus.RabbitMqConnection, queue);
         await FailAsync(bus.RabbitMqConnection, shard, queue, "p1");
-        var failed = (await shard.ErrorQueue.ListAsync()).Value.Messages.Single();
+        var failed = (await shard.ErrorQueue.ListAsync(cancellationToken: TestContext.Current.CancellationToken)).Value.Messages.Single();
         await BrokerQueues.DeleteQueueAsync(bus.RabbitMqConnection, queue);
 
-        var retried = await shard.ErrorQueue.RetryAsync(failed.MessageId);
+        var retried = await shard.ErrorQueue.RetryAsync(failed.MessageId, TestContext.Current.CancellationToken);
 
         retried.Errors.ShouldHaveSingleItem().Code.ShouldBe("ErrorQueue.NotMoved");
         (await BrokerQueues.MessageCountAsync(bus.RabbitMqConnection, $"{queue}.error")).ShouldBe(1);

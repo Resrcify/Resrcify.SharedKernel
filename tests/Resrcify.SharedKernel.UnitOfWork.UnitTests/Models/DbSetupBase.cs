@@ -37,14 +37,15 @@ public abstract class DbSetupBase : IAsyncLifetime, IDisposable
     }
 
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await DbContext.Database.OpenConnectionAsync();
         await DbContext.Database.EnsureCreatedAsync();
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
+        GC.SuppressFinalize(this);
         if (!_disposed)
         {
             await DbContext.Database.CloseConnectionAsync();
