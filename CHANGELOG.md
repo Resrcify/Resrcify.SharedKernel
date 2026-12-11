@@ -3,7 +3,19 @@
 All notable changes to the Resrcify.SharedKernel packages. Versions follow [Semantic Versioning](https://semver.org/);
 every package in the repository is released together under one version.
 
-## 6.1.0 (unreleased)
+## 6.1.1 (2026-12-11)
+
+No API change: a 6.1.0 service builds and behaves the same on 6.1.1.
+
+### Changed
+
+- **Web**: depends on `Microsoft.Bcl.Cryptography` 11.0.1 itself. `Microsoft.AspNetCore.Authentication.JwtBearer` brings
+  10.0.2, which has a known vulnerability (GHSA-jhxf-6qff-p2jg) and fails a service's NuGet audit; a service that pinned
+  the package for it can drop the pin.
+- Every package is built against the newest versions of what it depends on: .NET, ASP.NET Core and EF Core 11.0.1,
+  `Microsoft.Extensions.Http.Resilience` 11.1.0, Quartz 4.10.0, Serilog 4.4.2.
+
+## 6.1.0 (2026-12-09)
 
 Additive: a 6.0.0 service builds and behaves the same on 6.1.0 without a change (one domain convention finds more
 value objects than before: see Changed).

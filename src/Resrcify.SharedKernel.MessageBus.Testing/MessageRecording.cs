@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,7 +17,7 @@ public sealed class MessageRecording
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(10);
 
     private readonly Lock _gate = new();
-    private readonly List<RecordedMessage> _messages = [];
+    private ImmutableList<RecordedMessage> _messages = [];
     private readonly List<Waiter> _waiters = [];
     private readonly string _kind;
 
@@ -29,7 +30,7 @@ public sealed class MessageRecording
         get
         {
             lock (_gate)
-                return [.. _messages];
+                return _messages;
         }
     }
 
@@ -86,7 +87,7 @@ public sealed class MessageRecording
         List<Waiter> found;
         lock (_gate)
         {
-            _messages.Add(message);
+            _messages = _messages.Add(message);
             found = _waiters.FindAll(waiter => waiter.Accepts(message.Message));
             foreach (var waiter in found)
                 _waiters.Remove(waiter);

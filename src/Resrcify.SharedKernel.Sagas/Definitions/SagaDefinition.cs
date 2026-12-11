@@ -31,6 +31,7 @@ public sealed class SagaDefinition<TData, TState>
     private readonly Dictionary<Type, Func<object, TData>> _factories = [];
     private readonly HashSet<string> _correlatedProperties = new(StringComparer.Ordinal);
     private readonly List<Type> _messageTypes = [];
+    private readonly List<Type> _initiatingTypes = [];
     private readonly List<string> _problems = [];
 
     internal SagaDefinition()
@@ -44,7 +45,11 @@ public sealed class SagaDefinition<TData, TState>
 
     /// <summary>The messages that start the saga, when no saga is found for them. Each must move it to a state.</summary>
     public void Initially(params ISagaRule[] rules)
-        => Add(_initially, rules, "Initially");
+    {
+        Add(_initially, rules, "Initially");
+        foreach (var rule in rules.Where(rule => !rule.IsIgnore && !_initiatingTypes.Contains(rule.MessageType)))
+            _initiatingTypes.Add(rule.MessageType);
+    }
 
     /// <summary>What the saga does with each message while in <paramref name="state"/>.</summary>
     public void During(TState state, params ISagaRule[] rules)
@@ -87,7 +92,6 @@ public sealed class SagaDefinition<TData, TState>
             ConvertTo(fromMessage((TMessage)message), property.PropertyType)));
     }
 
-    /// <summary>Every message type a rule names, in the order first named.</summary>
     /// <summary>
     /// A saga <typeparamref name="TMessage"/> starts gets its data from <paramref name="create"/> (a domain aggregate's
     /// factory: <c>message =&gt; Sync.Create(message.EventId, ...)</c>), which sets its correlation values itself. Data
@@ -102,11 +106,11 @@ public sealed class SagaDefinition<TData, TState>
         _factories[typeof(TMessage)] = message => create((TMessage)message);
     }
 
+    /// <summary>Every message type a rule names, in the order first named.</summary>
     public IReadOnlyList<Type> MessageTypes => _messageTypes;
 
     /// <summary>The message types that start the saga.</summary>
-    public IReadOnlyList<Type> InitiatingTypes
-        => [.. _initially.Where(rule => !rule.IsIgnore).Select(rule => rule.MessageType).Distinct()];
+    public IReadOnlyList<Type> InitiatingTypes => _initiatingTypes;
 
     /// <summary>
     /// What is wrong with the state machine, none when nothing is: a start without a state to go to, a state that can't
