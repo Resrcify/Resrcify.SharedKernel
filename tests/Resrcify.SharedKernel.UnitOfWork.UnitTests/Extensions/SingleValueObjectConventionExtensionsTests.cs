@@ -42,7 +42,7 @@ public sealed class SingleValueObjectConventionExtensionsTests
 
     public static TheoryData<string> Queries => [.. PlayerQueries.Keys];
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await _connection.OpenAsync();
         await using var context = CreateOnSqlite<ExplicitConversionDbContext>();
@@ -50,8 +50,8 @@ public sealed class SingleValueObjectConventionExtensionsTests
         await SeedAsync(context);
     }
 
-    public Task DisposeAsync()
-        => Task.CompletedTask;
+    public ValueTask DisposeAsync()
+        => ValueTask.CompletedTask;
 
     public void Dispose()
         => _connection.Dispose();
@@ -114,8 +114,10 @@ public sealed class SingleValueObjectConventionExtensionsTests
         await using var explicitContext = CreateOnSqlite<ExplicitConversionDbContext>();
         await using var conventionContext = CreateOnSqlite<ConventionDbContext>();
 
-        var expected = Describe(await PlayerQueries[query](explicitContext).ToListAsync());
-        var actual = Describe(await PlayerQueries[query](conventionContext).ToListAsync());
+        var expected = Describe(
+            await PlayerQueries[query](explicitContext).ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
+        var actual = Describe(
+            await PlayerQueries[query](conventionContext).ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
 
         actual.ShouldBe(expected);
         actual.ShouldNotBeEmpty();
@@ -127,8 +129,8 @@ public sealed class SingleValueObjectConventionExtensionsTests
         await using var explicitContext = CreateOnSqlite<ExplicitConversionDbContext>();
         await using var conventionContext = CreateOnSqlite<ConventionDbContext>();
 
-        var expected = await explicitContext.Players.FindAsync(Second);
-        var actual = await conventionContext.Players.FindAsync(Second);
+        var expected = await explicitContext.Players.FindAsync(new object?[] { Second }, TestContext.Current.CancellationToken);
+        var actual = await conventionContext.Players.FindAsync(new object?[] { Second }, TestContext.Current.CancellationToken);
 
         Describe([actual!]).ShouldBe(Describe([expected!]));
     }
@@ -149,13 +151,15 @@ public sealed class SingleValueObjectConventionExtensionsTests
                 third.Id,
                 TrackingId.Create(Guid.NewGuid()).Value));
             conventionContext.Players.Add(third);
-            await conventionContext.SaveChangesAsync();
+            await conventionContext.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using var explicitContext = CreateOnSqlite<ExplicitConversionDbContext>();
         await using var readBack = CreateOnSqlite<ConventionDbContext>();
-        var written = await explicitContext.Players.Include(player => player.Memberships).OrderBy(player => player.Id).ToListAsync();
-        var read = await readBack.Players.Include(player => player.Memberships).OrderBy(player => player.Id).ToListAsync();
+        var written = await explicitContext.Players.Include(player => player.Memberships).OrderBy(player => player.Id).ToListAsync(
+            cancellationToken: TestContext.Current.CancellationToken);
+        var read = await readBack.Players.Include(player => player.Memberships).OrderBy(player => player.Id).ToListAsync(
+            cancellationToken: TestContext.Current.CancellationToken);
 
         Describe(read).ShouldBe(Describe(written));
         written.Count.ShouldBe(3);
@@ -169,7 +173,9 @@ public sealed class SingleValueObjectConventionExtensionsTests
         await using VoDbContext context = convention
             ? CreateOnSqlite<ConventionDbContext>()
             : CreateOnSqlite<ExplicitConversionDbContext>();
-        var player = await context.Players.SingleAsync(player => player.Id == Second);
+        var player = await context.Players.SingleAsync(
+            player => player.Id == Second,
+            cancellationToken: TestContext.Current.CancellationToken);
 
         // An equal value object (another instance) is no change; another value is.
         player.AllyCode = AllyCode.Create(SecondAllyCode.Value).Value;
@@ -187,7 +193,9 @@ public sealed class SingleValueObjectConventionExtensionsTests
     public async Task AddSingleValueObjectConversions_ShouldThrowOnAStoredValueThatNoLongerValidates_AsCreateValueDid()
     {
         await using (var context = CreateOnSqlite<ExplicitConversionDbContext>())
-            await context.Database.ExecuteSqlRawAsync("UPDATE \"Players\" SET \"AllyCode\" = 5 WHERE \"Id\" = 'P1'");
+            await context.Database.ExecuteSqlRawAsync(
+                "UPDATE \"Players\" SET \"AllyCode\" = 5 WHERE \"Id\" = 'P1'",
+                cancellationToken: TestContext.Current.CancellationToken);
 
         await using var explicitContext = CreateOnSqlite<ExplicitConversionDbContext>();
         await using var conventionContext = CreateOnSqlite<ConventionDbContext>();
@@ -202,13 +210,17 @@ public sealed class SingleValueObjectConventionExtensionsTests
     public async Task AddSingleValueObjectConversions_ShouldReadThroughFromPersisted_WhenTheValueObjectImplementsIt()
     {
         await using (var context = CreateOnSqlite<ExplicitConversionDbContext>())
-            await context.Database.ExecuteSqlRawAsync("UPDATE \"Players\" SET \"Code\" = 'TOOLONG' WHERE \"Id\" = 'P1'");
+            await context.Database.ExecuteSqlRawAsync(
+                "UPDATE \"Players\" SET \"Code\" = 'TOOLONG' WHERE \"Id\" = 'P1'",
+                cancellationToken: TestContext.Current.CancellationToken);
 
         await using var explicitContext = CreateOnSqlite<ExplicitConversionDbContext>();
         await using var conventionContext = CreateOnSqlite<ConventionDbContext>();
 
         await Should.ThrowAsync<InvalidOperationException>(() => explicitContext.Players.ToListAsync());
-        var player = await conventionContext.Players.SingleAsync(player => player.Id == First);
+        var player = await conventionContext.Players.SingleAsync(
+            player => player.Id == First,
+            cancellationToken: TestContext.Current.CancellationToken);
         player.Code!.Value.ShouldBe("TOOLONG");
     }
 
@@ -244,11 +256,11 @@ public sealed class SingleValueObjectConventionExtensionsTests
         simulated.GetValueConverter().ShouldNotBeOfType<SingleValueObjectConverter<PlayerId, string>>();
 
         context.Players.Add(new VoPlayer(PlayerId.Create("P3").Value, FormerAllyCode) { SimulatedPlayerId = Second });
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var stored = await context.Database
             .SqlQueryRaw<string>("SELECT \"SimulatedPlayerId\" AS \"Value\" FROM \"Players\" WHERE \"Id\" = 'P3'")
-            .SingleAsync();
+            .SingleAsync(cancellationToken: TestContext.Current.CancellationToken);
         stored.ShouldBe(OverridingConventionDbContext.Prefix + Second.Value);
     }
 

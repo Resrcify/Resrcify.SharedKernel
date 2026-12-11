@@ -89,7 +89,7 @@ public abstract class ConventionalLayerDependencyTests : BaseArchitectureTest
         (Layers.Presentation, Layers.Persistence),
     ];
 
-    [SkippableFact]
+    [Fact]
     public virtual void Layers_ShouldNotDependOnForbiddenLayers()
     {
         var forbidden = DeriveTierEdges(LayerTiers)
@@ -178,7 +178,7 @@ public abstract class ConventionalLayerDependencyTests : BaseArchitectureTest
             [SharedKernelPackage.IntegrationTesting] = AllLayers,
         };
 
-    [SkippableFact]
+    [Fact]
     public virtual void Layers_ShouldNotDependOnSharedKernelPackagesOutsideTheirLayers()
     {
         var failures = new List<string>();

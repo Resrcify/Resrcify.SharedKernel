@@ -36,9 +36,9 @@ public sealed class OutboxWakeUpTests
     {
         var wakeUp = Create();
 
-        await wakeUp.WakeAsync();
-        await wakeUp.WakeAsync();
-        await wakeUp.WakeAsync();
+        await wakeUp.WakeAsync(TestContext.Current.CancellationToken);
+        await wakeUp.WakeAsync(TestContext.Current.CancellationToken);
+        await wakeUp.WakeAsync(TestContext.Current.CancellationToken);
 
         await _scheduler.Received(1).TriggerJob(Job, null, Arg.Any<CancellationToken>());
     }
@@ -48,9 +48,9 @@ public sealed class OutboxWakeUpTests
     {
         var wakeUp = Create();
 
-        await wakeUp.WakeAsync();
+        await wakeUp.WakeAsync(TestContext.Current.CancellationToken);
         wakeUp.RunStarted();
-        await wakeUp.WakeAsync();
+        await wakeUp.WakeAsync(TestContext.Current.CancellationToken);
 
         await _scheduler.Received(2).TriggerJob(Job, null, Arg.Any<CancellationToken>());
     }
@@ -67,9 +67,9 @@ public sealed class OutboxWakeUpTests
                 .AddSingleton<OutboxWakeUp<TestDbContext>>());
         var wakeUp = harness.Services.GetRequiredService<OutboxWakeUp<TestDbContext>>();
 
-        await wakeUp.WakeAsync();
-        await harness.Job.Execute(OutboxJobTestHarness.JobContext());
-        await wakeUp.WakeAsync();
+        await wakeUp.WakeAsync(TestContext.Current.CancellationToken);
+        await harness.Job.Execute(OutboxJobTestHarness.JobContext(), TestContext.Current.CancellationToken);
+        await wakeUp.WakeAsync(TestContext.Current.CancellationToken);
 
         await _scheduler.Received(2).TriggerJob(Job, null, Arg.Any<CancellationToken>());
     }
@@ -80,8 +80,8 @@ public sealed class OutboxWakeUpTests
         _scheduler.Exists(Job, Arg.Any<CancellationToken>()).Returns(false, true);
         var wakeUp = Create();
 
-        await wakeUp.WakeAsync();
-        await wakeUp.WakeAsync();
+        await wakeUp.WakeAsync(TestContext.Current.CancellationToken);
+        await wakeUp.WakeAsync(TestContext.Current.CancellationToken);
 
         await _scheduler.Received(1).TriggerJob(Job, null, Arg.Any<CancellationToken>());
     }
@@ -95,8 +95,8 @@ public sealed class OutboxWakeUpTests
                 _ => true);
         var wakeUp = Create();
 
-        await wakeUp.WakeAsync();
-        await wakeUp.WakeAsync();
+        await wakeUp.WakeAsync(TestContext.Current.CancellationToken);
+        await wakeUp.WakeAsync(TestContext.Current.CancellationToken);
 
         await _scheduler.Received(1).TriggerJob(Job, null, Arg.Any<CancellationToken>());
     }
@@ -110,10 +110,10 @@ public sealed class OutboxWakeUpTests
         var lane = new WakeSignal();
         using var registration = wakeUp.WakeLane(lane);
 
-        await wakeUp.WakeAsync();
+        await wakeUp.WakeAsync(TestContext.Current.CancellationToken);
 
         var woken = lane.WaitAsync(TimeSpan.FromMinutes(1), new FakeTimeProvider(), CancellationToken.None);
-        await woken.WaitAsync(TimeSpan.FromSeconds(5));
+        await woken.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         woken.IsCompletedSuccessfully.ShouldBeTrue();
     }
 
@@ -124,10 +124,10 @@ public sealed class OutboxWakeUpTests
         var lane = new WakeSignal();
         wakeUp.WakeLane(lane).Dispose();
 
-        await wakeUp.WakeAsync();
+        await wakeUp.WakeAsync(TestContext.Current.CancellationToken);
 
         var waiting = lane.WaitAsync(TimeSpan.FromMinutes(1), new FakeTimeProvider(), CancellationToken.None);
-        await Task.Delay(TimeSpan.FromMilliseconds(50));
+        await Task.Delay(TimeSpan.FromMilliseconds(50), TestContext.Current.CancellationToken);
         waiting.IsCompleted.ShouldBeFalse();
     }
 
@@ -137,7 +137,9 @@ public sealed class OutboxWakeUpTests
         await using var harness = await DrainHarnessAsync(withScheduler: true);
         await harness.SeedAsync(Message(), Message(), Message());
 
-        await harness.Services.GetRequiredService<OutboxWakeUp<TestDbContext>>().DrainAsync(TimeSpan.FromSeconds(10));
+        await harness.Services.GetRequiredService<OutboxWakeUp<TestDbContext>>().DrainAsync(
+            TimeSpan.FromSeconds(10),
+            TestContext.Current.CancellationToken);
 
         (await harness.GetMessagesAsync()).ShouldAllBe(message => message.ProcessedOnUtc != null);
     }

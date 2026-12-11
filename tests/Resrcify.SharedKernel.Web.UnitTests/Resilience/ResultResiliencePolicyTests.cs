@@ -201,7 +201,7 @@ public sealed class ResultResiliencePolicyTests
         int retryAfterSeconds,
         bool retried)
     {
-        var context = ResilienceContextPool.Shared.Get();
+        var context = ResilienceContextPool.Shared.Get(TestContext.Current.CancellationToken);
         try
         {
             context.Properties.Set(ResultResiliencePolicy.CallStarted, _time.GetTimestamp());

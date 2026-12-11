@@ -46,7 +46,7 @@ public sealed class OutboxAdministrationEndpointExtensionsTests : IAsyncLifetime
 
     private WebApplication _app = default!;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -61,16 +61,18 @@ public sealed class OutboxAdministrationEndpointExtensionsTests : IAsyncLifetime
         await _app.StartAsync();
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
         => await _app.DisposeAsync();
 
     [Fact]
     public async Task TheEndpoints_ShouldRequireAnAuthenticatedCaller()
     {
-        using var response = await _app.GetTestClient().GetAsync(new Uri("/admin/outbox", UriKind.Relative));
+        using var response = await _app.GetTestClient().GetAsync(
+            new Uri("/admin/outbox", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        await _outbox.DidNotReceiveWithAnyArgs().GetSummaryAsync();
+        await _outbox.DidNotReceiveWithAnyArgs().GetSummaryAsync(CancellationToken.None);
     }
 
     [Fact]
@@ -101,7 +103,9 @@ public sealed class OutboxAdministrationEndpointExtensionsTests : IAsyncLifetime
         _outbox.GetSummaryAsync(Arg.Any<CancellationToken>())
             .Returns(new OutboxSummary(2, 1, 1, null, [new OutboxEventTypeSummary("Shards.Created", "swgohapi", 2, 1, 1)]));
 
-        var summary = await Admin().GetFromJsonAsync<OutboxSummary>(new Uri("/admin/outbox", UriKind.Relative));
+        var summary = await Admin().GetFromJsonAsync<OutboxSummary>(
+            new Uri("/admin/outbox", UriKind.Relative),
+            cancellationToken: TestContext.Current.CancellationToken);
 
         summary.ShouldNotBeNull().GivenUp.ShouldBe(1);
         summary.EventTypes.ShouldHaveSingleItem().Lane.ShouldBe("swgohapi");
@@ -114,7 +118,8 @@ public sealed class OutboxAdministrationEndpointExtensionsTests : IAsyncLifetime
             .Returns([new OutboxMessageSummary(MessageId, "Shards.Created", GivenUp.OccurredOnUtc, 3, "Gave up.")]);
 
         var listed = await Admin().GetFromJsonAsync<OutboxMessageSummary[]>(
-            new Uri("/admin/outbox/given-up?type=Shards.Created", UriKind.Relative));
+            new Uri("/admin/outbox/given-up?type=Shards.Created", UriKind.Relative),
+            cancellationToken: TestContext.Current.CancellationToken);
 
         listed.ShouldNotBeNull().ShouldHaveSingleItem().Id.ShouldBe(MessageId);
     }
@@ -124,10 +129,12 @@ public sealed class OutboxAdministrationEndpointExtensionsTests : IAsyncLifetime
     [InlineData(501)]
     public async Task GivenUp_ShouldAnswer400_ForATakeOutOfRange(int take)
     {
-        using var response = await Admin().GetAsync(new Uri($"/admin/outbox/given-up?take={take}", UriKind.Relative));
+        using var response = await Admin().GetAsync(
+            new Uri($"/admin/outbox/given-up?take={take}", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        await _outbox.DidNotReceiveWithAnyArgs().ListGivenUpAsync();
+        await _outbox.DidNotReceiveWithAnyArgs().ListGivenUpAsync(cancellationToken: CancellationToken.None);
     }
 
     [Fact]
@@ -136,8 +143,11 @@ public sealed class OutboxAdministrationEndpointExtensionsTests : IAsyncLifetime
         _outbox.FindAsync(MessageId, Arg.Any<CancellationToken>()).Returns(GivenUp);
 
         var message = await Admin().GetFromJsonAsync<OutboxMessageDetails>(
-            new Uri($"/admin/outbox/messages/{MessageId}", UriKind.Relative));
-        using var unknown = await Admin().GetAsync(new Uri($"/admin/outbox/messages/{Guid.NewGuid()}", UriKind.Relative));
+            new Uri($"/admin/outbox/messages/{MessageId}", UriKind.Relative),
+            cancellationToken: TestContext.Current.CancellationToken);
+        using var unknown = await Admin().GetAsync(
+            new Uri($"/admin/outbox/messages/{Guid.NewGuid()}", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         message.ShouldBe(GivenUp);
         unknown.StatusCode.ShouldBe(HttpStatusCode.NotFound);
@@ -148,8 +158,14 @@ public sealed class OutboxAdministrationEndpointExtensionsTests : IAsyncLifetime
     {
         _outbox.RetryAsync(MessageId, Arg.Any<CancellationToken>()).Returns(true);
 
-        using var retried = await Admin().PostAsync(new Uri($"/admin/outbox/messages/{MessageId}/retry", UriKind.Relative), content: null);
-        using var unknown = await Admin().PostAsync(new Uri($"/admin/outbox/messages/{Guid.NewGuid()}/retry", UriKind.Relative), content: null);
+        using var retried = await Admin().PostAsync(
+            new Uri($"/admin/outbox/messages/{MessageId}/retry", UriKind.Relative),
+            content: null,
+            cancellationToken: TestContext.Current.CancellationToken);
+        using var unknown = await Admin().PostAsync(
+            new Uri($"/admin/outbox/messages/{Guid.NewGuid()}/retry", UriKind.Relative),
+            content: null,
+            cancellationToken: TestContext.Current.CancellationToken);
 
         retried.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         unknown.StatusCode.ShouldBe(HttpStatusCode.NotFound);
@@ -162,9 +178,11 @@ public sealed class OutboxAdministrationEndpointExtensionsTests : IAsyncLifetime
 
         using var response = await Admin().PostAsync(
             new Uri("/admin/outbox/given-up/retry?type=Shards.Created", UriKind.Relative),
-            content: null);
+            content: null,
+            cancellationToken: TestContext.Current.CancellationToken);
 
-        (await response.Content.ReadFromJsonAsync<OutboxRetried>()).ShouldBe(new OutboxRetried(2));
+        (await response.Content.ReadFromJsonAsync<OutboxRetried>(
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(new OutboxRetried(2));
     }
 
     [Fact]
@@ -172,8 +190,12 @@ public sealed class OutboxAdministrationEndpointExtensionsTests : IAsyncLifetime
     {
         _outbox.DeleteAsync(MessageId, Arg.Any<CancellationToken>()).Returns(true);
 
-        using var deleted = await Admin().DeleteAsync(new Uri($"/admin/outbox/messages/{MessageId}", UriKind.Relative));
-        using var unknown = await Admin().DeleteAsync(new Uri($"/admin/outbox/messages/{Guid.NewGuid()}", UriKind.Relative));
+        using var deleted = await Admin().DeleteAsync(
+            new Uri($"/admin/outbox/messages/{MessageId}", UriKind.Relative),
+            TestContext.Current.CancellationToken);
+        using var unknown = await Admin().DeleteAsync(
+            new Uri($"/admin/outbox/messages/{Guid.NewGuid()}", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         deleted.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         unknown.StatusCode.ShouldBe(HttpStatusCode.NotFound);
@@ -184,9 +206,12 @@ public sealed class OutboxAdministrationEndpointExtensionsTests : IAsyncLifetime
     {
         _outbox.DeleteAllGivenUpAsync(null, Arg.Any<CancellationToken>()).Returns(4);
 
-        using var response = await Admin().DeleteAsync(new Uri("/admin/outbox/given-up", UriKind.Relative));
+        using var response = await Admin().DeleteAsync(
+            new Uri("/admin/outbox/given-up", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
-        (await response.Content.ReadFromJsonAsync<OutboxDeleted>()).ShouldBe(new OutboxDeleted(4));
+        (await response.Content.ReadFromJsonAsync<OutboxDeleted>(
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(new OutboxDeleted(4));
     }
 
     private HttpClient Admin()

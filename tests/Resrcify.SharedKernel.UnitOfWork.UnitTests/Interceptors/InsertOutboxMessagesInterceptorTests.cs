@@ -35,13 +35,13 @@ public sealed class InsertOutboxMessagesInterceptorTests : DbSetupBase
         // Arrange
         var entity = new TestAggregateRoot(SocialSecurityNumber.Create(123456789), "John Doe");
         entity.PublicRaiseDomainEvent(new TestDomainEvent(Guid.NewGuid(), "Hello, World!"));
-        await DbContext.Persons.AddAsync(entity);
+        await DbContext.Persons.AddAsync(entity, TestContext.Current.CancellationToken);
 
         // Act
-        await DbContext.SaveChangesAsync();
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        var outboxMessages = await DbContext.OutboxMessages.ToListAsync();
+        var outboxMessages = await DbContext.OutboxMessages.ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
         var testDomainEventName = typeof(TestDomainEvent).FullName;
         outboxMessages.Count.ShouldBe(1);
         outboxMessages[0].Type.ShouldBe(testDomainEventName);
@@ -53,13 +53,13 @@ public sealed class InsertOutboxMessagesInterceptorTests : DbSetupBase
         // Arrange
         var entity = new TestAggregateRoot(SocialSecurityNumber.Create(123456789), "John Doe");
         entity.PublicRaiseDomainEvent(new TestDomainEvent(Guid.NewGuid(), "Test message"));
-        await DbContext.Persons.AddAsync(entity);
+        await DbContext.Persons.AddAsync(entity, TestContext.Current.CancellationToken);
 
         // Act
-        await DbContext.SaveChangesAsync();
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        var outboxMessages = await DbContext.OutboxMessages.ToListAsync();
+        var outboxMessages = await DbContext.OutboxMessages.ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
         outboxMessages.ShouldHaveSingleItem();
         var message = outboxMessages[0];
         var deserializedMessage = (TestDomainEvent?)JsonSerializer.Deserialize<IDomainEvent>(message.Content, _jsonOptions);
@@ -74,13 +74,13 @@ public sealed class InsertOutboxMessagesInterceptorTests : DbSetupBase
         // Arrange
         var entity = new TestAggregateRoot(SocialSecurityNumber.Create(123456789), "John Doe");
         entity.PublicRaiseDomainEvent(new TestDedupableDomainEvent(Guid.NewGuid(), "shard-1", "msg"));
-        await DbContext.Persons.AddAsync(entity);
+        await DbContext.Persons.AddAsync(entity, TestContext.Current.CancellationToken);
 
         // Act
-        await DbContext.SaveChangesAsync();
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        var outboxMessages = await DbContext.OutboxMessages.ToListAsync();
+        var outboxMessages = await DbContext.OutboxMessages.ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
         outboxMessages.ShouldHaveSingleItem();
         outboxMessages[0].DedupKey.ShouldBe($"{typeof(TestDedupableDomainEvent).FullName}:shard-1");
     }
@@ -91,13 +91,13 @@ public sealed class InsertOutboxMessagesInterceptorTests : DbSetupBase
         // Arrange
         var entity = new TestAggregateRoot(SocialSecurityNumber.Create(123456789), "John Doe");
         entity.PublicRaiseDomainEvent(new TestDomainEvent(Guid.NewGuid(), "plain"));
-        await DbContext.Persons.AddAsync(entity);
+        await DbContext.Persons.AddAsync(entity, TestContext.Current.CancellationToken);
 
         // Act
-        await DbContext.SaveChangesAsync();
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        var outboxMessages = await DbContext.OutboxMessages.ToListAsync();
+        var outboxMessages = await DbContext.OutboxMessages.ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
         outboxMessages.ShouldHaveSingleItem();
         outboxMessages[0].DedupKey.ShouldBeNull();
     }
@@ -109,13 +109,13 @@ public sealed class InsertOutboxMessagesInterceptorTests : DbSetupBase
         var entity = new TestAggregateRoot(SocialSecurityNumber.Create(123456789), "John Doe");
         entity.PublicRaiseDomainEvent(new TestDedupableDomainEvent(Guid.NewGuid(), "shard-1", "first"));
         entity.PublicRaiseDomainEvent(new TestDedupableDomainEvent(Guid.NewGuid(), "shard-1", "second"));
-        await DbContext.Persons.AddAsync(entity);
+        await DbContext.Persons.AddAsync(entity, TestContext.Current.CancellationToken);
 
         // Act
-        await DbContext.SaveChangesAsync();
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert — only the first one becomes a row
-        var outboxMessages = await DbContext.OutboxMessages.ToListAsync();
+        var outboxMessages = await DbContext.OutboxMessages.ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
         outboxMessages.ShouldHaveSingleItem();
     }
 
@@ -125,18 +125,18 @@ public sealed class InsertOutboxMessagesInterceptorTests : DbSetupBase
         // Arrange — first SaveChanges persists an outbox row
         var entity = new TestAggregateRoot(SocialSecurityNumber.Create(123456789), "John Doe");
         entity.PublicRaiseDomainEvent(new TestDedupableDomainEvent(Guid.NewGuid(), "shard-1", "first"));
-        await DbContext.Persons.AddAsync(entity);
-        await DbContext.SaveChangesAsync();
+        await DbContext.Persons.AddAsync(entity, TestContext.Current.CancellationToken);
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var entity2 = new TestAggregateRoot(SocialSecurityNumber.Create(987654321), "Jane Doe");
         entity2.PublicRaiseDomainEvent(new TestDedupableDomainEvent(Guid.NewGuid(), "shard-1", "second"));
-        await DbContext.Persons.AddAsync(entity2);
+        await DbContext.Persons.AddAsync(entity2, TestContext.Current.CancellationToken);
 
         // Act — second SaveChanges with same DedupKey
-        await DbContext.SaveChangesAsync();
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert — second event was coalesced, still only one row
-        var outboxMessages = await DbContext.OutboxMessages.ToListAsync();
+        var outboxMessages = await DbContext.OutboxMessages.ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
         outboxMessages.ShouldHaveSingleItem();
     }
 
@@ -146,24 +146,26 @@ public sealed class InsertOutboxMessagesInterceptorTests : DbSetupBase
         // Arrange — first event, then mark its outbox row processed
         var entity = new TestAggregateRoot(SocialSecurityNumber.Create(123456789), "John Doe");
         entity.PublicRaiseDomainEvent(new TestDedupableDomainEvent(Guid.NewGuid(), "shard-1", "first"));
-        await DbContext.Persons.AddAsync(entity);
-        await DbContext.SaveChangesAsync();
+        await DbContext.Persons.AddAsync(entity, TestContext.Current.CancellationToken);
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var firstRow = await DbContext.OutboxMessages.SingleAsync();
+        var firstRow = await DbContext.OutboxMessages.SingleAsync(cancellationToken: TestContext.Current.CancellationToken);
         firstRow.ProcessedOnUtc = DateTime.UtcNow;
-        await DbContext.SaveChangesAsync();
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var entity2 = new TestAggregateRoot(SocialSecurityNumber.Create(987654321), "Jane Doe");
         entity2.PublicRaiseDomainEvent(new TestDedupableDomainEvent(Guid.NewGuid(), "shard-1", "second"));
-        await DbContext.Persons.AddAsync(entity2);
+        await DbContext.Persons.AddAsync(entity2, TestContext.Current.CancellationToken);
 
         // Act
-        await DbContext.SaveChangesAsync();
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert — first is processed, dedup releases, second goes through
-        var unprocessed = await DbContext.OutboxMessages.Where(m => m.ProcessedOnUtc == null).ToListAsync();
+        var unprocessed = await DbContext.OutboxMessages.Where(m => m.ProcessedOnUtc == null).ToListAsync(
+            cancellationToken: TestContext.Current.CancellationToken);
         unprocessed.ShouldHaveSingleItem();
-        var all = await DbContext.OutboxMessages.OrderBy(m => m.OccurredOnUtc).ToListAsync();
+        var all = await DbContext.OutboxMessages.OrderBy(m => m.OccurredOnUtc).ToListAsync(
+            cancellationToken: TestContext.Current.CancellationToken);
         all.Count.ShouldBe(2);
     }
 
@@ -174,13 +176,13 @@ public sealed class InsertOutboxMessagesInterceptorTests : DbSetupBase
         var entity = new TestAggregateRoot(SocialSecurityNumber.Create(123456789), "John Doe");
         entity.PublicRaiseDomainEvent(new TestDedupableDomainEvent(Guid.NewGuid(), "shard-1", "msg"));
         entity.PublicRaiseDomainEvent(new AnotherTestDedupableDomainEvent(Guid.NewGuid(), "shard-1"));
-        await DbContext.Persons.AddAsync(entity);
+        await DbContext.Persons.AddAsync(entity, TestContext.Current.CancellationToken);
 
         // Act
-        await DbContext.SaveChangesAsync();
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert — type-prefix keeps them distinct
-        var outboxMessages = await DbContext.OutboxMessages.ToListAsync();
+        var outboxMessages = await DbContext.OutboxMessages.ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
         outboxMessages.Count.ShouldBe(2);
         outboxMessages.ShouldContain(m => m.DedupKey == $"{typeof(TestDedupableDomainEvent).FullName}:shard-1");
         outboxMessages.ShouldContain(m => m.DedupKey == $"{typeof(AnotherTestDedupableDomainEvent).FullName}:shard-1");
@@ -193,13 +195,13 @@ public sealed class InsertOutboxMessagesInterceptorTests : DbSetupBase
         var entity = new TestAggregateRoot(SocialSecurityNumber.Create(123456789), "John Doe");
         entity.PublicRaiseDomainEvent(new TestDedupableDomainEvent(Guid.NewGuid(), "shard-1", "msg"));
         entity.PublicRaiseDomainEvent(new TestDedupableDomainEvent(Guid.NewGuid(), "shard-2", "msg"));
-        await DbContext.Persons.AddAsync(entity);
+        await DbContext.Persons.AddAsync(entity, TestContext.Current.CancellationToken);
 
         // Act
-        await DbContext.SaveChangesAsync();
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert — different keys, two rows
-        var outboxMessages = await DbContext.OutboxMessages.ToListAsync();
+        var outboxMessages = await DbContext.OutboxMessages.ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
         outboxMessages.Count.ShouldBe(2);
     }
 
@@ -213,17 +215,17 @@ public sealed class InsertOutboxMessagesInterceptorTests : DbSetupBase
 
         var entity = new TestAggregateRoot(SocialSecurityNumber.Create(123456789), "John Doe");
         entity.PublicRaiseDomainEvent(new TestDomainEvent(Guid.NewGuid(), "msg"));
-        await harness.DbContext.Persons.AddAsync(entity);
+        await harness.DbContext.Persons.AddAsync(entity, TestContext.Current.CancellationToken);
 
         // Act
-        await harness.DbContext.SaveChangesAsync();
+        await harness.DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert — strategy received the messages instead of the default AddRangeAsync path
         probe.InvocationCount.ShouldBe(1);
         probe.LastBatchCount.ShouldBe(1);
 
         // And because the probe didn't actually persist, no rows landed in the table.
-        var rows = await harness.DbContext.OutboxMessages.ToListAsync();
+        var rows = await harness.DbContext.OutboxMessages.ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
         rows.ShouldBeEmpty();
     }
 
@@ -233,19 +235,20 @@ public sealed class InsertOutboxMessagesInterceptorTests : DbSetupBase
         // Arrange — mix dedupable (with a pre-existing pending row) and non-dedupable in one batch
         var entity = new TestAggregateRoot(SocialSecurityNumber.Create(123456789), "John Doe");
         entity.PublicRaiseDomainEvent(new TestDedupableDomainEvent(Guid.NewGuid(), "shard-1", "first"));
-        await DbContext.Persons.AddAsync(entity);
-        await DbContext.SaveChangesAsync();
+        await DbContext.Persons.AddAsync(entity, TestContext.Current.CancellationToken);
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var entity2 = new TestAggregateRoot(SocialSecurityNumber.Create(987654321), "Jane Doe");
         entity2.PublicRaiseDomainEvent(new TestDedupableDomainEvent(Guid.NewGuid(), "shard-1", "should-be-skipped"));
         entity2.PublicRaiseDomainEvent(new TestDomainEvent(Guid.NewGuid(), "should-go-through"));
-        await DbContext.Persons.AddAsync(entity2);
+        await DbContext.Persons.AddAsync(entity2, TestContext.Current.CancellationToken);
 
         // Act
-        await DbContext.SaveChangesAsync();
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert — only the non-dedupable one is added in the second batch
-        var allRows = await DbContext.OutboxMessages.OrderBy(m => m.OccurredOnUtc).ToListAsync();
+        var allRows = await DbContext.OutboxMessages.OrderBy(m => m.OccurredOnUtc).ToListAsync(
+            cancellationToken: TestContext.Current.CancellationToken);
         allRows.Count.ShouldBe(2);
         allRows.ShouldContain(m => m.Type == typeof(TestDedupableDomainEvent).FullName);
         allRows.ShouldContain(m => m.Type == typeof(TestDomainEvent).FullName);
@@ -267,10 +270,10 @@ public sealed class InsertOutboxMessagesInterceptorTests : DbSetupBase
         evented.PublicRaiseDomainEvent(new TestDomainEvent(Guid.NewGuid(), "second"));
 
         // Act — a save without events, then one with two.
-        await harness.DbContext.Persons.AddAsync(quiet);
-        await harness.DbContext.SaveChangesAsync();
-        await harness.DbContext.Persons.AddAsync(evented);
-        await harness.DbContext.SaveChangesAsync();
+        await harness.DbContext.Persons.AddAsync(quiet, TestContext.Current.CancellationToken);
+        await harness.DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await harness.DbContext.Persons.AddAsync(evented, TestContext.Current.CancellationToken);
+        await harness.DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert
         observer.Saved.ShouldHaveSingleItem().ShouldBe(2);
@@ -287,11 +290,11 @@ public sealed class InsertOutboxMessagesInterceptorTests : DbSetupBase
         await harness.InitializeAsync();
         var evented = new TestAggregateRoot(SocialSecurityNumber.Create(123456782), "Evented");
         evented.PublicRaiseDomainEvent(new TestDomainEvent(Guid.NewGuid(), "saved"));
-        await harness.DbContext.Persons.AddAsync(evented);
+        await harness.DbContext.Persons.AddAsync(evented, TestContext.Current.CancellationToken);
 
         await Should.NotThrowAsync(() => harness.DbContext.SaveChangesAsync());
 
-        (await harness.DbContext.Set<OutboxMessage>().CountAsync()).ShouldBe(1);
+        (await harness.DbContext.Set<OutboxMessage>().CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(1);
         evented.GetDomainEvents().ShouldBeEmpty();
     }
 
@@ -305,8 +308,8 @@ public sealed class InsertOutboxMessagesInterceptorTests : DbSetupBase
         await harness.InitializeAsync();
         var evented = new TestAggregateRoot(SocialSecurityNumber.Create(123456783), "Evented");
         evented.PublicRaiseDomainEvent(new TestDomainEvent(Guid.NewGuid(), "rolled back"));
-        await harness.DbContext.Persons.AddAsync(evented);
-        await using var transaction = await harness.DbContext.Database.BeginTransactionAsync();
+        await harness.DbContext.Persons.AddAsync(evented, TestContext.Current.CancellationToken);
+        await using var transaction = await harness.DbContext.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
 
         await Should.ThrowAsync<InvalidOperationException>(() => harness.DbContext.SaveChangesAsync());
     }

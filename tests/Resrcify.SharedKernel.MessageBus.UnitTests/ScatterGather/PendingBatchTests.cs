@@ -113,7 +113,7 @@ public sealed class PendingBatchTests
 
         // Assert
         var arrived = new List<string>();
-        await foreach (var arrival in batch.Arrivals.ReadAllAsync())
+        await foreach (var arrival in batch.Arrivals.ReadAllAsync(TestContext.Current.CancellationToken))
             arrived.Add(arrival.Key);
         arrived.Order(StringComparer.Ordinal).ShouldBe(keys.Order(StringComparer.Ordinal));
         batch.AllAnswered.IsCompleted.ShouldBeTrue();

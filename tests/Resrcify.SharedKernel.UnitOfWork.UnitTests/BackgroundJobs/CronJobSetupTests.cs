@@ -25,9 +25,9 @@ public sealed class CronJobSetupTests
     public async Task AddCronJob_ShouldRegisterTheJobUnderItsTypeName_WithoutOverlappingRuns()
     {
         await using var provider = Build(quartz => quartz.AddCronJob<NoopJob>(Every15Minutes));
-        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler();
+        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler(TestContext.Current.CancellationToken);
 
-        var job = await scheduler.GetJobDetail(IntervalJobSetup.JobKeyFor<NoopJob>());
+        var job = await scheduler.GetJobDetail(IntervalJobSetup.JobKeyFor<NoopJob>(), TestContext.Current.CancellationToken);
 
         job.ShouldNotBeNull();
         job.Key.Name.ShouldBe(nameof(NoopJob));
@@ -39,9 +39,11 @@ public sealed class CronJobSetupTests
     public async Task AddCronJob_ShouldFireOnTheExpression_InUtc_FromTheContainersClock()
     {
         await using var provider = Build(quartz => quartz.AddCronJob<NoopJob>(Every15Minutes));
-        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler();
+        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler(TestContext.Current.CancellationToken);
 
-        var trigger = (await scheduler.GetTriggersOfJob(IntervalJobSetup.JobKeyFor<NoopJob>())).ShouldHaveSingleItem();
+        var trigger = (await scheduler.GetTriggersOfJob(
+            IntervalJobSetup.JobKeyFor<NoopJob>(),
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldHaveSingleItem();
 
         var cron = trigger.ShouldBeAssignableTo<ICronTrigger>().ShouldNotBeNull();
         cron.CronExpressionString.ShouldBe(Every15Minutes);
@@ -55,9 +57,11 @@ public sealed class CronJobSetupTests
     {
         var plusTwo = TimeZoneInfo.CreateCustomTimeZone("Test+2", TimeSpan.FromHours(2), "Test+2", "Test+2");
         await using var provider = Build(quartz => quartz.AddCronJob<NoopJob>("0 0 16 * * ?", plusTwo));
-        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler();
+        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler(TestContext.Current.CancellationToken);
 
-        var trigger = (await scheduler.GetTriggersOfJob(IntervalJobSetup.JobKeyFor<NoopJob>())).ShouldHaveSingleItem();
+        var trigger = (await scheduler.GetTriggersOfJob(
+            IntervalJobSetup.JobKeyFor<NoopJob>(),
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldHaveSingleItem();
 
         // 16:00 at +02:00 is 14:00 UTC.
         trigger.GetFireTimeAfter(Now).ShouldBe(new DateTimeOffset(2026, 10, 6, 14, 0, 0, TimeSpan.Zero));
@@ -79,21 +83,25 @@ public sealed class CronJobSetupTests
     public async Task AddCronCommandJob_ShouldSendTheCommand_WithASendCommandJobKeyedByTheCommand()
     {
         await using var provider = Build(quartz => quartz.AddCronCommandJob<PingCommand>(Every15Minutes));
-        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler();
+        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler(TestContext.Current.CancellationToken);
 
-        var job = await scheduler.GetJobDetail(new JobKey("SendCommandJob-PingCommand"));
+        var job = await scheduler.GetJobDetail(new JobKey("SendCommandJob-PingCommand"), TestContext.Current.CancellationToken);
 
         job.ShouldNotBeNull().JobType.ShouldBe(typeof(SendCommandJob<PingCommand>));
-        (await scheduler.GetTriggersOfJob(job.Key)).ShouldHaveSingleItem().ShouldBeAssignableTo<ICronTrigger>();
+        (await scheduler.GetTriggersOfJob(
+            job.Key,
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldHaveSingleItem().ShouldBeAssignableTo<ICronTrigger>();
     }
 
     [Fact]
     public async Task AddCronCommandJob_ShouldRegister_ACommandReturningAValue_WithItsResultType()
     {
         await using var provider = Build(quartz => quartz.AddCronCommandJob<CountingCommand, Result<int>>(Every15Minutes));
-        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler();
+        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler(TestContext.Current.CancellationToken);
 
-        var job = await scheduler.GetJobDetail(new JobKey("SendCommandJob-CountingCommand-Result-Int32"));
+        var job = await scheduler.GetJobDetail(
+            new JobKey("SendCommandJob-CountingCommand-Result-Int32"),
+            TestContext.Current.CancellationToken);
 
         job.ShouldNotBeNull().JobType.ShouldBe(typeof(SendCommandJob<CountingCommand, Result<int>>));
     }
@@ -104,15 +112,21 @@ public sealed class CronJobSetupTests
         await using var provider = Build(quartz => quartz
             .AddCronCommandJob<PingCommand>(Every15Minutes, _ => new PingCommand())
             .AddCronCommandJob<CountingCommand, Result<int>>(Every15Minutes, _ => new CountingCommand()));
-        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler();
+        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler(TestContext.Current.CancellationToken);
 
-        var ping = await scheduler.GetJobDetail(IntervalJobSetup.JobKeyFor<SendCommandJob<PingCommand>>());
-        var counting = await scheduler.GetJobDetail(IntervalJobSetup.JobKeyFor<SendCommandJob<CountingCommand, Result<int>>>());
+        var ping = await scheduler.GetJobDetail(
+            IntervalJobSetup.JobKeyFor<SendCommandJob<PingCommand>>(),
+            TestContext.Current.CancellationToken);
+        var counting = await scheduler.GetJobDetail(
+            IntervalJobSetup.JobKeyFor<SendCommandJob<CountingCommand, Result<int>>>(),
+            TestContext.Current.CancellationToken);
 
         ping.ShouldNotBeNull().Key.Name.ShouldBe("SendCommandJob-PingCommand");
         ping.ConcurrentExecutionDisallowed.ShouldBeTrue();
         counting.ShouldNotBeNull().Key.Name.ShouldBe("SendCommandJob-CountingCommand-Result-Int32");
-        var cron = (await scheduler.GetTriggersOfJob(ping.Key)).ShouldHaveSingleItem().ShouldBeAssignableTo<ICronTrigger>();
+        var cron = (await scheduler.GetTriggersOfJob(
+            ping.Key,
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldHaveSingleItem().ShouldBeAssignableTo<ICronTrigger>();
         cron.ShouldNotBeNull().CronExpressionString.ShouldBe(Every15Minutes);
     }
 

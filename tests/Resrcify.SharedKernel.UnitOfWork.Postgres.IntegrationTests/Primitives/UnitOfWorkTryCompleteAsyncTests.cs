@@ -31,19 +31,25 @@ public sealed class UnitOfWorkTryCompleteAsyncTests(PostgresFixture postgres)
         // Two requests read the same shard; the first saves its change, the second then saves a stale one.
         await using var first = host.Services.CreateAsyncScope();
         await using var second = host.Services.CreateAsyncScope();
-        var firstShard = await Shards(first).SingleAsync(shard => shard.Id == shardId);
-        var secondShard = await Shards(second).SingleAsync(shard => shard.Id == shardId);
+        var firstShard = await Shards(first).SingleAsync(
+            shard => shard.Id == shardId,
+            cancellationToken: TestContext.Current.CancellationToken);
+        var secondShard = await Shards(second).SingleAsync(
+            shard => shard.Id == shardId,
+            cancellationToken: TestContext.Current.CancellationToken);
         firstShard.Rename("first");
-        (await UnitOfWork(first).TryCompleteAsync()).IsSuccess.ShouldBeTrue();
+        (await UnitOfWork(first).TryCompleteAsync(TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
         secondShard.Rename("second");
 
-        var result = await UnitOfWork(second).TryCompleteAsync();
+        var result = await UnitOfWork(second).TryCompleteAsync(TestContext.Current.CancellationToken);
 
         result.IsFailure.ShouldBeTrue();
         result.Errors.ShouldHaveSingleItem().ShouldBe(PersistenceErrors.Concurrency);
         result.Errors[0].Type.ShouldBe(ErrorType.Conflict);
         await using var check = host.Services.CreateAsyncScope();
-        (await Shards(check).SingleAsync(shard => shard.Id == shardId)).Name.ShouldBe("first");
+        (await Shards(check).SingleAsync(
+            shard => shard.Id == shardId,
+            cancellationToken: TestContext.Current.CancellationToken)).Name.ShouldBe("first");
     }
 
     [Fact]
@@ -53,12 +59,12 @@ public sealed class UnitOfWorkTryCompleteAsyncTests(PostgresFixture postgres)
         await using (var seed = host.Services.CreateAsyncScope())
         {
             Shards(seed).Add(new Shard(Guid.NewGuid(), "taken"));
-            await UnitOfWork(seed).CompleteAsync();
+            await UnitOfWork(seed).CompleteAsync(TestContext.Current.CancellationToken);
         }
 
         await using var scope = host.Services.CreateAsyncScope();
         Shards(scope).Add(new Shard(Guid.NewGuid(), "taken"));
-        var result = await UnitOfWork(scope).TryCompleteAsync();
+        var result = await UnitOfWork(scope).TryCompleteAsync(TestContext.Current.CancellationToken);
 
         result.Errors.ShouldHaveSingleItem().ShouldBe(PersistenceErrors.UniqueViolation);
     }
@@ -70,22 +76,23 @@ public sealed class UnitOfWorkTryCompleteAsyncTests(PostgresFixture postgres)
         await using (var seed = host.Services.CreateAsyncScope())
         {
             Shards(seed).Add(new Shard(Guid.NewGuid(), "taken"));
-            await UnitOfWork(seed).CompleteAsync();
+            await UnitOfWork(seed).CompleteAsync(TestContext.Current.CancellationToken);
         }
 
         await using var scope = host.Services.CreateAsyncScope();
         var unitOfWork = UnitOfWork(scope);
-        var result = await unitOfWork.ExecuteInTransactionAsync(
-            async token =>
+        var result = await unitOfWork.ExecuteInTransactionAsync(async token =>
             {
                 Shards(scope).Add(new Shard(Guid.NewGuid(), "fresh"));
                 Shards(scope).Add(new Shard(Guid.NewGuid(), "taken"));
                 return await unitOfWork.TryCompleteAsync(token);
-            });
+            }, cancellationToken: TestContext.Current.CancellationToken);
 
         result.Errors.ShouldHaveSingleItem().ShouldBe(PersistenceErrors.UniqueViolation);
         await using var check = host.Services.CreateAsyncScope();
-        (await Shards(check).AnyAsync(shard => shard.Name == "fresh")).ShouldBeFalse();
+        (await Shards(check).AnyAsync(
+            shard => shard.Name == "fresh",
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldBeFalse();
     }
 
     [Fact]
@@ -96,11 +103,13 @@ public sealed class UnitOfWorkTryCompleteAsyncTests(PostgresFixture postgres)
         var shardId = Guid.NewGuid();
         Shards(scope).Add(new Shard(shardId, "free"));
 
-        var result = await UnitOfWork(scope).TryCompleteAsync();
+        var result = await UnitOfWork(scope).TryCompleteAsync(TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         await using var check = host.Services.CreateAsyncScope();
-        (await Shards(check).AnyAsync(shard => shard.Id == shardId)).ShouldBeTrue();
+        (await Shards(check).AnyAsync(
+            shard => shard.Id == shardId,
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldBeTrue();
     }
 
     [Fact]
@@ -171,13 +180,13 @@ public sealed class UnitOfWorkTryCompleteAsyncTests(PostgresFixture postgres)
         await using (var seed = host.Services.CreateAsyncScope())
         {
             Context(seed).Members.Add(new Member(Guid.NewGuid(), shardId, "member", rank: 1));
-            await UnitOfWork(seed).CompleteAsync();
+            await UnitOfWork(seed).CompleteAsync(TestContext.Current.CancellationToken);
         }
 
         await using var scope = host.Services.CreateAsyncScope();
-        var shard = await Shards(scope).SingleAsync(x => x.Id == shardId);
+        var shard = await Shards(scope).SingleAsync(x => x.Id == shardId, cancellationToken: TestContext.Current.CancellationToken);
         Shards(scope).Remove(shard);
-        var result = await UnitOfWork(scope).TryCompleteAsync();
+        var result = await UnitOfWork(scope).TryCompleteAsync(TestContext.Current.CancellationToken);
 
         var error = result.Errors.ShouldHaveSingleItem();
         error.Code.ShouldBe(PersistenceErrors.ForeignKeyViolation.Code);
@@ -185,9 +194,9 @@ public sealed class UnitOfWorkTryCompleteAsyncTests(PostgresFixture postgres)
         error.Message.ShouldContain($"constraint \"{Member.ShardConstraint}\"");
         // The refused delete is undone in the change tracker: the shard is tracked unchanged again.
         Context(scope).Entry(shard).State.ShouldBe(EntityState.Unchanged);
-        (await UnitOfWork(scope).TryCompleteAsync()).IsSuccess.ShouldBeTrue();
+        (await UnitOfWork(scope).TryCompleteAsync(TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
         await using var check = host.Services.CreateAsyncScope();
-        (await Shards(check).AnyAsync(x => x.Id == shardId)).ShouldBeTrue();
+        (await Shards(check).AnyAsync(x => x.Id == shardId, cancellationToken: TestContext.Current.CancellationToken)).ShouldBeTrue();
     }
 
     // Saves the refused member through TryCompleteAsync, then checks it was undone in the change tracker: the scope's

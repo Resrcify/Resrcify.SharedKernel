@@ -30,8 +30,14 @@ public sealed class ScatterGatherTransportTests
         using var requester = await InMemoryServices.StartAsync(new InMemNetwork(), bus => bus.AddScatterGather());
         var started = TimeProvider.System.GetTimestamp();
 
-        var gathered = await Client(requester).GatherAsync<Echo, Echoed>(new Dictionary<string, Echo>(), TimeSpan.FromSeconds(30));
-        var replies = await Client(requester).StreamAsync<Echo, Echoed>(new Dictionary<string, Echo>(), TimeSpan.FromSeconds(30)).ToListAsync();
+        var gathered = await Client(requester).GatherAsync<Echo, Echoed>(
+            new Dictionary<string, Echo>(),
+            TimeSpan.FromSeconds(30),
+            TestContext.Current.CancellationToken);
+        var replies = await Client(requester).StreamAsync<Echo, Echoed>(
+            new Dictionary<string, Echo>(),
+            TimeSpan.FromSeconds(30),
+            TestContext.Current.CancellationToken).ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         gathered.IsComplete.ShouldBeTrue();
         replies.ShouldBeEmpty();
@@ -57,7 +63,7 @@ public sealed class ScatterGatherTransportTests
         await Should.ThrowAsync<ArgumentOutOfRangeException>(() => Client(requester).RequestAsync<Echo, Echoed>(new Echo("a"), timeout));
         Should.Throw<ArgumentOutOfRangeException>(() => Client(requester).StreamAsync<Echo, Echoed>(Requests(1), timeout));
 
-        await Task.Delay(TimeSpan.FromMilliseconds(300));
+        await Task.Delay(TimeSpan.FromMilliseconds(300), TestContext.Current.CancellationToken);
         calls.Count.ShouldBe(0);
     }
 
@@ -73,11 +79,14 @@ public sealed class ScatterGatherTransportTests
         using var requester = await InMemoryServices.StartAsync(network, bus => bus.AddRequest<Echo, Echoed>(queue).AddScatterGather());
 
         var read = new List<string>();
-        await foreach (var reply in Client(requester).StreamAsync<Echo, Echoed>(Requests(3), TimeSpan.FromSeconds(1)))
+        await foreach (var reply in Client(requester).StreamAsync<Echo, Echoed>(
+            Requests(3),
+            TimeSpan.FromSeconds(1),
+            TestContext.Current.CancellationToken))
         {
             read.Add(reply.Key);
             // All three are in by the first one; reading them takes longer than the timeout.
-            await Task.Delay(TimeSpan.FromMilliseconds(600));
+            await Task.Delay(TimeSpan.FromMilliseconds(600), TestContext.Current.CancellationToken);
         }
 
         read.ShouldBe(["0", "1", "2"], ignoreOrder: true);
@@ -94,9 +103,12 @@ public sealed class ScatterGatherTransportTests
             bus => bus.AddRateLimitedQueue<Echo, Echoed, EchoHandler>(queue),
             services => services.AddSingleton(calls));
         using var requester = await InMemoryServices.StartAsync(network, bus => bus.AddRequest<Echo, Echoed>(queue).AddScatterGather());
-        var stream = Client(requester).StreamAsync<Echo, Echoed>(Requests(3), TimeSpan.FromSeconds(5));
+        var stream = Client(requester).StreamAsync<Echo, Echoed>(
+            Requests(3),
+            TimeSpan.FromSeconds(5),
+            TestContext.Current.CancellationToken);
 
-        (await stream.ToListAsync()).Count.ShouldBe(3);
+        (await stream.ToListAsync(cancellationToken: TestContext.Current.CancellationToken)).Count.ShouldBe(3);
         await Should.ThrowAsync<InvalidOperationException>(async () => await stream.ToListAsync());
 
         calls.Count.ShouldBe(3);   // sent once
@@ -129,7 +141,10 @@ public sealed class ScatterGatherTransportTests
         transport.IsStarted.ShouldBeTrue();
         await InMemoryServices.WaitUntilAsync(() => transport.IsRunning, TimeSpan.FromSeconds(10));
 
-        var reply = await Client(requester).RequestAsync<Echo, Echoed>(new Echo("back"), TimeSpan.FromSeconds(5));
+        var reply = await Client(requester).RequestAsync<Echo, Echoed>(
+            new Echo("back"),
+            TimeSpan.FromSeconds(5),
+            TestContext.Current.CancellationToken);
         reply.Value.Text.ShouldBe("back");
     }
 
@@ -148,7 +163,10 @@ public sealed class ScatterGatherTransportTests
         transport.IsRunning.ShouldBeFalse();
 
         // The bus is back within about 3 s (two failed restarts, 1 s and 2 s apart): within the request's timeout.
-        var reply = await Client(requester).RequestAsync<Echo, Echoed>(new Echo("waited"), TimeSpan.FromSeconds(15));
+        var reply = await Client(requester).RequestAsync<Echo, Echoed>(
+            new Echo("waited"),
+            TimeSpan.FromSeconds(15),
+            TestContext.Current.CancellationToken);
 
         reply.IsSuccess.ShouldBeTrue();
         reply.Value.Text.ShouldBe("waited");
@@ -166,7 +184,10 @@ public sealed class ScatterGatherTransportTests
         await InMemoryServices.WaitUntilAsync(() => strategy.Failed == 1, TimeSpan.FromSeconds(10));
         var started = DateTime.UtcNow;
 
-        var reply = await Client(requester).RequestAsync<Echo, Echoed>(new Echo("lost"), TimeSpan.FromSeconds(1));
+        var reply = await Client(requester).RequestAsync<Echo, Echoed>(
+            new Echo("lost"),
+            TimeSpan.FromSeconds(1),
+            TestContext.Current.CancellationToken);
 
         reply.IsFailure.ShouldBeTrue();
         reply.Errors[0].Type.ShouldBe(ErrorType.Timeout);
@@ -196,8 +217,14 @@ public sealed class ScatterGatherTransportTests
         firstQueue.ShouldStartWith($"tournamentmanagement.scatter.replies.{Environment.MachineName}-");
         secondQueue.ShouldStartWith("tournamentmanagement.scatter.replies.");
         secondQueue.ShouldNotBe(firstQueue);
-        (await Client(first).RequestAsync<Echo, Echoed>(new Echo("one"), TimeSpan.FromSeconds(5))).IsSuccess.ShouldBeTrue();
-        (await Client(second).RequestAsync<Echo, Echoed>(new Echo("two"), TimeSpan.FromSeconds(5))).IsSuccess.ShouldBeTrue();
+        (await Client(first).RequestAsync<Echo, Echoed>(
+            new Echo("one"),
+            TimeSpan.FromSeconds(5),
+            TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
+        (await Client(second).RequestAsync<Echo, Echoed>(
+            new Echo("two"),
+            TimeSpan.FromSeconds(5),
+            TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
     }
 
     [Fact]

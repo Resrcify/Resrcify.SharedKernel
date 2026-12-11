@@ -61,7 +61,8 @@ public sealed class MessageBusSettingsTests
         // Nobody answers: the requests stay in the queue to look at.
         await client.GatherAsync<Blob, BlobEcho>(
             new Dictionary<string, Blob> { ["large"] = new(Large), ["small"] = new("small") },
-            TimeSpan.FromMilliseconds(100));
+            TimeSpan.FromMilliseconds(100),
+            TestContext.Current.CancellationToken);
 
         var messages = network.GetMessages(queue).ToDictionary(message => message.Headers[ScatterHeaders.ItemKey]);
         messages["large"].Headers[Headers.ContentEncoding].ShouldBe("gzip");
@@ -77,7 +78,7 @@ public sealed class MessageBusSettingsTests
         using var requester = await InMemoryServices.StartAsync(network, bus => bus.AddRequest<Blob, BlobEcho>().AddScatterGather());
 
         var reply = await requester.Services.GetRequiredService<IScatterGatherClient>()
-            .RequestAsync<Blob, BlobEcho>(new Blob(Large), TimeSpan.FromSeconds(5));
+            .RequestAsync<Blob, BlobEcho>(new Blob(Large), TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         reply.Value.Length.ShouldBe(Large.Length);
     }
@@ -92,7 +93,7 @@ public sealed class MessageBusSettingsTests
             bus => bus.CompressMessagesAbove(null).AddRequest<Blob, BlobEcho>(queue).AddScatterGather());
 
         await requester.Services.GetRequiredService<IScatterGatherClient>()
-            .RequestAsync<Blob, BlobEcho>(new Blob(Large), TimeSpan.FromMilliseconds(100));
+            .RequestAsync<Blob, BlobEcho>(new Blob(Large), TimeSpan.FromMilliseconds(100), TestContext.Current.CancellationToken);
 
         network.GetMessages(queue).Single().Headers.ShouldNotContainKey(Headers.ContentEncoding);
     }
@@ -124,7 +125,7 @@ public sealed class MessageBusSettingsTests
 
         await sender.Send(new Blob(Large));
 
-        var (content, headerLeft) = await received.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var (content, headerLeft) = await received.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         content.ShouldBe(Large);
         // Rebus' own unzipping leaves the header on the message being handled; this package's step removes it.
         headerLeft.ShouldBeFalse();
@@ -157,7 +158,7 @@ public sealed class MessageBusSettingsTests
 
         await sender.Send(new Blob(Large));
 
-        var (content, encoding) = await received.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var (content, encoding) = await received.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         content.ShouldBe(Large);
         encoding.ShouldBe("gzip");
     }

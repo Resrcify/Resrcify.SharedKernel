@@ -114,7 +114,7 @@ public sealed class ResrcifyJwtBearerServiceCollectionExtensionsTests
         using var response = await GetAsync(app, Token(Issuer, Audience, _identityKey));
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await response.Content.ReadAsStringAsync()).ShouldBe("player-1");
+        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldBe("player-1");
     }
 
     [Fact]

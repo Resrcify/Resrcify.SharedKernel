@@ -32,7 +32,7 @@ public sealed class PostgresHealthChecksBuilderExtensionsTests(PostgresFixture p
             db => { },
             services => services.AddHealthChecks().AddPostgres<TestDbContext>());
 
-        var report = await host.Services.GetRequiredService<HealthCheckService>().CheckHealthAsync();
+        var report = await host.Services.GetRequiredService<HealthCheckService>().CheckHealthAsync(TestContext.Current.CancellationToken);
 
         var entry = report.Entries["postgres"];
         entry.Status.ShouldBe(HealthStatus.Healthy);
@@ -55,7 +55,7 @@ public sealed class PostgresHealthChecksBuilderExtensionsTests(PostgresFixture p
         builder.Services.AddHealthChecks().AddPostgres<TestDbContext>(name: "database", tags: ["custom"]);
         using var host = builder.Build();
 
-        var report = await host.Services.GetRequiredService<HealthCheckService>().CheckHealthAsync();
+        var report = await host.Services.GetRequiredService<HealthCheckService>().CheckHealthAsync(TestContext.Current.CancellationToken);
 
         var entry = report.Entries["database"];
         entry.Status.ShouldBe(HealthStatus.Unhealthy);

@@ -31,7 +31,7 @@ public sealed class HealthGateTests
         var upstream = new Upstream();
         using var host = await StartAsync(upstream, queues: 4);
 
-        await Task.Delay(TimeSpan.FromSeconds(1.5));
+        await Task.Delay(TimeSpan.FromSeconds(1.5), TestContext.Current.CancellationToken);
 
         // One check every 200 ms is about 8 in 1.5 s; four queues checking on their own would be about 30.
         upstream.Checks.ShouldBeInRange(4, 12);

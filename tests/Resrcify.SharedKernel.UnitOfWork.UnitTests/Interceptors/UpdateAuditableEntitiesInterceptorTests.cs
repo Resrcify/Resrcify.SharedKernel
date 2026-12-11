@@ -33,10 +33,10 @@ public sealed class UpdateAuditableEntitiesInterceptorTests : DbSetupBase
     {
         // Arrange
         var entity = new Person(SocialSecurityNumber.Create(123456789), "John Doe");
-        await DbContext.Persons.AddAsync(entity);
+        await DbContext.Persons.AddAsync(entity, TestContext.Current.CancellationToken);
 
         // Act
-        await DbContext.SaveChangesAsync();
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert
         entity.CreatedOnUtc.ShouldBe(Start.UtcDateTime);
@@ -48,13 +48,13 @@ public sealed class UpdateAuditableEntitiesInterceptorTests : DbSetupBase
     {
         // Arrange
         var entity = new Person(SocialSecurityNumber.Create(123456789), "John Doe");
-        await DbContext.Persons.AddAsync(entity);
-        await DbContext.SaveChangesAsync();
+        await DbContext.Persons.AddAsync(entity, TestContext.Current.CancellationToken);
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
         _clock.Advance(TimeSpan.FromHours(1));
         entity.Name = "Test2";
 
         // Act
-        await DbContext.SaveChangesAsync();
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert
         entity.CreatedOnUtc.ShouldBe(Start.UtcDateTime);
@@ -66,14 +66,14 @@ public sealed class UpdateAuditableEntitiesInterceptorTests : DbSetupBase
     {
         // Arrange
         var entity = new Person(SocialSecurityNumber.Create(123456789), "John Doe");
-        await DbContext.Persons.AddAsync(entity);
+        await DbContext.Persons.AddAsync(entity, TestContext.Current.CancellationToken);
 
         // Act
-        await DbContext.SaveChangesAsync();
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert
         var foundEntity = await DbContext.Persons
-            .FirstOrDefaultAsync(x => x.Id == entity.Id);
+            .FirstOrDefaultAsync(x => x.Id == entity.Id, cancellationToken: TestContext.Current.CancellationToken);
         foundEntity.ShouldNotBeNull();
         foundEntity.CreatedOnUtc.ShouldBe(Start.UtcDateTime);
         foundEntity.ModifiedOnUtc.ShouldBe(Start.UtcDateTime);
@@ -84,17 +84,17 @@ public sealed class UpdateAuditableEntitiesInterceptorTests : DbSetupBase
     {
         // Arrange
         var entity = new Person(SocialSecurityNumber.Create(123456789), "John Doe");
-        await DbContext.Persons.AddAsync(entity);
-        await DbContext.SaveChangesAsync();
+        await DbContext.Persons.AddAsync(entity, TestContext.Current.CancellationToken);
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
         _clock.Advance(TimeSpan.FromMinutes(30));
         entity.Name = "Test2";
 
         // Act
-        await DbContext.SaveChangesAsync();
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert
         var foundEntity = await DbContext.Persons
-            .FirstOrDefaultAsync(x => x.Id == entity.Id);
+            .FirstOrDefaultAsync(x => x.Id == entity.Id, cancellationToken: TestContext.Current.CancellationToken);
         foundEntity.ShouldNotBeNull();
         foundEntity.ModifiedOnUtc.ShouldBe(Start.UtcDateTime.AddMinutes(30));
     }

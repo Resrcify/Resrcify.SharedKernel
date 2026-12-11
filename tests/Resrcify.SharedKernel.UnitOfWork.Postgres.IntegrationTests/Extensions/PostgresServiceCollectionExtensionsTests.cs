@@ -33,7 +33,9 @@ public sealed class PostgresServiceCollectionExtensionsTests(PostgresFixture pos
         var shardId = await host.SaveShardAsync(_ => { });
 
         await using var scope = host.Services.CreateAsyncScope();
-        var shard = await scope.ServiceProvider.GetRequiredService<TestDbContext>().Shards.SingleAsync(x => x.Id == shardId);
+        var shard = await scope.ServiceProvider.GetRequiredService<TestDbContext>().Shards.SingleAsync(
+            x => x.Id == shardId,
+            cancellationToken: TestContext.Current.CancellationToken);
         shard.CreatedOnUtc.ShouldBe(clock.GetUtcNow().UtcDateTime);
     }
 
@@ -52,8 +54,10 @@ public sealed class PostgresServiceCollectionExtensionsTests(PostgresFixture pos
 
         await using var scope = host.Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<TestDbContext>();
-        (await context.Shards.AnyAsync(shard => shard.Id == shardId)).ShouldBeTrue();
-        (await context.OutboxMessages.CountAsync()).ShouldBe(1);
+        (await context.Shards.AnyAsync(
+            shard => shard.Id == shardId,
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldBeTrue();
+        (await context.OutboxMessages.CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(1);
     }
 
     /// <summary>
@@ -77,8 +81,10 @@ public sealed class PostgresServiceCollectionExtensionsTests(PostgresFixture pos
         thrown.Message.ShouldContain("Save through IUnitOfWork.CompleteAsync");
         await using var check = host.Services.CreateAsyncScope();
         var database = check.ServiceProvider.GetRequiredService<TestDbContext>();
-        (await database.Shards.AnyAsync(saved => saved.Id == shard.Id)).ShouldBeFalse();
-        (await database.OutboxMessages.CountAsync()).ShouldBe(0);
+        (await database.Shards.AnyAsync(
+            saved => saved.Id == shard.Id,
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldBeFalse();
+        (await database.OutboxMessages.CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(0);
     }
 
     /// <summary>The way out the error names, besides the unit of work: the save run under the execution strategy.</summary>
@@ -98,7 +104,7 @@ public sealed class PostgresServiceCollectionExtensionsTests(PostgresFixture pos
             .CreateExecutionStrategy()
             .ExecuteAsync(token => context.SaveChangesAsync(token), CancellationToken.None);
 
-        (await context.OutboxMessages.CountAsync()).ShouldBe(1);
+        (await context.OutboxMessages.CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(1);
     }
 
     [Fact]
@@ -109,12 +115,12 @@ public sealed class PostgresServiceCollectionExtensionsTests(PostgresFixture pos
 
         await using var scope = host.Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<TestDbContext>();
-        var shard = await context.Shards.SingleAsync(x => x.Id == shardId);
+        var shard = await context.Shards.SingleAsync(x => x.Id == shardId, cancellationToken: TestContext.Current.CancellationToken);
 
         context.Entry(shard).Property<uint>("xmin").CurrentValue.ShouldBeGreaterThan(0u);
         var columns = await context.Database
             .SqlQueryRaw<string>("SELECT column_name AS \"Value\" FROM information_schema.columns WHERE table_name = 'Shards'")
-            .ToListAsync();
+            .ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
         columns.ShouldNotContain("xmin");
     }
 }

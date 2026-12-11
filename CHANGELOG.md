@@ -3,6 +3,33 @@
 All notable changes to the Resrcify.SharedKernel packages. Versions follow [Semantic Versioning](https://semver.org/);
 every package in the repository is released together under one version.
 
+## 7.0.0 (2026-12-11)
+
+Breaking for tests only: ArchitectureTesting and IntegrationTesting are built on xUnit v3 (`xunit.v3` 4.0.4; xUnit 2.9.3
+is legacy). Nothing a service runs in production changes; a service's own code builds unchanged.
+
+### Changed
+
+- **ArchitectureTesting**: the rules are `[Fact]`s (they were Xunit.SkippableFact's `[SkippableFact]`, which is gone).
+  An override that skips a rule is a `[Fact]` calling `Assert.Skip("why")`, or `Assert.SkipWhen(condition, "why")`.
+- **IntegrationTesting**: `ContainerFixture<TContainer>` and `ServiceHostFixture<TProgram>` implement xUnit v3's
+  `IAsyncLifetime`: `InitializeAsync` and `DisposeAsync` return `ValueTask`. `ServiceHostFixture` tears down on
+  `IAsyncDisposable.DisposeAsync`, so `await using` a fixture tears it down as xUnit does.
+- **IntegrationTesting**: `DisposeWithFixture(IAsyncLifetime)` is gone; a container fixture is an `IAsyncDisposable` now
+  and goes to `DisposeWithFixture<TDependency>`, which returns it.
+
+### Moving a service
+
+- Test projects reference `xunit.v3.mtp-off` (keeps `dotnet test` on VSTest with `xunit.runner.visualstudio`) or
+  `xunit.v3` (Microsoft.Testing.Platform) instead of `xunit`, and drop `Xunit.SkippableFact`.
+- `[SkippableFact]` / `[SkippableTheory]` become `[Fact]` / `[Theory]`; `Skip.If(c, "why")` becomes
+  `Assert.SkipWhen(c, "why")` (a reason is required).
+- A fixture's `Task InitializeAsync()` / `Task DisposeAsync()` return `ValueTask`; `using Xunit.Abstractions;` goes
+  (`ITestOutputHelper` is in `Xunit`).
+- xUnit1051 asks every call that takes a `CancellationToken` to pass `TestContext.Current.CancellationToken`. Its code fix
+  (`dotnet format analyzers --diagnostics xUnit1051`) also rewrites NSubstitute setups and checks, where it changes what
+  the substitute matches: there pass `CancellationToken.None`, the default the call had.
+
 ## 6.1.1 (2026-12-11)
 
 No API change: a 6.1.0 service builds and behaves the same on 6.1.1.

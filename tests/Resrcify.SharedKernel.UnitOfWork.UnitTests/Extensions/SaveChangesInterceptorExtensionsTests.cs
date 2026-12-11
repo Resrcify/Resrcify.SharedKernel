@@ -42,7 +42,7 @@ public sealed class SaveChangesInterceptorExtensionsTests : IAsyncDisposable
         var person = new Person(SocialSecurityNumber.Create(400000001), "Audited");
 
         context.Persons.Add(person);
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         person.CreatedOnUtc.ShouldBe(Now.UtcDateTime);
     }
@@ -60,10 +60,10 @@ public sealed class SaveChangesInterceptorExtensionsTests : IAsyncDisposable
         person.PublicRaiseDomainEvent(new TestDomainEvent(Guid.NewGuid(), "saved"));
 
         context.Persons.Add(person);
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         provider.GetRequiredService<IOutboxSerializer>().ShouldBeOfType<SystemTextJsonOutboxSerializer>();
-        (await context.OutboxMessages.CountAsync()).ShouldBe(1);
+        (await context.OutboxMessages.CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(1);
         observer.Saved.ShouldHaveSingleItem().ShouldBe(1);
     }
 

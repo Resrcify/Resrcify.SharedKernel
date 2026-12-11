@@ -30,11 +30,15 @@ public sealed class ModuleJobsTests
             .AddCronJob<NightlyReportJob>("0 0 3 * * ?")
             .AddIntervalCommandJob<SendReportCommand>(TimeSpan.FromMinutes(5)));
 
-        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler();
+        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler(TestContext.Current.CancellationToken);
 
-        (await scheduler.GetJobDetail(IntervalJobSetup.JobKeyFor<ReportJob>())).ShouldNotBeNull();
-        (await scheduler.GetJobDetail(IntervalJobSetup.JobKeyFor<NightlyReportJob>())).ShouldNotBeNull();
-        (await scheduler.GetJobDetail(IntervalJobSetup.JobKeyFor<SendCommandJob<SendReportCommand>>())).ShouldNotBeNull();
+        (await scheduler.GetJobDetail(IntervalJobSetup.JobKeyFor<ReportJob>(), TestContext.Current.CancellationToken)).ShouldNotBeNull();
+        (await scheduler.GetJobDetail(
+            IntervalJobSetup.JobKeyFor<NightlyReportJob>(),
+            TestContext.Current.CancellationToken)).ShouldNotBeNull();
+        (await scheduler.GetJobDetail(
+            IntervalJobSetup.JobKeyFor<SendCommandJob<SendReportCommand>>(),
+            TestContext.Current.CancellationToken)).ShouldNotBeNull();
     }
 
     [Fact]
@@ -46,10 +50,12 @@ public sealed class ModuleJobsTests
             .AddIntervalCommandJob<UnlistedCommand>(TimeSpan.FromMinutes(5))
             .AddCronCommandJob<UnlistedCommand>("0 0 3 * * ?"));
 
-        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler();
+        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler(TestContext.Current.CancellationToken);
 
-        (await scheduler.GetJobDetail(IntervalJobSetup.JobKeyFor<NoopJob>())).ShouldBeNull();
-        (await scheduler.GetJobDetail(IntervalJobSetup.JobKeyFor<SendCommandJob<UnlistedCommand>>())).ShouldBeNull();
+        (await scheduler.GetJobDetail(IntervalJobSetup.JobKeyFor<NoopJob>(), TestContext.Current.CancellationToken)).ShouldBeNull();
+        (await scheduler.GetJobDetail(
+            IntervalJobSetup.JobKeyFor<SendCommandJob<UnlistedCommand>>(),
+            TestContext.Current.CancellationToken)).ShouldBeNull();
     }
 
     [Fact]
@@ -59,10 +65,12 @@ public sealed class ModuleJobsTests
             .AddIntervalJob<NoopJob>(TimeSpan.FromMinutes(5))
             .AddIntervalCommandJob<UnlistedCommand>(TimeSpan.FromMinutes(5)));
 
-        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler();
+        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler(TestContext.Current.CancellationToken);
 
-        (await scheduler.GetJobDetail(IntervalJobSetup.JobKeyFor<NoopJob>())).ShouldNotBeNull();
-        (await scheduler.GetJobDetail(IntervalJobSetup.JobKeyFor<SendCommandJob<UnlistedCommand>>())).ShouldNotBeNull();
+        (await scheduler.GetJobDetail(IntervalJobSetup.JobKeyFor<NoopJob>(), TestContext.Current.CancellationToken)).ShouldNotBeNull();
+        (await scheduler.GetJobDetail(
+            IntervalJobSetup.JobKeyFor<SendCommandJob<UnlistedCommand>>(),
+            TestContext.Current.CancellationToken)).ShouldNotBeNull();
     }
 
     private static ServiceProvider Build(

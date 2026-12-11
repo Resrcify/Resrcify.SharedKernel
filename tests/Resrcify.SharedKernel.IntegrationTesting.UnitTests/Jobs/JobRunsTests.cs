@@ -28,11 +28,11 @@ public sealed class JobRunsTests
     public async Task APausedJob_ShouldStillRun_WhenATestRunsIt()
     {
         using var host = await QuartzTestHost.StartAsync(_ticks, services => services.PauseCommandJob<QuartzTestHost.Tick>().PauseJob<QuartzTestHost.CountingJob>());
-        var runs = await JobRuns.ListenToAsync(host.Services);
+        var runs = await JobRuns.ListenToAsync(host.Services, TestContext.Current.CancellationToken);
 
-        await runs.RunCommandJobAsync<QuartzTestHost.Tick>();
+        await runs.RunCommandJobAsync<QuartzTestHost.Tick>(TestContext.Current.CancellationToken);
         _ticks.Count.ShouldBe(1);
-        await runs.RunJobAsync<QuartzTestHost.CountingJob>();
+        await runs.RunJobAsync<QuartzTestHost.CountingJob>(TestContext.Current.CancellationToken);
 
         _ticks.Count.ShouldBe(2);
     }
@@ -41,11 +41,11 @@ public sealed class JobRunsTests
     public async Task AJob_ShouldStillRun_WhenATestRunsIt_InAHostThatPausedAllJobs()
     {
         using var host = await QuartzTestHost.StartAsync(_ticks, services => services.PauseAllJobs());
-        var runs = await JobRuns.ListenToAsync(host.Services);
+        var runs = await JobRuns.ListenToAsync(host.Services, TestContext.Current.CancellationToken);
 
-        await runs.RunCommandJobAsync<QuartzTestHost.Tick>();
+        await runs.RunCommandJobAsync<QuartzTestHost.Tick>(TestContext.Current.CancellationToken);
         _ticks.Count.ShouldBe(1);
-        await runs.RunJobAsync<QuartzTestHost.CountingJob>();
+        await runs.RunJobAsync<QuartzTestHost.CountingJob>(TestContext.Current.CancellationToken);
 
         _ticks.Count.ShouldBe(2);
     }
@@ -54,7 +54,7 @@ public sealed class JobRunsTests
     public async Task AJobThatThrows_ShouldFailTheRun_WithItsReason()
     {
         using var host = await QuartzTestHost.StartAsync(_ticks, services => services.PauseJob<QuartzTestHost.ThrowingJob>());
-        var runs = await JobRuns.ListenToAsync(host.Services);
+        var runs = await JobRuns.ListenToAsync(host.Services, TestContext.Current.CancellationToken);
 
         var thrown = await Should.ThrowAsync<InvalidOperationException>(() => runs.RunJobAsync<QuartzTestHost.ThrowingJob>());
 
@@ -66,7 +66,7 @@ public sealed class JobRunsTests
     public async Task RunAsync_ShouldRefuseAJobTheSchedulerDoesNotHave()
     {
         using var host = await QuartzTestHost.StartAsync(_ticks, _ => { });
-        var runs = await JobRuns.ListenToAsync(host.Services);
+        var runs = await JobRuns.ListenToAsync(host.Services, TestContext.Current.CancellationToken);
 
         var thrown = await Should.ThrowAsync<InvalidOperationException>(() => runs.RunAsync(new JobKey("Missing")));
 

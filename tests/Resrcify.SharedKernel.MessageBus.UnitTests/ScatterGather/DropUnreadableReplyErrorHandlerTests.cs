@@ -34,7 +34,10 @@ public sealed class DropUnreadableReplyErrorHandlerTests
             bus => bus.AddRequest<StrangeLookup, ExpectedAnswer>(queue).AddScatterGather());
 
         var reply = await requester.Services.GetRequiredService<IScatterGatherClient>()
-            .RequestAsync<StrangeLookup, ExpectedAnswer>(new StrangeLookup("han"), TimeSpan.FromSeconds(1));
+            .RequestAsync<StrangeLookup, ExpectedAnswer>(
+                new StrangeLookup("han"),
+                TimeSpan.FromSeconds(1),
+                TestContext.Current.CancellationToken);
         await InMemoryServices.WaitUntilAsync(() => metrics.Count("messagebus.scatter_gather.replies outcome=unreadable") >= 1);
 
         reply.Errors.ShouldHaveSingleItem().Type.ShouldBe(ErrorType.Timeout);

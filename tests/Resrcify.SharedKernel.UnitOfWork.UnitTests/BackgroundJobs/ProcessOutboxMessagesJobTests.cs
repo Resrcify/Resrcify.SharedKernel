@@ -44,7 +44,7 @@ public class ProcessOutboxMessagesJobTests
         await harness.SeedAsync(messages);
 
         // Act
-        await harness.Job.Execute(OutboxJobTestHarness.JobContext(batchSize: 10));
+        await harness.Job.Execute(OutboxJobTestHarness.JobContext(batchSize: 10), TestContext.Current.CancellationToken);
 
         // Assert
         await harness.Publisher
@@ -68,7 +68,7 @@ public class ProcessOutboxMessagesJobTests
         await harness.SeedAsync(CreateMessage(new TestDomainEvent(Guid.NewGuid(), "boom")));
 
         // Act — a throwing handler must not abort the job.
-        await harness.Job.Execute(OutboxJobTestHarness.JobContext(batchSize: 10));
+        await harness.Job.Execute(OutboxJobTestHarness.JobContext(batchSize: 10), TestContext.Current.CancellationToken);
 
         // Assert — the row is left unprocessed (so it retries) with the error recorded.
         var row = (await harness.GetMessagesAsync()).Single();
@@ -94,7 +94,8 @@ public class ProcessOutboxMessagesJobTests
         for (var cycle = 0; cycle < maxRetryCount + 2; cycle++)
         {
             await harness.Job.Execute(
-                OutboxJobTestHarness.JobContext(batchSize: 10, maxRetryCount: maxRetryCount));
+                OutboxJobTestHarness.JobContext(batchSize: 10, maxRetryCount: maxRetryCount),
+                TestContext.Current.CancellationToken);
             clock.Advance(TimeSpan.FromMinutes(5));
         }
 
@@ -120,10 +121,10 @@ public class ProcessOutboxMessagesJobTests
             .Publish(Arg.Any<IDomainEvent>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromException(new InvalidOperationException("always fails")));
         await harness.SeedAsync(CreateMessage(new TestDomainEvent(Guid.NewGuid(), "poison")));
-        await harness.Job.Execute(OutboxJobTestHarness.JobContext(batchSize: 10, maxRetryCount: 1));
+        await harness.Job.Execute(OutboxJobTestHarness.JobContext(batchSize: 10, maxRetryCount: 1), TestContext.Current.CancellationToken);
 
         // Act — a limit it is under: an unmarked message would be tried again.
-        await harness.Job.Execute(OutboxJobTestHarness.JobContext(batchSize: 10, maxRetryCount: 5));
+        await harness.Job.Execute(OutboxJobTestHarness.JobContext(batchSize: 10, maxRetryCount: 5), TestContext.Current.CancellationToken);
 
         // Assert
         await harness.Publisher
@@ -154,7 +155,7 @@ public class ProcessOutboxMessagesJobTests
         var readsBefore = harness.Queries.Selects;
 
         // Act
-        await harness.Job.Execute(OutboxJobTestHarness.JobContext(data));
+        await harness.Job.Execute(OutboxJobTestHarness.JobContext(data), TestContext.Current.CancellationToken);
 
         // Assert
         (harness.Queries.Selects - readsBefore).ShouldBe(expectedReads);
@@ -179,7 +180,7 @@ public class ProcessOutboxMessagesJobTests
         await harness.SeedAsync(Messages(70));
 
         // Act
-        await harness.Job.Execute(OutboxJobTestHarness.JobContext(batchSize: 20));
+        await harness.Job.Execute(OutboxJobTestHarness.JobContext(batchSize: 20), TestContext.Current.CancellationToken);
 
         // Assert
         (await harness.GetMessagesAsync()).ShouldAllBe(m => m.ProcessedOnUtc != null);
@@ -208,7 +209,7 @@ public class ProcessOutboxMessagesJobTests
             : OutboxJobTestHarness.JobContext(batchSize: 20, interval: TimeSpan.FromSeconds(30));
 
         // Act
-        await harness.Job.Execute(context);
+        await harness.Job.Execute(context, TestContext.Current.CancellationToken);
 
         // Assert — the first batch ended at 20 s (within 24 s: another one starts); the second at 40 s (stop).
         var rows = await harness.GetMessagesAsync();
@@ -223,7 +224,7 @@ public class ProcessOutboxMessagesJobTests
         await using var harness = await OutboxJobTestHarness.CreateAsync(new FakeTimeProvider());
 
         // Act
-        await harness.Job.Execute(OutboxJobTestHarness.JobContext(batchSize: 20));
+        await harness.Job.Execute(OutboxJobTestHarness.JobContext(batchSize: 20), TestContext.Current.CancellationToken);
 
         // Assert
         harness.Queries.Selects.ShouldBe(1);
@@ -243,7 +244,7 @@ public class ProcessOutboxMessagesJobTests
         await harness.SeedAsync(messages);
 
         // Act
-        await harness.Job.Execute(OutboxJobTestHarness.JobContext(batchSize: 20, maxRetryCount: 3));
+        await harness.Job.Execute(OutboxJobTestHarness.JobContext(batchSize: 20, maxRetryCount: 3), TestContext.Current.CancellationToken);
 
         // Assert — the rest drained; the failed one was tried once, and waits for the next run.
         var rows = await harness.GetMessagesAsync();
@@ -329,7 +330,7 @@ public class ProcessOutboxMessagesJobTests
         var waits = new TimeSpan[3];
         for (var attempt = 0; attempt < waits.Length; attempt++)
         {
-            await harness.Job.Execute(context);
+            await harness.Job.Execute(context, TestContext.Current.CancellationToken);
             var next = (await harness.GetMessagesAsync()).Single().NextAttemptOnUtc.ShouldNotBeNull();
             waits[attempt] = next - clock.GetUtcNow().UtcDateTime;
             clock.Advance(waits[attempt]);
@@ -348,8 +349,8 @@ public class ProcessOutboxMessagesJobTests
         await harness.SeedAsync(CreateMessage(new TestDomainEvent(Guid.NewGuid(), "poison")));
         var context = OutboxJobTestHarness.JobContext(maxRetryCount: 3, retryDelay: TimeSpan.Zero);
 
-        await harness.Job.Execute(context);
-        await harness.Job.Execute(context);
+        await harness.Job.Execute(context, TestContext.Current.CancellationToken);
+        await harness.Job.Execute(context, TestContext.Current.CancellationToken);
 
         var row = (await harness.GetMessagesAsync()).Single();
         row.RetryCount.ShouldBe(2);

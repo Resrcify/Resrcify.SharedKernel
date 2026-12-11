@@ -26,13 +26,13 @@ public sealed class SagaAdministrationTests(PostgresFixture postgres)
 
     private DateTime Now => _host.Time.GetUtcNow().UtcDateTime;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         _host = await SagaTestHost.CreateAsync(postgres);
         await _host.StartAsync();
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
         => await _host.DisposeAsync();
 
     [Fact]

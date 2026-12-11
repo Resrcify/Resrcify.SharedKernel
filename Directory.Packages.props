@@ -21,7 +21,9 @@
       <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="11.0.1" />
       <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="11.0.1" />
       <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
-      <PackageVersion Include="xunit" Version="2.9.3" />
+      <PackageVersion Include="xunit.v3.mtp-off" Version="4.0.4" />
+      <PackageVersion Include="xunit.v3.extensibility.core" Version="4.0.4" />
+      <PackageVersion Include="xunit.v3.assert" Version="4.0.4" />
       <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2"/>
       <PackageVersion Include="coverlet.collector" Version="10.1.1" />
       <PackageVersion Include="Shouldly" Version="4.3.0" />
@@ -44,7 +46,6 @@
       <!-- IntegrationTesting: ServiceHostFixture.RenderedLogs renders as production's RenderedCompactJsonFormatter. -->
       <PackageVersion Include="Serilog.Formatting.Compact" Version="3.1.0" />
       <PackageVersion Include="NetArchTest.Rules" Version="1.3.2" />
-      <PackageVersion Include="Xunit.SkippableFact" Version="1.5.85" />
       <!-- Observability (Resrcify.SharedKernel.Observability): the OpenTelemetry and Serilog wiring every service copied. -->
       <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
       <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />

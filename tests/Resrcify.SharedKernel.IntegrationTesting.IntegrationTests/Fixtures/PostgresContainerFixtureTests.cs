@@ -30,10 +30,11 @@ public sealed class PostgresContainerFixtureTests(
         };
 
         await using var database = new NpgsqlConnection(connection.ConnectionString);
-        await database.OpenAsync();
+        await database.OpenAsync(TestContext.Current.CancellationToken);
         await using var command = new NpgsqlCommand("SELECT current_database()", database);
 
-        (await command.ExecuteScalarAsync()).ShouldBe(new NpgsqlConnectionStringBuilder(postgres.Container.GetConnectionString()).Database);
+        (await command.ExecuteScalarAsync(
+            TestContext.Current.CancellationToken)).ShouldBe(new NpgsqlConnectionStringBuilder(postgres.Container.GetConnectionString()).Database);
     }
 
     [Fact]

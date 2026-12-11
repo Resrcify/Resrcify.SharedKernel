@@ -123,7 +123,7 @@ public sealed class MessageBusBuilderTransportSelectionTests
         await using var provider = services.BuildServiceProvider();
 
         // Not started: on RabbitMQ the broker is unreachable, which the check reports beside the transport.
-        var report = await provider.GetRequiredService<HealthCheckService>().CheckHealthAsync();
+        var report = await provider.GetRequiredService<HealthCheckService>().CheckHealthAsync(TestContext.Current.CancellationToken);
 
         report.Entries["messagebus"].Data["transport"].ShouldBe(transport);
     }

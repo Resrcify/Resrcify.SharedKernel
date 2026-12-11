@@ -54,8 +54,10 @@ public sealed class OutboxServiceCollectionExtensionsTests
         services.AddOutboxProcessing<TestDbContext>(outbox => outbox.BatchSize = 7);
 
         await using var provider = services.BuildServiceProvider();
-        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler();
-        var job = (await scheduler.GetJobDetail(OutboxJobs.Process<TestDbContext>())).ShouldNotBeNull();
+        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler(TestContext.Current.CancellationToken);
+        var job = (await scheduler.GetJobDetail(
+            OutboxJobs.Process<TestDbContext>(),
+            TestContext.Current.CancellationToken)).ShouldNotBeNull();
         job.JobDataMap.TryGetValue("ProcessBatchSize", out var batchSize).ShouldBeTrue();
         batchSize.ShouldBe(7);
     }

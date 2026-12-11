@@ -33,7 +33,7 @@ public sealed class TestAuthenticationServiceCollectionExtensionsTests
     {
         await using var app = await StartAsync();
 
-        using var response = await app.GetTestClient().GetAsync(MePath);
+        using var response = await app.GetTestClient().GetAsync(MePath, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
@@ -44,7 +44,7 @@ public sealed class TestAuthenticationServiceCollectionExtensionsTests
         await using var app = await StartAsync();
         var client = app.GetTestClient().SignedInAs(new TestUser("user-1"));
 
-        var me = await client.GetFromJsonAsync<Me>(MePath);
+        var me = await client.GetFromJsonAsync<Me>(MePath, cancellationToken: TestContext.Current.CancellationToken);
 
         me!.NameIdentifier.ShouldBe("user-1");
         me.Subject.ShouldBe("user-1");
@@ -56,8 +56,12 @@ public sealed class TestAuthenticationServiceCollectionExtensionsTests
     {
         await using var app = await StartAsync();
 
-        using var user = await app.GetTestClient().SignedInAs(new TestUser("user-1")).GetAsync(Admin);
-        using var admin = await app.GetTestClient().SignedInAs(new TestUser("admin-1") { Roles = ["Reader", "Admin"] }).GetAsync(Admin);
+        using var user = await app.GetTestClient().SignedInAs(new TestUser("user-1")).GetAsync(
+            Admin,
+            TestContext.Current.CancellationToken);
+        using var admin = await app.GetTestClient().SignedInAs(new TestUser("admin-1") { Roles = ["Reader", "Admin"] }).GetAsync(
+            Admin,
+            TestContext.Current.CancellationToken);
 
         user.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         admin.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -70,8 +74,10 @@ public sealed class TestAuthenticationServiceCollectionExtensionsTests
         using var request = new HttpRequestMessage(HttpMethod.Get, Previews);
         request.SignedInAs(new TestUser("user-1") { Permissions = ["sandbox.battlepreview.run"] });
 
-        using var allowed = await app.GetTestClient().SendAsync(request);
-        using var refused = await app.GetTestClient().SignedInAs(new TestUser("user-2") { Permissions = ["other"] }).GetAsync(Previews);
+        using var allowed = await app.GetTestClient().SendAsync(request, TestContext.Current.CancellationToken);
+        using var refused = await app.GetTestClient().SignedInAs(new TestUser("user-2") { Permissions = ["other"] }).GetAsync(
+            Previews,
+            TestContext.Current.CancellationToken);
 
         allowed.StatusCode.ShouldBe(HttpStatusCode.OK);
         refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
@@ -86,7 +92,7 @@ public sealed class TestAuthenticationServiceCollectionExtensionsTests
             Claims = [new("scope", "identity"), new("tenant", "a=b")],
         });
 
-        var me = await client.GetFromJsonAsync<Me>(MePath);
+        var me = await client.GetFromJsonAsync<Me>(MePath, cancellationToken: TestContext.Current.CancellationToken);
 
         me!.Claims.ShouldContain("scope=identity");
         me.Claims.ShouldContain("tenant=a=b");
@@ -100,7 +106,7 @@ public sealed class TestAuthenticationServiceCollectionExtensionsTests
         request.Headers.Add(TestAuthentication.UserHeader, "user-1");
         request.Headers.Add(TestAuthentication.ClaimHeader, "no-separator");
 
-        using var response = await app.GetTestClient().SendAsync(request);
+        using var response = await app.GetTestClient().SendAsync(request, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }

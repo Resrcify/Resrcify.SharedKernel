@@ -39,7 +39,10 @@ public sealed class WireNameConventionTests
             .AddScatterGather());
 
         var reply = await requester.Services.GetRequiredService<IScatterGatherClient>()
-            .RequestAsync<RequesterSide.Lookup, RequesterSide.LookupResult>(new RequesterSide.Lookup("han"), Timeout);
+            .RequestAsync<RequesterSide.Lookup, RequesterSide.LookupResult>(
+                new RequesterSide.Lookup("han"),
+                Timeout,
+                TestContext.Current.CancellationToken);
 
         reply.Value.ShouldBe(new RequesterSide.LookupResult("found han"));
     }
@@ -56,7 +59,10 @@ public sealed class WireNameConventionTests
             .AddScatterGather());
 
         var reply = await requester.Services.GetRequiredService<IScatterGatherClient>()
-            .RequestAsync<RequesterSide.Lookup, RequesterSide.LookupResult>(new RequesterSide.Lookup("leia"), Timeout);
+            .RequestAsync<RequesterSide.Lookup, RequesterSide.LookupResult>(
+                new RequesterSide.Lookup("leia"),
+                Timeout,
+                TestContext.Current.CancellationToken);
 
         reply.Value.ShouldBe(new RequesterSide.LookupResult("payload leia"));
     }
@@ -72,11 +78,13 @@ public sealed class WireNameConventionTests
             services => services.AddSingleton(received));
         using var publisher = await StartAsync(network, _ => { });
 
-        await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(new PublisherSide.LookupDone("han"));
+        await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(
+            new PublisherSide.LookupDone("han"),
+            TestContext.Current.CancellationToken);
 
         var giveUpAt = DateTime.UtcNow + Timeout;
         while (received.IsEmpty && DateTime.UtcNow < giveUpAt)
-            await Task.Delay(20);
+            await Task.Delay(20, TestContext.Current.CancellationToken);
         received.ShouldHaveSingleItem().ShouldBe(new SubscriberSide.LookupDone("han"));
     }
 

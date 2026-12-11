@@ -37,7 +37,10 @@ public sealed class ServiceHostFixtureLogsAndBusTests(
         var message = $"plain-{Guid.NewGuid():N}";
         using var client = full.CreateClient();
 
-        using var response = await client.PostAsync(new Uri($"/log/{message}", UriKind.Relative), null);
+        using var response = await client.PostAsync(
+            new Uri($"/log/{message}", UriKind.Relative),
+            null,
+            TestContext.Current.CancellationToken);
 
         response.EnsureSuccessStatusCode();
         var logged = full.Logs.GetSnapshot().Where(record => record.Message == $"Logged {message}").ShouldHaveSingleItem();
@@ -51,7 +54,10 @@ public sealed class ServiceHostFixtureLogsAndBusTests(
         var message = $"serilog-{Guid.NewGuid():N}";
         using var client = serilog.CreateClient();
 
-        using var response = await client.PostAsync(new Uri($"/log/{message}", UriKind.Relative), null);
+        using var response = await client.PostAsync(
+            new Uri($"/log/{message}", UriKind.Relative),
+            null,
+            TestContext.Current.CancellationToken);
 
         response.EnsureSuccessStatusCode();
         var logged = serilog.Logs.GetSnapshot().Where(record => record.Message == $"Logged {message}").ShouldHaveSingleItem();
@@ -66,7 +72,10 @@ public sealed class ServiceHostFixtureLogsAndBusTests(
         var message = $"rendered-{Guid.NewGuid():N}";
         using var client = serilog.CreateClient();
 
-        using var response = await client.PostAsync(new Uri($"/log/{message}", UriKind.Relative), null);
+        using var response = await client.PostAsync(
+            new Uri($"/log/{message}", UriKind.Relative),
+            null,
+            TestContext.Current.CancellationToken);
 
         response.EnsureSuccessStatusCode();
         var line = serilog.RenderedLogs.Lines.Where(line => line.Template == "Logged {Message}" && line.Message.Contains(message, StringComparison.Ordinal)).ShouldHaveSingleItem();
@@ -80,7 +89,10 @@ public sealed class ServiceHostFixtureLogsAndBusTests(
         var message = $"plain-rendered-{Guid.NewGuid():N}";
         using var client = full.CreateClient();
 
-        using var response = await client.PostAsync(new Uri($"/log/{message}", UriKind.Relative), null);
+        using var response = await client.PostAsync(
+            new Uri($"/log/{message}", UriKind.Relative),
+            null,
+            TestContext.Current.CancellationToken);
 
         response.EnsureSuccessStatusCode();
         full.RenderedLogs.Lines.ShouldNotContain(line => line.Message.Contains(message, StringComparison.Ordinal));
@@ -92,11 +104,16 @@ public sealed class ServiceHostFixtureLogsAndBusTests(
         var name = $"harness-{Guid.NewGuid():N}";
         using var client = harness.CreateClient();
 
-        using var response = await client.PostAsync(new Uri($"/greeted/{name}", UriKind.Relative), null);
+        using var response = await client.PostAsync(
+            new Uri($"/greeted/{name}", UriKind.Relative),
+            null,
+            TestContext.Current.CancellationToken);
 
         response.EnsureSuccessStatusCode();
         harness.RabbitMq.ShouldBeNull();
-        (await harness.Harness.Published.WaitForAsync<Greeted>(greeted => greeted.Name == name)).Name.ShouldBe(name);
+        (await harness.Harness.Published.WaitForAsync<Greeted>(
+            greeted => greeted.Name == name,
+            cancellationToken: TestContext.Current.CancellationToken)).Name.ShouldBe(name);
     }
 
     [Fact]
@@ -110,13 +127,20 @@ public sealed class ServiceHostFixtureLogsAndBusTests(
         var name = $"broker-{Guid.NewGuid():N}";
         await using var events = await PublishedEventListener.StartAsync(
             full.RabbitMq!.Connection,
-            listen => listen.Listen<Greeted>());
+            listen => listen.Listen<Greeted>(),
+            TestContext.Current.CancellationToken);
         using var client = full.CreateClient();
 
-        using var response = await client.PostAsync(new Uri($"/greeted/{name}", UriKind.Relative), null);
+        using var response = await client.PostAsync(
+            new Uri($"/greeted/{name}", UriKind.Relative),
+            null,
+            TestContext.Current.CancellationToken);
 
         response.EnsureSuccessStatusCode();
-        var received = await events.Received.WaitForAsync<Greeted>(greeted => greeted.Name == name, TimeSpan.FromSeconds(30));
+        var received = await events.Received.WaitForAsync<Greeted>(
+            greeted => greeted.Name == name,
+            TimeSpan.FromSeconds(30),
+            TestContext.Current.CancellationToken);
         received.Name.ShouldBe(name);
         events.Received.All.ShouldContain(recorded => recorded.MessageId != null);
     }
@@ -126,9 +150,10 @@ public sealed class ServiceHostFixtureLogsAndBusTests(
     {
         await using var events = await PublishedEventListener.StartAsync(
             full.RabbitMq!.Connection,
-            listen => listen.Listen<Greeted>());
+            listen => listen.Listen<Greeted>(),
+            TestContext.Current.CancellationToken);
 
-        var queues = await full.RabbitMq.QueuesAsync();
+        var queues = await full.RabbitMq.QueuesAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         queues.ShouldContain(new RabbitMqQueue(events.InputQueue, "quorum", Exclusive: false));
     }
@@ -136,12 +161,16 @@ public sealed class ServiceHostFixtureLogsAndBusTests(
     [Fact]
     public async Task AddQuorumVirtualHostAsync_ShouldGiveTheVirtualHostQuorumQueuesAndProductionsDeliveryLimit()
     {
-        var connection = await full.RabbitMq!.AddQuorumVirtualHostAsync();
-        await using var events = await PublishedEventListener.StartAsync(connection, listen => listen.Listen<Greeted>());
+        var connection = await full.RabbitMq!.AddQuorumVirtualHostAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await using var events = await PublishedEventListener.StartAsync(
+            connection,
+            listen => listen.Listen<Greeted>(),
+            TestContext.Current.CancellationToken);
 
-        var queues = await full.RabbitMq.QueuesAsync(connection.VirtualHost);
+        var queues = await full.RabbitMq.QueuesAsync(connection.VirtualHost, TestContext.Current.CancellationToken);
         var policies = await full.RabbitMq.Container.ExecAsync(
-            ["rabbitmqctl", "list_operator_policies", "-p", connection.VirtualHost, "--quiet", "--no-table-headers"]);
+            ["rabbitmqctl", "list_operator_policies", "-p", connection.VirtualHost, "--quiet", "--no-table-headers"],
+            TestContext.Current.CancellationToken);
 
         queues.ShouldContain(queue => queue.Name == events.InputQueue && queue.Type == "quorum");
         policies.Stdout.ShouldContain($"\"delivery-limit\":{RabbitMqContainerFixture.ProductionDeliveryLimit}");

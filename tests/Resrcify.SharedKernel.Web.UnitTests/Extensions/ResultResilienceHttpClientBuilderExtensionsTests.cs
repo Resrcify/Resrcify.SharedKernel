@@ -46,7 +46,7 @@ public sealed class ResultResilienceHttpClientBuilderExtensionsTests
         using var upstream = Upstream(call => call < 3 ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK);
         using var provider = Provider(upstream);
 
-        using var response = await SendAsync(provider);
+        using var response = await SendAsync(provider, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         upstream.Calls.ShouldBe(3);
@@ -59,7 +59,7 @@ public sealed class ResultResilienceHttpClientBuilderExtensionsTests
         using var upstream = Upstream(_ => HttpStatusCode.BadGateway);
         using var provider = Provider(upstream);
 
-        using var response = await SendAsync(provider);
+        using var response = await SendAsync(provider, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadGateway);
         upstream.Calls.ShouldBe(4);
@@ -77,7 +77,7 @@ public sealed class ResultResilienceHttpClientBuilderExtensionsTests
         using var upstream = Upstream(call => call == 1 ? status : HttpStatusCode.OK);
         using var provider = Provider(upstream);
 
-        using var response = await SendAsync(provider);
+        using var response = await SendAsync(provider, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         upstream.Calls.ShouldBe(2);
@@ -95,7 +95,7 @@ public sealed class ResultResilienceHttpClientBuilderExtensionsTests
         using var upstream = Upstream(_ => status);
         using var provider = Provider(upstream);
 
-        using var response = await SendAsync(provider);
+        using var response = await SendAsync(provider, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(status);
         upstream.Calls.ShouldBe(1);
@@ -107,7 +107,7 @@ public sealed class ResultResilienceHttpClientBuilderExtensionsTests
         using var upstream = Upstream(call => call == 1 ? HttpStatusCode.NotFound : HttpStatusCode.OK);
         using var provider = Provider(upstream, options => options.AlsoRetry.Add(StatusCodes.NotFound));
 
-        using var response = await SendAsync(provider);
+        using var response = await SendAsync(provider, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         upstream.Calls.ShouldBe(2);
@@ -119,7 +119,7 @@ public sealed class ResultResilienceHttpClientBuilderExtensionsTests
         using var upstream = Upstream(_ => HttpStatusCode.ServiceUnavailable);
         using var provider = Provider(upstream, options => options.NeverRetry.Add(StatusCodes.ServiceUnavailable));
 
-        using var response = await SendAsync(provider);
+        using var response = await SendAsync(provider, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
         upstream.Calls.ShouldBe(1);
@@ -133,7 +133,7 @@ public sealed class ResultResilienceHttpClientBuilderExtensionsTests
             : new HttpResponseMessage(HttpStatusCode.OK)));
         using var provider = Provider(upstream);
 
-        using var response = await SendAsync(provider);
+        using var response = await SendAsync(provider, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         upstream.Gap(1, 2).ShouldBeGreaterThanOrEqualTo(TimeSpan.FromHours(1));
@@ -148,7 +148,7 @@ public sealed class ResultResilienceHttpClientBuilderExtensionsTests
             : new HttpResponseMessage(HttpStatusCode.OK)));
         using var provider = Provider(upstream);
 
-        using var response = await SendAsync(provider);
+        using var response = await SendAsync(provider, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         upstream.CalledAt[1].ShouldBeGreaterThanOrEqualTo(retryAt);
@@ -163,7 +163,7 @@ public sealed class ResultResilienceHttpClientBuilderExtensionsTests
         using var provider = Provider(upstream, options => options.TotalTimeout = options.AttemptTimeout = TimeSpan.FromHours(2));
         var started = _time.GetUtcNow();
 
-        using var response = await SendAsync(provider);
+        using var response = await SendAsync(provider, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
         upstream.Calls.ShouldBe(1);
@@ -185,7 +185,7 @@ public sealed class ResultResilienceHttpClientBuilderExtensionsTests
             options.TotalTimeout = options.AttemptTimeout = TimeSpan.FromHours(2);
         });
 
-        using var response = await SendAsync(provider);
+        using var response = await SendAsync(provider, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
         upstream.Calls.ShouldBe(2);
@@ -199,7 +199,7 @@ public sealed class ResultResilienceHttpClientBuilderExtensionsTests
             : Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)));
         using var provider = Provider(upstream);
 
-        using var response = await SendAsync(provider);
+        using var response = await SendAsync(provider, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         upstream.Calls.ShouldBe(2);
@@ -212,7 +212,7 @@ public sealed class ResultResilienceHttpClientBuilderExtensionsTests
             Task.FromException<HttpResponseMessage>(new HttpRequestException("Connection refused (upstream:80)")));
         using var provider = Provider(upstream, options => options.Retries = options.Retries with { MaxAttempts = 3 });
 
-        using var response = await SendAsync(provider);
+        using var response = await SendAsync(provider, TestContext.Current.CancellationToken);
 
         upstream.Calls.ShouldBe(3);
         response.StatusCode.ShouldBe(HttpStatusCode.BadGateway);
@@ -254,7 +254,7 @@ public sealed class ResultResilienceHttpClientBuilderExtensionsTests
         using var upstream = Upstream(_ => HttpStatusCode.ServiceUnavailable);
         using var provider = Provider(upstream, options => options.Retries = options.Retries with { MaxAttempts = 1 });
 
-        using var response = await SendAsync(provider);
+        using var response = await SendAsync(provider, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
         upstream.Calls.ShouldBe(1);
@@ -275,7 +275,7 @@ public sealed class ResultResilienceHttpClientBuilderExtensionsTests
         });
         using var provider = Provider(upstream, options => options.AttemptTimeout = TimeSpan.FromMinutes(30));
 
-        using var response = await SendAsync(provider);
+        using var response = await SendAsync(provider, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         upstream.Gap(1, 2).ShouldBeGreaterThanOrEqualTo(TimeSpan.FromMinutes(30));
@@ -287,7 +287,7 @@ public sealed class ResultResilienceHttpClientBuilderExtensionsTests
         using var upstream = Hanging();
         using var provider = Provider(upstream, options => options.TotalTimeout = options.AttemptTimeout = TimeSpan.FromHours(2));
 
-        using var response = await SendAsync(provider);
+        using var response = await SendAsync(provider, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.GatewayTimeout);
         response.Headers.GetValues(ResultResilienceErrors.Header).ShouldBe([ResultResilienceErrors.TimeoutMarker]);
@@ -305,7 +305,7 @@ public sealed class ResultResilienceHttpClientBuilderExtensionsTests
             options.AttemptTimeout = TimeSpan.FromMinutes(30);
         });
 
-        using var response = await SendAsync(provider);
+        using var response = await SendAsync(provider, TestContext.Current.CancellationToken);
 
         upstream.Calls.ShouldBe(3);
         response.StatusCode.ShouldBe(HttpStatusCode.GatewayTimeout);
@@ -331,10 +331,10 @@ public sealed class ResultResilienceHttpClientBuilderExtensionsTests
         using var upstream = Upstream(_ => HttpStatusCode.ServiceUnavailable);
         using var provider = Provider(upstream, BreakingQuickly);
 
-        (await SendAsync(provider)).Dispose();
-        (await SendAsync(provider)).Dispose();
+        (await SendAsync(provider, TestContext.Current.CancellationToken)).Dispose();
+        (await SendAsync(provider, TestContext.Current.CancellationToken)).Dispose();
 
-        using var response = await SendAsync(provider);
+        using var response = await SendAsync(provider, TestContext.Current.CancellationToken);
 
         upstream.Calls.ShouldBe(2);
         response.StatusCode.ShouldBe(HttpStatusCode.BadGateway);
@@ -352,8 +352,8 @@ public sealed class ResultResilienceHttpClientBuilderExtensionsTests
             options.ThrowTimeoutsAndOpenCircuits = true;
         });
 
-        (await SendAsync(provider)).Dispose();
-        (await SendAsync(provider)).Dispose();
+        (await SendAsync(provider, TestContext.Current.CancellationToken)).Dispose();
+        (await SendAsync(provider, TestContext.Current.CancellationToken)).Dispose();
 
         await Should.ThrowAsync<BrokenCircuitException>(() => SendAsync(provider));
         upstream.Calls.ShouldBe(2);
@@ -365,7 +365,7 @@ public sealed class ResultResilienceHttpClientBuilderExtensionsTests
         using var upstream = Hanging();
         using var provider = Provider(upstream, options => options.TotalTimeout = options.AttemptTimeout = TimeSpan.FromHours(2));
 
-        using var response = await SendAsync(provider);
+        using var response = await SendAsync(provider, TestContext.Current.CancellationToken);
 
         Should.Throw<HttpRequestException>(response.EnsureSuccessStatusCode)
             .StatusCode.ShouldBe(HttpStatusCode.GatewayTimeout);
@@ -405,7 +405,7 @@ public sealed class ResultResilienceHttpClientBuilderExtensionsTests
             options.RetryOnly = ResultResilienceOptions.SafeToRetryStatuses;
         });
 
-        using var response = await SendAsync(provider);
+        using var response = await SendAsync(provider, TestContext.Current.CancellationToken);
 
         ((int)response.StatusCode).ShouldBe(status);
         upstream.Calls.ShouldBe(status is 408 or 429 or 503 ? 3 : 1);
@@ -429,7 +429,7 @@ public sealed class ResultResilienceHttpClientBuilderExtensionsTests
             options.RetryOnly = new HashSet<int>();
         });
 
-        using var response = await SendAsync(provider);
+        using var response = await SendAsync(provider, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
         upstream.Calls.ShouldBe(3);
@@ -473,7 +473,7 @@ public sealed class ResultResilienceHttpClientBuilderExtensionsTests
         _ = provider.GetRequiredService<IOptionsMonitor<ResultResilienceOptions>>().Get("upstream");   // as the host's start does
         retryOnly.Add(StatusCodes.InternalServerError);
 
-        using var response = await SendAsync(provider);
+        using var response = await SendAsync(provider, TestContext.Current.CancellationToken);
 
         upstream.Calls.ShouldBe(1);
     }
@@ -523,7 +523,7 @@ public sealed class ResultResilienceHttpClientBuilderExtensionsTests
                 "Upstream:Resilience",
                 resilience => resilience.RetryOnly = ResultResilienceOptions.SafeToRetryStatuses);
         using var host = builder.Build();
-        await host.StartAsync();
+        await host.StartAsync(TestContext.Current.CancellationToken);
 
         var options = host.Services.GetRequiredService<IOptionsMonitor<ResultResilienceOptions>>().Get("upstream");
 
@@ -532,7 +532,7 @@ public sealed class ResultResilienceHttpClientBuilderExtensionsTests
         options.CircuitBreaker.ShouldBeFalse();
         options.Retries.ShouldBe(new RetrySchedule(4, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(4), Jitter: true));
         options.RetryOnly.ShouldNotBeNull().ShouldBe(ResultResilienceOptions.SafeToRetryStatuses, ignoreOrder: true);
-        await host.StopAsync();
+        await host.StopAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -545,14 +545,14 @@ public sealed class ResultResilienceHttpClientBuilderExtensionsTests
         });
         builder.Services.AddHttpClient("upstream").AddResultResilience("Upstream:Resilience");
         using var host = builder.Build();
-        await host.StartAsync();
+        await host.StartAsync(TestContext.Current.CancellationToken);
 
         var options = host.Services.GetRequiredService<IOptionsMonitor<ResultResilienceOptions>>().Get("upstream");
 
         options.TotalTimeout.ShouldBe(TimeSpan.FromMinutes(1));
         options.AttemptTimeout.ShouldBe(TimeSpan.FromSeconds(10));
         options.Retries.ShouldBe(ResultResilienceOptions.DefaultRetries);
-        await host.StopAsync();
+        await host.StopAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -573,14 +573,14 @@ public sealed class ResultResilienceHttpClientBuilderExtensionsTests
                 resilience.TotalTimeout = TimeSpan.FromSeconds(95);
             });
         using var host = builder.Build();
-        await host.StartAsync();
+        await host.StartAsync(TestContext.Current.CancellationToken);
 
         var options = host.Services.GetRequiredService<IOptionsMonitor<ResultResilienceOptions>>().Get("upstream");
 
         options.TotalTimeout.ShouldBe(TimeSpan.FromSeconds(2));
         options.AttemptTimeout.ShouldBe(TimeSpan.FromMilliseconds(200));
         options.Retries.ShouldBe(new RetrySchedule(4, TimeSpan.FromMilliseconds(1), TimeSpan.FromSeconds(4), Jitter: true));
-        await host.StopAsync();
+        await host.StopAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]

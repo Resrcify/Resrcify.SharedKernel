@@ -53,7 +53,7 @@ public sealed class EventBusTests
         using var publisher = await InMemoryServices.StartAsync(new InMemNetwork(), _ => { });
 
         object integrationEvent = new BaseTyped(1);
-        await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(integrationEvent);
+        await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(integrationEvent, TestContext.Current.CancellationToken);
 
         // Under "Object", which nobody binds, it was dropped.
         metrics.Count("messagebus.events.published event=BaseTyped via_outbox=false").ShouldBe(1);
@@ -95,13 +95,13 @@ public sealed class EventBusTests
         using var metrics = new MetricsCapture();
 
         using (outbox.Handle(outboxMessageId))
-            await eventBus.PublishAsync(new PayoutRotated("shard-1", 1));
+            await eventBus.PublishAsync(new PayoutRotated("shard-1", 1), TestContext.Current.CancellationToken);
         await InMemoryServices.WaitUntilAsync(() => log.Handled.Count == 1);
 
         using (outbox.Handle(outboxMessageId))
         {
-            await eventBus.PublishAsync(new PayoutRotated("shard-2", 1));
-            await eventBus.PublishAsync(new PayoutRotated("shard-1", 1));
+            await eventBus.PublishAsync(new PayoutRotated("shard-2", 1), TestContext.Current.CancellationToken);
+            await eventBus.PublishAsync(new PayoutRotated("shard-1", 1), TestContext.Current.CancellationToken);
         }
         await InMemoryServices.WaitUntilAsync(() => metrics.Count("messagebus.events.handled event=PayoutRotated outcome=duplicate") >= 1);
         await InMemoryServices.WaitUntilAsync(() => log.Handled.Count >= 2);
@@ -122,8 +122,10 @@ public sealed class EventBusTests
 
         // An event only this test publishes: the meter is shared with the tests running alongside it.
         using (outbox.Handle(Guid.NewGuid()))
-            await eventBus.PublishAsync(new OutboxTagged(1));   // from a domain event handler, via the outbox
-        await eventBus.PublishAsync(new OutboxTagged(2));       // from anywhere else
+            await eventBus.PublishAsync(
+                new OutboxTagged(1),
+                TestContext.Current.CancellationToken);   // from a domain event handler, via the outbox
+        await eventBus.PublishAsync(new OutboxTagged(2), TestContext.Current.CancellationToken);       // from anywhere else
 
         metrics.Count("messagebus.events.published event=OutboxTagged via_outbox=true").ShouldBe(1);
         metrics.Count("messagebus.events.published event=OutboxTagged via_outbox=false").ShouldBe(1);

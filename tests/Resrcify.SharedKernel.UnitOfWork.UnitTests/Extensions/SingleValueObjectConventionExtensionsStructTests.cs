@@ -34,7 +34,7 @@ public sealed class SingleValueObjectConventionExtensionsStructTests
 
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await _connection.OpenAsync();
         await using var context = new StructConventionDbContext(Sqlite<StructConventionDbContext>());
@@ -49,8 +49,8 @@ public sealed class SingleValueObjectConventionExtensionsStructTests
         await context.SaveChangesAsync();
     }
 
-    public Task DisposeAsync()
-        => Task.CompletedTask;
+    public ValueTask DisposeAsync()
+        => ValueTask.CompletedTask;
 
     public void Dispose()
         => _connection.Dispose();
@@ -108,8 +108,12 @@ public sealed class SingleValueObjectConventionExtensionsStructTests
     {
         await using var context = new StructConventionDbContext(Sqlite<StructConventionDbContext>());
 
-        var first = await context.Tickets.SingleAsync(ticket => ticket.Id == FirstId);
-        var second = await context.Tickets.SingleAsync(ticket => ticket.Id == SecondId);
+        var first = await context.Tickets.SingleAsync(
+            ticket => ticket.Id == FirstId,
+            cancellationToken: TestContext.Current.CancellationToken);
+        var second = await context.Tickets.SingleAsync(
+            ticket => ticket.Id == SecondId,
+            cancellationToken: TestContext.Current.CancellationToken);
 
         first.Code.ShouldBe(StructCode.Create("C1").Value);
         first.Level.ShouldBe(StructLevel.Create(85).Value);
@@ -127,8 +131,10 @@ public sealed class SingleValueObjectConventionExtensionsStructTests
         await using var explicitContext = new StructExplicitConversionDbContext(Sqlite<StructExplicitConversionDbContext>());
         await using var conventionContext = new StructConventionDbContext(Sqlite<StructConventionDbContext>());
 
-        var expected = Describe(await explicitContext.Tickets.OrderBy(ticket => ticket.Code).ToListAsync());
-        var actual = Describe(await conventionContext.Tickets.OrderBy(ticket => ticket.Code).ToListAsync());
+        var expected = Describe(
+            await explicitContext.Tickets.OrderBy(ticket => ticket.Code).ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
+        var actual = Describe(
+            await conventionContext.Tickets.OrderBy(ticket => ticket.Code).ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
 
         actual.ShouldBe(expected);
         actual.Length.ShouldBe(2);
@@ -140,8 +146,10 @@ public sealed class SingleValueObjectConventionExtensionsStructTests
         var level = StructLevel.Create(39).Value;
         await using var context = new StructConventionDbContext(Sqlite<StructConventionDbContext>());
 
-        var withLevel = await context.Tickets.Where(ticket => ticket.FormerLevel == level).Select(ticket => ticket.Id).ToListAsync();
-        var withoutLevel = await context.Tickets.Where(ticket => ticket.FormerLevel == null).Select(ticket => ticket.Id).ToListAsync();
+        var withLevel = await context.Tickets.Where(ticket => ticket.FormerLevel == level).Select(ticket => ticket.Id).ToListAsync(
+            cancellationToken: TestContext.Current.CancellationToken);
+        var withoutLevel = await context.Tickets.Where(ticket => ticket.FormerLevel == null).Select(ticket => ticket.Id).ToListAsync(
+            cancellationToken: TestContext.Current.CancellationToken);
 
         withLevel.ShouldBe([SecondId]);
         withoutLevel.ShouldBe([FirstId]);
@@ -152,7 +160,7 @@ public sealed class SingleValueObjectConventionExtensionsStructTests
     {
         await using var context = new StructConventionDbContext(Sqlite<StructConventionDbContext>());
 
-        var ticket = await context.Tickets.FindAsync(SecondId);
+        var ticket = await context.Tickets.FindAsync(new object?[] { SecondId }, TestContext.Current.CancellationToken);
 
         ticket.ShouldNotBeNull();
         ticket.Code.ShouldBe(StructCode.Create("C2").Value);
@@ -163,7 +171,9 @@ public sealed class SingleValueObjectConventionExtensionsStructTests
     {
         await using (var context = new StructConventionDbContext(Sqlite<StructConventionDbContext>()))
         {
-            var ticket = await context.Tickets.SingleAsync(ticket => ticket.Id == SecondId);
+            var ticket = await context.Tickets.SingleAsync(
+                ticket => ticket.Id == SecondId,
+                cancellationToken: TestContext.Current.CancellationToken);
             ticket.Level = StructLevel.Create(41).Value;
             ticket.Alias = null;
 
@@ -171,11 +181,13 @@ public sealed class SingleValueObjectConventionExtensionsStructTests
             context.Entry(ticket).Property(x => x.Level).IsModified.ShouldBeTrue();
             context.Entry(ticket).Property(x => x.Alias).IsModified.ShouldBeTrue();
             context.Entry(ticket).Property(x => x.Code).IsModified.ShouldBeFalse();
-            (await context.SaveChangesAsync()).ShouldBe(1);
+            (await context.SaveChangesAsync(TestContext.Current.CancellationToken)).ShouldBe(1);
         }
 
         await using var reader = new StructConventionDbContext(Sqlite<StructConventionDbContext>());
-        var saved = await reader.Tickets.SingleAsync(ticket => ticket.Id == SecondId);
+        var saved = await reader.Tickets.SingleAsync(
+            ticket => ticket.Id == SecondId,
+            cancellationToken: TestContext.Current.CancellationToken);
         saved.Level.ShouldBe(StructLevel.Create(41).Value);
         saved.Alias.ShouldBeNull();
     }
@@ -184,7 +196,9 @@ public sealed class SingleValueObjectConventionExtensionsStructTests
     public async Task AddSingleValueObjectConversions_ShouldThrowOnAStoredStructThatNoLongerValidates()
     {
         await using (var writer = new StructConventionDbContext(Sqlite<StructConventionDbContext>()))
-            await writer.Database.ExecuteSqlRawAsync("UPDATE \"Tickets\" SET \"Level\" = 0 WHERE \"Code\" = 'C1'");
+            await writer.Database.ExecuteSqlRawAsync(
+                "UPDATE \"Tickets\" SET \"Level\" = 0 WHERE \"Code\" = 'C1'",
+                cancellationToken: TestContext.Current.CancellationToken);
 
         await using var context = new StructConventionDbContext(Sqlite<StructConventionDbContext>());
 

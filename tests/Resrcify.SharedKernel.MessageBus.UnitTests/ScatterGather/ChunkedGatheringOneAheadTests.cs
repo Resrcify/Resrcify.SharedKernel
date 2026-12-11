@@ -36,7 +36,7 @@ public sealed class ChunkedGatheringOneAheadTests
     {
         var client = new GatedClient(_steps);
         var caller = new HoldingCaller(_steps, chunks: 4);
-        var consuming = caller.ConsumeAsync(Gather(client, Requests("a", "b", "c", "d")));
+        var consuming = caller.ConsumeAsync(Gather(client, Requests("a", "b", "c", "d"), cancellationToken: TestContext.Current.CancellationToken));
 
         await client.StartedAsync(1);
         client.StartedCount.ShouldBe(1);   // the first chunk only, until it is gathered
@@ -58,7 +58,7 @@ public sealed class ChunkedGatheringOneAheadTests
         caller.Let(2);
         await caller.HoldingAsync(3);
         caller.Let(3);
-        await consuming.WaitAsync(GiveUpAfter);
+        await consuming.WaitAsync(GiveUpAfter, TestContext.Current.CancellationToken);
 
         _steps.All.ShouldBe([
             "start 0", "end 0",
@@ -76,7 +76,7 @@ public sealed class ChunkedGatheringOneAheadTests
         var failure = new InvalidOperationException("The broker went away.");
         var client = new GatedClient(_steps);
         var caller = new HoldingCaller(_steps, chunks: 4);
-        var consuming = caller.ConsumeAsync(Gather(client, Requests("a", "b", "c", "d")));
+        var consuming = caller.ConsumeAsync(Gather(client, Requests("a", "b", "c", "d"), cancellationToken: TestContext.Current.CancellationToken));
 
         await client.StartedAsync(1);
         client.Release(0);
@@ -91,7 +91,7 @@ public sealed class ChunkedGatheringOneAheadTests
         caller.Let(2);
         await caller.HoldingAsync(3);
         caller.Let(3);
-        await consuming.WaitAsync(GiveUpAfter);
+        await consuming.WaitAsync(GiveUpAfter, TestContext.Current.CancellationToken);
 
         caller.Got.ShouldBe([0, 1, 2, 3]);
         caller.Chunks.Select(chunk => chunk.Status)
@@ -114,7 +114,8 @@ public sealed class ChunkedGatheringOneAheadTests
             client,
             Requests("a", "b", "c", "d", "e"),
             timeoutForChunk: _ => Seconds(4),
-            budget: Seconds(10)));
+            budget: Seconds(10),
+            cancellationToken: TestContext.Current.CancellationToken));
 
         await client.StartedAsync(1);
         client.Release(0);
@@ -126,7 +127,7 @@ public sealed class ChunkedGatheringOneAheadTests
         caller.Let(1);
         await caller.HoldingAsync(2);
         caller.Let(2);
-        await consuming.WaitAsync(GiveUpAfter);
+        await consuming.WaitAsync(GiveUpAfter, TestContext.Current.CancellationToken);
 
         caller.Chunks.Select(chunk => chunk.Status)
             .ShouldBe([GatheredChunkStatus.Gathered, GatheredChunkStatus.Gathered, GatheredChunkStatus.NotAsked]);
@@ -139,11 +140,14 @@ public sealed class ChunkedGatheringOneAheadTests
     public async Task DisposeAsync_ShouldCancelTheChunkGatheredAhead_AndReturnOnlyOnceItEnded_WhenTheCallerStopsEarly()
     {
         var client = new GatedClient(_steps);
-        var enumerator = Gather(client, Requests("a", "b", "c")).GetAsyncEnumerator();
+        var enumerator = Gather(
+            client,
+            Requests("a", "b", "c"),
+            cancellationToken: TestContext.Current.CancellationToken).GetAsyncEnumerator(TestContext.Current.CancellationToken);
         var first = NextAsync(enumerator);
         await client.StartedAsync(1);
         client.Release(0);
-        (await first.WaitAsync(GiveUpAfter)).ShouldBeTrue();
+        (await first.WaitAsync(GiveUpAfter, TestContext.Current.CancellationToken)).ShouldBeTrue();
 
         // The caller stops with the first chunk (a break), while the second is being gathered.
         var disposing = enumerator.DisposeAsync().AsTask();
@@ -151,7 +155,7 @@ public sealed class ChunkedGatheringOneAheadTests
         disposing.IsCompleted.ShouldBeFalse("DisposeAsync returned while the chunk ahead was still being gathered");
 
         client.Release(1);   // it ends now (as cancelled)
-        await disposing.WaitAsync(GiveUpAfter);
+        await disposing.WaitAsync(GiveUpAfter, TestContext.Current.CancellationToken);
 
         client.StartedCount.ShouldBe(2, "a chunk was asked after the caller stopped");
         _steps.All.ShouldBe(["start 0", "end 0", "start 1", "cancelled 1", "end 1"]);
@@ -162,13 +166,14 @@ public sealed class ChunkedGatheringOneAheadTests
     {
         using var cancellation = new CancellationTokenSource();
         var client = new GatedClient(_steps);
-        var enumerator = Gather(client, Requests("a", "b", "c"), cancellationToken: cancellation.Token).GetAsyncEnumerator();
+        var enumerator = Gather(client, Requests("a", "b", "c"), cancellationToken: cancellation.Token).GetAsyncEnumerator(
+            TestContext.Current.CancellationToken);
         try
         {
             var first = NextAsync(enumerator);
             await client.StartedAsync(1);
             client.Release(0);
-            (await first.WaitAsync(GiveUpAfter)).ShouldBeTrue();
+            (await first.WaitAsync(GiveUpAfter, TestContext.Current.CancellationToken)).ShouldBeTrue();
 
             await cancellation.CancelAsync();   // while the caller holds the first chunk
             await client.CancellationSeenAsync(1);
@@ -176,7 +181,7 @@ public sealed class ChunkedGatheringOneAheadTests
             next.IsCompleted.ShouldBeFalse("the gather stopped before the chunk ahead had ended");
             client.Release(1);
 
-            await Should.ThrowAsync<OperationCanceledException>(next.WaitAsync(GiveUpAfter));
+            await Should.ThrowAsync<OperationCanceledException>(next.WaitAsync(GiveUpAfter, TestContext.Current.CancellationToken));
         }
         finally
         {

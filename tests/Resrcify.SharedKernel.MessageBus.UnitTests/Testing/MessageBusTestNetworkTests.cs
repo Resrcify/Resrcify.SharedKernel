@@ -30,7 +30,7 @@ public sealed class MessageBusTestNetworkTests
         using var host = await StartAsync(network, steps);
 
         await host.Services.GetRequiredService<IBus>().Send(new Step(3));
-        await network.WaitUntilIdleAsync();
+        await network.WaitUntilIdleAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         steps.Done.ShouldBe(3);
     }
@@ -47,7 +47,7 @@ public sealed class MessageBusTestNetworkTests
 
         timeout.Message.ShouldContain("1 message(s) being handled");
         steps.Hold.SetResult();
-        await network.WaitUntilIdleAsync();
+        await network.WaitUntilIdleAsync(cancellationToken: TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -61,10 +61,13 @@ public sealed class MessageBusTestNetworkTests
         builder.Services.AddMessageBus(bus => bus.AddRequest<GetPlayer, PlayerProfile>("players").AddScatterGather());
         builder.Services.AddMessageBusTestHarness(network);
         using var requester = builder.Build();
-        await requester.StartAsync();
+        await requester.StartAsync(TestContext.Current.CancellationToken);
 
         var reply = await requester.Services.GetRequiredService<IScatterGatherClient>()
-            .RequestAsync<GetPlayer, PlayerProfile>(new GetPlayer("123456789"), TimeSpan.FromSeconds(5));
+            .RequestAsync<GetPlayer, PlayerProfile>(
+                new GetPlayer("123456789"),
+                TimeSpan.FromSeconds(5),
+                TestContext.Current.CancellationToken);
 
         reply.Value.ShouldBe(new PlayerProfile("123456789", "Han"));
         playerService.Harness.Consumed.Of<GetPlayer>().ShouldHaveSingleItem().AllyCode.ShouldBe("123456789");

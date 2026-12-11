@@ -46,11 +46,13 @@ public sealed class SaveChangesEntriesTests : DbSetupBase
     public async Task SaveChangesAsync_ShouldScanTheChangeTrackerTwice_WhenThreeInterceptorsRun()
     {
         // Arrange
-        await DbContext.Persons.AddAsync(new Person(SocialSecurityNumber.Create(123456789), "John Doe"));
+        await DbContext.Persons.AddAsync(
+            new Person(SocialSecurityNumber.Create(123456789), "John Doe"),
+            TestContext.Current.CancellationToken);
         _fullScans = 0;
 
         // Act
-        await DbContext.SaveChangesAsync();
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert: once for the interceptors, once in EF's own save.
         _fullScans.ShouldBe(2);
@@ -77,13 +79,13 @@ public sealed class SaveChangesEntriesTests : DbSetupBase
         var renamed = new Person(SocialSecurityNumber.Create(123456789), "John Doe");
         var removed = new Person(SocialSecurityNumber.Create(987654321), "Jane Doe");
         await DbContext.Persons.AddRangeAsync(renamed, removed);
-        await DbContext.SaveChangesAsync();
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
         _clock.Advance(TimeSpan.FromMinutes(5));
 
         // Act: a property set on a tracked entity is only found by detecting changes.
         renamed.Name = "Johnny";
         DbContext.Persons.Remove(removed);
-        await DbContext.SaveChangesAsync();
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert
         renamed.ModifiedOnUtc.ShouldBe(Start.UtcDateTime.AddMinutes(5));
@@ -98,8 +100,8 @@ public sealed class SaveChangesEntriesTests : DbSetupBase
     {
         // Arrange
         var person = new Person(SocialSecurityNumber.Create(123456789), "John Doe");
-        await DbContext.Persons.AddAsync(person);
-        await DbContext.SaveChangesAsync();
+        await DbContext.Persons.AddAsync(person, TestContext.Current.CancellationToken);
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
         _clock.Advance(TimeSpan.FromMinutes(5));
         _failOnce.FailNextSave = true;
         await Should.ThrowAsync<InvalidOperationException>(() => DbContext.SaveChangesAsync());
@@ -107,7 +109,7 @@ public sealed class SaveChangesEntriesTests : DbSetupBase
 
         // Act
         person.Name = "Johnny";
-        await DbContext.SaveChangesAsync();
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert
         person.ModifiedOnUtc.ShouldBe(Start.UtcDateTime.AddMinutes(10));
@@ -118,13 +120,13 @@ public sealed class SaveChangesEntriesTests : DbSetupBase
     {
         // Arrange
         var person = new Person(SocialSecurityNumber.Create(123456789), "John Doe");
-        await DbContext.Persons.AddAsync(person);
-        await DbContext.SaveChangesAsync();
+        await DbContext.Persons.AddAsync(person, TestContext.Current.CancellationToken);
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
         DbContext.ChangeTracker.AutoDetectChangesEnabled = false;
         _fullScans = 0;
 
         // Act
-        await DbContext.SaveChangesAsync();
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert
         _fullScans.ShouldBe(0);
@@ -135,10 +137,12 @@ public sealed class SaveChangesEntriesTests : DbSetupBase
     public async Task SaveChangesAsync_ShouldLeaveAutomaticDetectionOn_WhenItWasOn()
     {
         // Arrange
-        await DbContext.Persons.AddAsync(new Person(SocialSecurityNumber.Create(123456789), "John Doe"));
+        await DbContext.Persons.AddAsync(
+            new Person(SocialSecurityNumber.Create(123456789), "John Doe"),
+            TestContext.Current.CancellationToken);
 
         // Act
-        await DbContext.SaveChangesAsync();
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert
         DbContext.ChangeTracker.AutoDetectChangesEnabled.ShouldBeTrue();

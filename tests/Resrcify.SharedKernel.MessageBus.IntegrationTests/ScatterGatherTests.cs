@@ -17,7 +17,6 @@ using Resrcify.SharedKernel.MessageBus.IntegrationTests.Strategies;
 using Resrcify.SharedKernel.UnitOfWork.Outbox;
 using Shouldly;
 using Xunit;
-using Xunit.Abstractions;
 using Resrcify.SharedKernel.MessageBus.Abstractions;
 using Resrcify.SharedKernel.MessageBus.Configuration;
 using Resrcify.SharedKernel.Results.Primitives;
@@ -106,7 +105,7 @@ public sealed class ScatterGatherTests(BusFixture bus, ITestOutputHelper output)
         await using var pod = await StartPodAsync(perSecond: 100, burst: 10);
 
         var runId = await requester.StartRunAsync(items: 10, commit: false);
-        await Task.Delay(TimeSpan.FromSeconds(3));
+        await Task.Delay(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
 
         (await requester.FindRunAsync(runId)).ShouldBeNull();
         pod.Handled.ShouldBeEmpty();
@@ -119,13 +118,13 @@ public sealed class ScatterGatherTests(BusFixture bus, ITestOutputHelper output)
         await using var requester = await StartRequesterAsync();   // no responder: the batch waits its full timeout
 
         var runId = await requester.StartRunAsync(items: 5);
-        await Task.Delay(TimeSpan.FromSeconds(1));
+        await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
         var noteId = await requester.CreateNoteAsync();
         var noteCreated = DateTime.UtcNow;
 
         var giveUpAt = DateTime.UtcNow.AddSeconds(10);
         while ((await requester.FindNoteAsync(noteId))?.HandledAtUtc is null && DateTime.UtcNow < giveUpAt)
-            await Task.Delay(100);
+            await Task.Delay(100, TestContext.Current.CancellationToken);
 
         var note = await requester.FindNoteAsync(noteId);
         output.WriteLine($"note handled after {(note!.HandledAtUtc!.Value - noteCreated).TotalSeconds:F1}s");
@@ -140,7 +139,7 @@ public sealed class ScatterGatherTests(BusFixture bus, ITestOutputHelper output)
         await using var requester = await StartRequesterAsync();   // no responder: the first run stays in flight
 
         await requester.StartRunAsync(items: 3, dedupGroup: "shard-1");
-        await Task.Delay(TimeSpan.FromSeconds(1));
+        await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
         await requester.StartRunAsync(items: 3, dedupGroup: "shard-1");
         await requester.StartRunAsync(items: 3, dedupGroup: "shard-2");
 
@@ -305,7 +304,7 @@ public sealed class ScatterGatherTests(BusFixture bus, ITestOutputHelper output)
         await requester.StartRunAsync(items: 3);
         // Rebus tries each request 5 times before giving up on it.
         await WaitUntilAsync(() => pod.Handled.Count >= 15);
-        await Task.Delay(TimeSpan.FromSeconds(1));
+        await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
 
         var errorQueueAfter = await ErrorQueueMessageCountAsync();
         output.WriteLine($"error queue before: {errorQueueBefore}, after: {errorQueueAfter}, attempts {pod.Handled.Count}");
@@ -386,7 +385,7 @@ public sealed class ScatterGatherTests(BusFixture bus, ITestOutputHelper output)
         await using var requester = await StartRequesterAsync();
 
         var runId = await requester.StartRunAsync(items: 10);
-        await Task.Delay(TimeSpan.FromSeconds(3));
+        await Task.Delay(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
         await using var pod = await StartPodAsync(perSecond: 100, burst: 10);
 
         var run = await requester.WaitUntilGatheredAsync(runId, TimeSpan.FromSeconds(30));
@@ -402,7 +401,7 @@ public sealed class ScatterGatherTests(BusFixture bus, ITestOutputHelper output)
         var runId = await requester.StartRunAsync(items: 10);
         var run = await requester.WaitUntilGatheredAsync(runId, TimeSpan.FromSeconds(30));
         await using var pod = await StartPodAsync(perSecond: 100, burst: 10);
-        await Task.Delay(TimeSpan.FromSeconds(3));
+        await Task.Delay(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
 
         run.Unanswered.ShouldBe(10);
         pod.Handled.ShouldBeEmpty();

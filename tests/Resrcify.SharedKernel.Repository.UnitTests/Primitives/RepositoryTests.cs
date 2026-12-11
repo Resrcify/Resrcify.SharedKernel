@@ -34,11 +34,11 @@ public class RepositoryTests
         var entity = new Person(entityId);
         using var dbContext = CreateDbContext();
         dbContext.Add(entity);
-        await dbContext.SaveChangesAsync();
+        await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var repository = new TestRepository(dbContext);
         // Act
-        var result = await repository.GetByIdAsync(entityId);
+        var result = await repository.GetByIdAsync(entityId, TestContext.Current.CancellationToken);
 
         // Assert
         result
@@ -56,7 +56,7 @@ public class RepositoryTests
         using var dbContext = CreateDbContext();
         var repository = new TestRepository(dbContext);
         // Act
-        var result = await repository.GetByIdAsync(entityId);
+        var result = await repository.GetByIdAsync(entityId, TestContext.Current.CancellationToken);
 
         // Assert
         result
@@ -72,10 +72,10 @@ public class RepositoryTests
         var entityId = SocialSecurityNumber.Create(123);
         var entity = new Person(entityId);
         dbContext.Persons.Add(entity);
-        await dbContext.SaveChangesAsync();
+        await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Act
-        var result = await repository.FirstOrDefaultAsync(x => x.Id == entityId);
+        var result = await repository.FirstOrDefaultAsync(x => x.Id == entityId, TestContext.Current.CancellationToken);
 
         // Assert
         result.ShouldNotBeNull();
@@ -91,7 +91,7 @@ public class RepositoryTests
         var entityId = SocialSecurityNumber.Create(123);
 
         // Act
-        var result = await repository.FirstOrDefaultAsync(x => x.Id == entityId);
+        var result = await repository.FirstOrDefaultAsync(x => x.Id == entityId, TestContext.Current.CancellationToken);
 
         // Assert
         result.ShouldBeNull();
@@ -110,10 +110,10 @@ public class RepositoryTests
         var secondEntity = new Person(entityId2, uniqueName); // Same ID, for example purposes
 
         dbContext.Persons.AddRange(firstEntity, secondEntity);
-        await dbContext.SaveChangesAsync();
+        await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Act
-        var result = await repository.FirstOrDefaultAsync(x => x.Name == uniqueName);
+        var result = await repository.FirstOrDefaultAsync(x => x.Name == uniqueName, TestContext.Current.CancellationToken);
 
         // Assert
         result.ShouldNotBeNull();
@@ -129,12 +129,12 @@ public class RepositoryTests
         var entityId = SocialSecurityNumber.Create(123);
         var entity = new Person(entityId, "SpecificName");
         dbContext.Persons.Add(entity);
-        await dbContext.SaveChangesAsync();
+        await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var spec = new PersonSpecification(x => x.Name == "SpecificName");
 
         // Act
-        var result = await repository.FirstOrDefaultAsync(spec);
+        var result = await repository.FirstOrDefaultAsync(spec, TestContext.Current.CancellationToken);
 
         // Assert
         result.ShouldNotBeNull();
@@ -150,7 +150,7 @@ public class RepositoryTests
         var spec = new PersonSpecification(x => x.Name == "NonExistentName");
 
         // Act
-        var result = await repository.FirstOrDefaultAsync(spec);
+        var result = await repository.FirstOrDefaultAsync(spec, TestContext.Current.CancellationToken);
 
         // Assert
         result.ShouldBeNull();
@@ -170,13 +170,13 @@ public class RepositoryTests
         };
 
         dbContext.Persons.AddRange(entities);
-        await dbContext.SaveChangesAsync();
+        await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Act
         var results = repository.GetAllAsync();
 
         // Assert
-        var resultList = await results.ToListAsync();
+        var resultList = await results.ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
         resultList.Count.ShouldBe(entities.Count);
         resultList.ShouldBe(entities);
     }
@@ -192,7 +192,7 @@ public class RepositoryTests
         var results = repository.GetAllAsync();
 
         // Assert
-        var resultList = await results.ToListAsync();
+        var resultList = await results.ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
         resultList.ShouldBeEmpty();
     }
 
@@ -208,13 +208,13 @@ public class RepositoryTests
         var nonMatchingEntity = new Person(SocialSecurityNumber.Create(456), "Bob");
 
         dbContext.Persons.AddRange(matchingEntity, nonMatchingEntity);
-        await dbContext.SaveChangesAsync();
+        await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Act
         var results = repository.FindAsync(p => p.Name == "Alice");
 
         // Assert
-        var resultList = await results.ToListAsync();
+        var resultList = await results.ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
         resultList.ShouldHaveSingleItem();
         resultList.ShouldContain(matchingEntity);
     }
@@ -232,13 +232,13 @@ public class RepositoryTests
         };
 
         dbContext.Persons.AddRange(entities);
-        await dbContext.SaveChangesAsync();
+        await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Act
         var results = repository.FindAsync(p => p.Name == "Charlie");
 
         // Assert
-        var resultList = await results.ToListAsync();
+        var resultList = await results.ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
         resultList.ShouldBeEmpty();
     }
 
@@ -253,7 +253,7 @@ public class RepositoryTests
         var nonMatchingEntity = new Person(SocialSecurityNumber.Create(456), "Bob");
 
         dbContext.Persons.AddRange(matchingEntity, nonMatchingEntity);
-        await dbContext.SaveChangesAsync();
+        await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var spec = new PersonSpecification(x => x.Name == "Alice");
 
@@ -261,7 +261,7 @@ public class RepositoryTests
         var results = repository.FindAsync(spec);
 
         // Assert
-        var resultList = await results.ToListAsync();
+        var resultList = await results.ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
         resultList.ShouldHaveSingleItem();
         resultList.ShouldContain(matchingEntity);
     }
@@ -274,7 +274,7 @@ public class RepositoryTests
         var repository = new TestRepository(dbContext);
 
         dbContext.Persons.Add(new Person(SocialSecurityNumber.Create(123), "Alice"));
-        await dbContext.SaveChangesAsync();
+        await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var spec = new PersonSpecification(x => x.Name == "Charlie");
 
@@ -282,7 +282,7 @@ public class RepositoryTests
         var results = repository.FindAsync(spec);
 
         // Assert
-        var resultList = await results.ToListAsync();
+        var resultList = await results.ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
         resultList.ShouldBeEmpty();
     }
 
@@ -295,8 +295,8 @@ public class RepositoryTests
         var entity = new Person(SocialSecurityNumber.Create(123), "Alice");
 
         // Act
-        await repository.AddAsync(entity);
-        var changes = await dbContext.SaveChangesAsync();
+        await repository.AddAsync(entity, TestContext.Current.CancellationToken);
+        var changes = await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert
         changes.ShouldBe(1);
@@ -316,8 +316,8 @@ public class RepositoryTests
         };
 
         // Act
-        await repository.AddRangeAsync(entities);
-        var changes = await dbContext.SaveChangesAsync();
+        await repository.AddRangeAsync(entities, TestContext.Current.CancellationToken);
+        var changes = await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert
         changes.ShouldBe(2);
@@ -334,10 +334,10 @@ public class RepositoryTests
         var entity = new Person(entityId);
 
         dbContext.Persons.Add(entity);
-        await dbContext.SaveChangesAsync();
+        await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Act
-        var exists = await repository.ExistsAsync(entityId);
+        var exists = await repository.ExistsAsync(entityId, TestContext.Current.CancellationToken);
 
         // Assert
         exists.ShouldBeTrue();
@@ -351,7 +351,7 @@ public class RepositoryTests
         var entityId = SocialSecurityNumber.Create(123);
 
         // Act
-        var exists = await repository.ExistsAsync(entityId);
+        var exists = await repository.ExistsAsync(entityId, TestContext.Current.CancellationToken);
 
         // Assert
         exists.ShouldBeFalse();
@@ -365,10 +365,10 @@ public class RepositoryTests
         var entity = new Person(SocialSecurityNumber.Create(123), "Alice");
 
         dbContext.Persons.Add(entity);
-        await dbContext.SaveChangesAsync();
+        await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Act
-        var exists = await repository.ExistsAsync(e => e.Name == "Alice");
+        var exists = await repository.ExistsAsync(e => e.Name == "Alice", TestContext.Current.CancellationToken);
 
         // Assert
         exists.ShouldBeTrue();
@@ -381,7 +381,7 @@ public class RepositoryTests
         var repository = new TestRepository(dbContext);
 
         // Act
-        var exists = await repository.ExistsAsync(e => e.Name == "Charlie");
+        var exists = await repository.ExistsAsync(e => e.Name == "Charlie", TestContext.Current.CancellationToken);
 
         // Assert
         exists.ShouldBeFalse();
@@ -396,14 +396,14 @@ public class RepositoryTests
         var entity = new Person(SocialSecurityNumber.Create(123));
 
         dbContext.Persons.Add(entity);
-        await dbContext.SaveChangesAsync();
+        await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Act
         repository.Remove(entity);
-        await dbContext.SaveChangesAsync();
+        await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        var foundEntity = await dbContext.Persons.FindAsync(entity.Id);
+        var foundEntity = await dbContext.Persons.FindAsync(new object?[] { entity.Id }, TestContext.Current.CancellationToken);
         foundEntity.ShouldBeNull();
     }
 
@@ -425,11 +425,11 @@ public class RepositoryTests
         };
 
         dbContext.Persons.AddRange(entities);
-        await dbContext.SaveChangesAsync();
+        await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Act
         repository.RemoveRange(entities);
-        await dbContext.SaveChangesAsync();
+        await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert
         var foundEntities = dbContext.Persons.Where(p => entities.Select(e => e.Id).Contains(p.Id)).ToList();
@@ -444,7 +444,7 @@ public class RepositoryTests
         var entity = new Person(entityId);
         using var dbContext = CreateDbContext();
         dbContext.Add(entity);
-        await dbContext.SaveChangesAsync();
+        await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Act
         var (found, missing) = await FetchThroughIRepositoryAsync(new TestRepository(dbContext), entityId);

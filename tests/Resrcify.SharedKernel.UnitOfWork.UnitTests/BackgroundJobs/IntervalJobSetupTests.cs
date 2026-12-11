@@ -24,9 +24,9 @@ public sealed class IntervalJobSetupTests
     public async Task AddIntervalJob_ShouldRegisterTheJobUnderItsTypeName_WithoutOverlappingRuns()
     {
         await using var provider = Build(quartz => quartz.AddIntervalJob<NoopJob>(TimeSpan.FromMinutes(5)));
-        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler();
+        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler(TestContext.Current.CancellationToken);
 
-        var job = await scheduler.GetJobDetail(new JobKey(nameof(NoopJob)));
+        var job = await scheduler.GetJobDetail(new JobKey(nameof(NoopJob)), TestContext.Current.CancellationToken);
 
         job.ShouldNotBeNull();
         job.JobType.ShouldBe(typeof(NoopJob));
@@ -39,9 +39,11 @@ public sealed class IntervalJobSetupTests
         await using var provider = Build(quartz => quartz.AddIntervalJob<NoopJob>(
             TimeSpan.FromHours(6),
             startAfter: TimeSpan.FromMinutes(2)));
-        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler();
+        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler(TestContext.Current.CancellationToken);
 
-        var trigger = (await scheduler.GetTriggersOfJob(IntervalJobSetup.JobKeyFor<NoopJob>())).ShouldHaveSingleItem();
+        var trigger = (await scheduler.GetTriggersOfJob(
+            IntervalJobSetup.JobKeyFor<NoopJob>(),
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldHaveSingleItem();
 
         var simple = trigger.ShouldBeAssignableTo<ISimpleTrigger>().ShouldNotBeNull();
         simple.RepeatInterval.ShouldBe(TimeSpan.FromHours(6));
@@ -53,9 +55,11 @@ public sealed class IntervalJobSetupTests
     public async Task AddIntervalJob_ShouldStartAfterThirtySeconds_ByDefault()
     {
         await using var provider = Build(quartz => quartz.AddIntervalJob<NoopJob>(TimeSpan.FromMinutes(1)));
-        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler();
+        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler(TestContext.Current.CancellationToken);
 
-        var trigger = (await scheduler.GetTriggersOfJob(IntervalJobSetup.JobKeyFor<NoopJob>())).ShouldHaveSingleItem();
+        var trigger = (await scheduler.GetTriggersOfJob(
+            IntervalJobSetup.JobKeyFor<NoopJob>(),
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldHaveSingleItem();
 
         trigger.StartTimeUtc.ShouldBe(Now.AddSeconds(30));
     }
@@ -64,9 +68,9 @@ public sealed class IntervalJobSetupTests
     public async Task AddIntervalCommandJob_ShouldSendTheCommand_WithASendCommandJobKeyedByTheCommand()
     {
         await using var provider = Build(quartz => quartz.AddIntervalCommandJob<PingCommand>(TimeSpan.FromMinutes(1)));
-        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler();
+        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler(TestContext.Current.CancellationToken);
 
-        var job = await scheduler.GetJobDetail(new JobKey("SendCommandJob-PingCommand"));
+        var job = await scheduler.GetJobDetail(new JobKey("SendCommandJob-PingCommand"), TestContext.Current.CancellationToken);
 
         job.ShouldNotBeNull().JobType.ShouldBe(typeof(SendCommandJob<PingCommand>));
     }
@@ -77,15 +81,21 @@ public sealed class IntervalJobSetupTests
         await using var provider = Build(quartz => quartz
             .AddIntervalCommandJob<PingCommand>(TimeSpan.FromMinutes(1), _ => new PingCommand())
             .AddIntervalCommandJob<CountingCommand, Result<int>>(TimeSpan.FromMinutes(1), _ => new CountingCommand()));
-        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler();
+        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler(TestContext.Current.CancellationToken);
 
-        var ping = await scheduler.GetJobDetail(IntervalJobSetup.JobKeyFor<SendCommandJob<PingCommand>>());
-        var counting = await scheduler.GetJobDetail(IntervalJobSetup.JobKeyFor<SendCommandJob<CountingCommand, Result<int>>>());
+        var ping = await scheduler.GetJobDetail(
+            IntervalJobSetup.JobKeyFor<SendCommandJob<PingCommand>>(),
+            TestContext.Current.CancellationToken);
+        var counting = await scheduler.GetJobDetail(
+            IntervalJobSetup.JobKeyFor<SendCommandJob<CountingCommand, Result<int>>>(),
+            TestContext.Current.CancellationToken);
 
         ping.ShouldNotBeNull().Key.Name.ShouldBe("SendCommandJob-PingCommand");
         ping.ConcurrentExecutionDisallowed.ShouldBeTrue();
         counting.ShouldNotBeNull().Key.Name.ShouldBe("SendCommandJob-CountingCommand-Result-Int32");
-        (await scheduler.GetTriggersOfJob(ping.Key)).ShouldHaveSingleItem().ShouldBeAssignableTo<ISimpleTrigger>();
+        (await scheduler.GetTriggersOfJob(
+            ping.Key,
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldHaveSingleItem().ShouldBeAssignableTo<ISimpleTrigger>();
     }
 
     [Fact]
@@ -108,10 +118,12 @@ public sealed class IntervalJobSetupTests
         await using var provider = Build(quartz => quartz
             .AddIntervalCommandJob<PingCommand>(TimeSpan.FromMinutes(1))
             .AddIntervalCommandJob<CountingCommand, Result<int>>(TimeSpan.FromMinutes(1), _ => new CountingCommand()));
-        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler();
+        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler(TestContext.Current.CancellationToken);
 
-        (await scheduler.Exists(IntervalJobSetup.CommandJobKeyFor<PingCommand>())).ShouldBeTrue();
-        (await scheduler.Exists(IntervalJobSetup.CommandJobKeyFor<CountingCommand, Result<int>>())).ShouldBeTrue();
+        (await scheduler.Exists(IntervalJobSetup.CommandJobKeyFor<PingCommand>(), TestContext.Current.CancellationToken)).ShouldBeTrue();
+        (await scheduler.Exists(
+            IntervalJobSetup.CommandJobKeyFor<CountingCommand, Result<int>>(),
+            TestContext.Current.CancellationToken)).ShouldBeTrue();
         IntervalJobSetup.CommandJobKeyFor<PingCommand>().ShouldBe(IntervalJobSetup.JobKeyFor<SendCommandJob<PingCommand>>());
     }
 

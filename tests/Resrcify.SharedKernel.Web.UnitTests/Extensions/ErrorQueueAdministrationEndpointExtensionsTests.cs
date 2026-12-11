@@ -43,7 +43,7 @@ public sealed class ErrorQueueAdministrationEndpointExtensionsTests : IAsyncLife
 
     private WebApplication _app = default!;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -58,16 +58,18 @@ public sealed class ErrorQueueAdministrationEndpointExtensionsTests : IAsyncLife
         await _app.StartAsync();
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
         => await _app.DisposeAsync();
 
     [Fact]
     public async Task TheEndpoints_ShouldRequireAnAuthenticatedCaller()
     {
-        using var response = await _app.GetTestClient().GetAsync(new Uri("/admin/error-queue", UriKind.Relative));
+        using var response = await _app.GetTestClient().GetAsync(
+            new Uri("/admin/error-queue", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        await _errorQueue.DidNotReceiveWithAnyArgs().ListAsync();
+        await _errorQueue.DidNotReceiveWithAnyArgs().ListAsync(cancellationToken: CancellationToken.None);
     }
 
     [Fact]
@@ -76,7 +78,9 @@ public sealed class ErrorQueueAdministrationEndpointExtensionsTests : IAsyncLife
         _errorQueue.ListAsync(10, Arg.Any<CancellationToken>())
             .Returns(Result.Success(new ErrorQueueContents("discordmanagement.error", 3, [Failed])));
 
-        var listed = await Admin().GetFromJsonAsync<ErrorQueueContents>(new Uri("/admin/error-queue?take=10", UriKind.Relative));
+        var listed = await Admin().GetFromJsonAsync<ErrorQueueContents>(
+            new Uri("/admin/error-queue?take=10", UriKind.Relative),
+            cancellationToken: TestContext.Current.CancellationToken);
 
         listed.ShouldNotBeNull().Count.ShouldBe(3);
         var message = listed.Messages.ShouldHaveSingleItem();
@@ -90,7 +94,9 @@ public sealed class ErrorQueueAdministrationEndpointExtensionsTests : IAsyncLife
     [InlineData(1001)]
     public async Task List_ShouldAnswer400_ForATakeOutOfRange(int take)
     {
-        using var response = await Admin().GetAsync(new Uri($"/admin/error-queue?take={take}", UriKind.Relative));
+        using var response = await Admin().GetAsync(
+            new Uri($"/admin/error-queue?take={take}", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
@@ -101,7 +107,7 @@ public sealed class ErrorQueueAdministrationEndpointExtensionsTests : IAsyncLife
         _errorQueue.ListAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(Result.Failure<ErrorQueueContents>(new Error("ErrorQueue.None", "No error queue.", ErrorType.NotFound)));
 
-        using var response = await Admin().GetAsync(new Uri("/admin/error-queue", UriKind.Relative));
+        using var response = await Admin().GetAsync(new Uri("/admin/error-queue", UriKind.Relative), TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
@@ -113,8 +119,12 @@ public sealed class ErrorQueueAdministrationEndpointExtensionsTests : IAsyncLife
         _errorQueue.DeleteAsync("unknown", Arg.Any<CancellationToken>())
             .Returns(Result.Failure(new Error("ErrorQueue.MessageNotFound", "No message unknown.", ErrorType.NotFound)));
 
-        using var deleted = await Admin().DeleteAsync(new Uri("/admin/error-queue/messages/message-1", UriKind.Relative));
-        using var unknown = await Admin().DeleteAsync(new Uri("/admin/error-queue/messages/unknown", UriKind.Relative));
+        using var deleted = await Admin().DeleteAsync(
+            new Uri("/admin/error-queue/messages/message-1", UriKind.Relative),
+            TestContext.Current.CancellationToken);
+        using var unknown = await Admin().DeleteAsync(
+            new Uri("/admin/error-queue/messages/unknown", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         deleted.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         unknown.StatusCode.ShouldBe(HttpStatusCode.NotFound);
@@ -125,9 +135,12 @@ public sealed class ErrorQueueAdministrationEndpointExtensionsTests : IAsyncLife
     {
         _errorQueue.DeleteAllAsync("ShardRankChanged", Arg.Any<CancellationToken>()).Returns(Result.Success(4));
 
-        using var response = await Admin().DeleteAsync(new Uri("/admin/error-queue?type=ShardRankChanged", UriKind.Relative));
+        using var response = await Admin().DeleteAsync(
+            new Uri("/admin/error-queue?type=ShardRankChanged", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
-        (await response.Content.ReadFromJsonAsync<ErrorQueueDeleted>()).ShouldBe(new ErrorQueueDeleted(4));
+        (await response.Content.ReadFromJsonAsync<ErrorQueueDeleted>(
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(new ErrorQueueDeleted(4));
     }
 
     [Fact]
@@ -137,8 +150,14 @@ public sealed class ErrorQueueAdministrationEndpointExtensionsTests : IAsyncLife
         _errorQueue.RetryAsync("stuck", Arg.Any<CancellationToken>())
             .Returns(Result.Failure(new Error("ErrorQueue.NotMoved", "Its queue is gone.", ErrorType.Conflict)));
 
-        using var retried = await Admin().PostAsync(new Uri("/admin/error-queue/messages/message-1/retry", UriKind.Relative), null);
-        using var stuck = await Admin().PostAsync(new Uri("/admin/error-queue/messages/stuck/retry", UriKind.Relative), null);
+        using var retried = await Admin().PostAsync(
+            new Uri("/admin/error-queue/messages/message-1/retry", UriKind.Relative),
+            null,
+            TestContext.Current.CancellationToken);
+        using var stuck = await Admin().PostAsync(
+            new Uri("/admin/error-queue/messages/stuck/retry", UriKind.Relative),
+            null,
+            TestContext.Current.CancellationToken);
 
         retried.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         stuck.StatusCode.ShouldBe(HttpStatusCode.Conflict);
@@ -149,9 +168,13 @@ public sealed class ErrorQueueAdministrationEndpointExtensionsTests : IAsyncLife
     {
         _errorQueue.RetryAllAsync(null, Arg.Any<CancellationToken>()).Returns(Result.Success(7));
 
-        using var response = await Admin().PostAsync(new Uri("/admin/error-queue/retry", UriKind.Relative), null);
+        using var response = await Admin().PostAsync(
+            new Uri("/admin/error-queue/retry", UriKind.Relative),
+            null,
+            TestContext.Current.CancellationToken);
 
-        (await response.Content.ReadFromJsonAsync<ErrorQueueRetried>()).ShouldBe(new ErrorQueueRetried(7));
+        (await response.Content.ReadFromJsonAsync<ErrorQueueRetried>(
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(new ErrorQueueRetried(7));
     }
 
     private HttpClient Admin()

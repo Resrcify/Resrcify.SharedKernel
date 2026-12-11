@@ -33,7 +33,7 @@ public sealed class AsyncCommandJobTests
         _sender.Send<Result>(command, Arg.Any<CancellationToken>()).Returns(Result.Success());
         var job = new PingWhenAskedJob(_sender, _logger, _ => ValueTask.FromResult<PingCommand?>(command));
 
-        await job.Execute(Context());
+        await job.Execute(Context(), TestContext.Current.CancellationToken);
 
         await _sender.Received(1).Send<Result>(command, Arg.Any<CancellationToken>());
         _logger.Entries.ShouldBeEmpty();
@@ -45,7 +45,7 @@ public sealed class AsyncCommandJobTests
         _sender.Send<Result<int>>(Arg.Any<CountCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(7));
         var job = new CountReportingJob(_sender);
 
-        await job.Execute(Context());
+        await job.Execute(Context(), TestContext.Current.CancellationToken);
 
         job.Reported.ShouldBe([7]);
     }
@@ -55,9 +55,9 @@ public sealed class AsyncCommandJobTests
     {
         var job = new PingWhenAskedJob(_sender, _logger, _ => ValueTask.FromResult<PingCommand?>(null));
 
-        await job.Execute(Context());
+        await job.Execute(Context(), TestContext.Current.CancellationToken);
 
-        await _sender.DidNotReceiveWithAnyArgs().Send<Result>(default!, default);
+        await _sender.DidNotReceiveWithAnyArgs().Send<Result>(default!, CancellationToken.None);
         var entry = _logger.Entries.ShouldHaveSingleItem();
         entry.Level.ShouldBe(LogLevel.Debug);
         entry.Message.ShouldBe("Job ping-job had no PingCommand to send this run; skipped");
@@ -87,7 +87,7 @@ public sealed class AsyncCommandJobTests
             .Returns(Result.Failure(Error.ExternalFailure("Upstream.Down", "The upstream is down.")));
         var job = new PingWhenAskedJob(_sender, _logger, _ => ValueTask.FromResult<PingCommand?>(new PingCommand()));
 
-        await job.Execute(Context());
+        await job.Execute(Context(), TestContext.Current.CancellationToken);
 
         var entry = _logger.Entries.ShouldHaveSingleItem();
         entry.Level.ShouldBe(LogLevel.Warning);
@@ -102,7 +102,7 @@ public sealed class AsyncCommandJobTests
             .Returns(Result.Failure(Error.Validation("Ping.Invalid", "Nothing to ping.")));
         var job = new PingWhenAskedJob(_sender, _logger, _ => ValueTask.FromResult<PingCommand?>(new PingCommand()));
 
-        await job.Execute(Context());
+        await job.Execute(Context(), TestContext.Current.CancellationToken);
 
         var entry = _logger.Entries.ShouldHaveSingleItem();
         entry.Level.ShouldBe(LogLevel.Warning);
@@ -156,20 +156,22 @@ public sealed class AsyncCommandJobTests
             .AddJobListener(provider => provider.GetRequiredService<RunFinished>())
             .AddJob<PingWhenAskedJob>(job => job.WithIdentity(Key).StoreDurably()));
         await using var provider = services.BuildServiceProvider();
-        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler();
-        await scheduler.Start();
+        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler(TestContext.Current.CancellationToken);
+        await scheduler.Start(TestContext.Current.CancellationToken);
         try
         {
-            await scheduler.TriggerJob(Key);
-            var exception = await provider.GetRequiredService<RunFinished>().Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await scheduler.TriggerJob(Key, cancellationToken: TestContext.Current.CancellationToken);
+            var exception = await provider.GetRequiredService<RunFinished>().Task.WaitAsync(
+                TimeSpan.FromSeconds(10),
+                TestContext.Current.CancellationToken);
 
             exception.ShouldBeNull();
             provider.GetRequiredService<JobHeartbeatRegistry>().LastBeat(Key).ShouldNotBeNull();
-            await _sender.DidNotReceiveWithAnyArgs().Send<Result>(default!, default);
+            await _sender.DidNotReceiveWithAnyArgs().Send<Result>(default!, CancellationToken.None);
         }
         finally
         {
-            await scheduler.Shutdown(waitForJobsToComplete: true);
+            await scheduler.Shutdown(waitForJobsToComplete: true, cancellationToken: TestContext.Current.CancellationToken);
         }
     }
 

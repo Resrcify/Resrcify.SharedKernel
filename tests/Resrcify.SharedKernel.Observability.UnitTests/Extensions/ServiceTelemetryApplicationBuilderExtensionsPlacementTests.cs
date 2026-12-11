@@ -57,7 +57,7 @@ public sealed class ServiceTelemetryApplicationBuilderExtensionsPlacementTests
         using var giveUp = new CancellationTokenSource();
 
         var request = host.Client.GetAsync(new Uri("/waits", UriKind.Relative), giveUp.Token);
-        await host.Waiting.Task.WaitAsync(Timeout);
+        await host.Waiting.Task.WaitAsync(Timeout, TestContext.Current.CancellationToken);
         await giveUp.CancelAsync();
         await Should.ThrowAsync<OperationCanceledException>(request);
         var line = await host.WaitForRequestAsync("/waits");
@@ -76,7 +76,7 @@ public sealed class ServiceTelemetryApplicationBuilderExtensionsPlacementTests
     {
         await using var host = await PlacementHost.StartAsync(placement);
 
-        using var response = await host.Client.GetAsync(new Uri("/throws", UriKind.Relative));
+        using var response = await host.Client.GetAsync(new Uri("/throws", UriKind.Relative), TestContext.Current.CancellationToken);
         var line = await host.WaitForRequestAsync("/throws");
 
         response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
@@ -95,7 +95,7 @@ public sealed class ServiceTelemetryApplicationBuilderExtensionsPlacementTests
         // As a mediator behavior does: it logs the exception at Error, marks it logged, and lets it through.
         await using var host = await PlacementHost.StartAsync(placement);
 
-        using var response = await host.Client.GetAsync(new Uri("/throws-logged", UriKind.Relative));
+        using var response = await host.Client.GetAsync(new Uri("/throws-logged", UriKind.Relative), TestContext.Current.CancellationToken);
         var line = await host.WaitForRequestAsync("/throws-logged");
 
         response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
@@ -112,7 +112,7 @@ public sealed class ServiceTelemetryApplicationBuilderExtensionsPlacementTests
     {
         await using var host = await PlacementHost.StartAsync(placement);
 
-        using var response = await host.Client.GetAsync(new Uri("/players", UriKind.Relative));
+        using var response = await host.Client.GetAsync(new Uri("/players", UriKind.Relative), TestContext.Current.CancellationToken);
         var line = await host.WaitForRequestAsync("/players");
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);

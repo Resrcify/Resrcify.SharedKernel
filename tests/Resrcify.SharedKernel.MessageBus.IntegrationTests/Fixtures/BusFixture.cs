@@ -43,13 +43,13 @@ public sealed class BusFixture : IAsyncLifetime
     public async Task<string?> QueueTypeAsync(string virtualHost, string queue)
         => (await RabbitMq.QueuesAsync(virtualHost)).FirstOrDefault(listed => listed.Name == queue)?.Type;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await Postgres.InitializeAsync();
         await RabbitMq.InitializeAsync();
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         await RabbitMq.DisposeAsync();
         await Postgres.DisposeAsync();

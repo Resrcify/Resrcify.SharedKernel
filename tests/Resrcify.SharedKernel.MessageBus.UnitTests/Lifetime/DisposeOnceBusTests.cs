@@ -69,7 +69,9 @@ public sealed class DisposeOnceBusTests
 
             for (var round = 0; round < Rounds; round++)
             {
-                roundStarts.SignalAndWait(GiveUpAfter).ShouldBeTrue($"round {round}: the callers didn't start");
+                roundStarts.SignalAndWait(
+                    GiveUpAfter,
+                    TestContext.Current.CancellationToken).ShouldBeTrue($"round {round}: the callers didn't start");
                 // Let the disposal end only once one caller is inside it and every other one waits for it, or a second
                 // caller got inside (the failure this test is for).
                 WaitUntil(
@@ -77,7 +79,9 @@ public sealed class DisposeOnceBusTests
                     () => inners[round].Disposals >= 2 || inners[round].Disposals == 1 && logs[round].Waits == Callers - 1,
                     $"round {round}");
                 inners[round].Release();
-                roundEnds.SignalAndWait(GiveUpAfter).ShouldBeTrue($"round {round}: a caller didn't return");
+                roundEnds.SignalAndWait(
+                    GiveUpAfter,
+                    TestContext.Current.CancellationToken).ShouldBeTrue($"round {round}: a caller didn't return");
             }
 
             foreach (var thread in threads)
@@ -104,7 +108,7 @@ public sealed class DisposeOnceBusTests
         inner.OnDispose = bus.Dispose;
 
         // On a thread of its own, so a disposal that waits for itself fails the test instead of hanging it.
-        await Task.Run(bus.Dispose).WaitAsync(GiveUpAfter);
+        await Task.Run(bus.Dispose, TestContext.Current.CancellationToken).WaitAsync(GiveUpAfter, TestContext.Current.CancellationToken);
 
         inner.Disposals.ShouldBe(1);
         inner.CallsBack.ShouldBe(0, "the call back reached the bus inside");

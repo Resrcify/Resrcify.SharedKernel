@@ -23,14 +23,14 @@ public class ResultExtensionsTests : DbSetupBase
         var entityId2 = SocialSecurityNumber.Create(456);
         var entity1 = new Person(entityId1);
         var entity2 = new Person(entityId2);
-        await DbContext.Persons.AddAsync(entity1);
-        await DbContext.Persons.AddAsync(entity2);
-        await DbContext.SaveChangesAsync();
+        await DbContext.Persons.AddAsync(entity1, TestContext.Current.CancellationToken);
+        await DbContext.Persons.AddAsync(entity2, TestContext.Current.CancellationToken);
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
         // Act
         var result = await DbContext.Persons
             .AsNoTracking()
             .WhereIf(entityId1.Value > 100, p => (int)p.Id > 200)
-            .ToListAsync();
+            .ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
         result
@@ -50,14 +50,14 @@ public class ResultExtensionsTests : DbSetupBase
         var entityId2 = SocialSecurityNumber.Create(456);
         var entity1 = new Person(entityId1);
         var entity2 = new Person(entityId2);
-        await DbContext.Persons.AddAsync(entity1);
-        await DbContext.Persons.AddAsync(entity2);
-        await DbContext.SaveChangesAsync();
+        await DbContext.Persons.AddAsync(entity1, TestContext.Current.CancellationToken);
+        await DbContext.Persons.AddAsync(entity2, TestContext.Current.CancellationToken);
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
         // Act
         var result = await DbContext.Persons
             .AsNoTracking()
             .WhereIf(entityId1.Value > 500, p => p.Id.Value > 200)
-            .ToListAsync();
+            .ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
         result
@@ -83,14 +83,14 @@ public class ResultExtensionsTests : DbSetupBase
         var entity2 = new Child(entityId2, entityId1);
         entity1.Children.Add(entity2);
 
-        await DbContext.Persons.AddAsync(entity1);
-        await DbContext.SaveChangesAsync();
+        await DbContext.Persons.AddAsync(entity1, TestContext.Current.CancellationToken);
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Act
         var result = await DbContext.Persons
             .IncludeIf(true, p => p.Children)
             .AsNoTracking()
-            .ToListAsync();
+            .ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
         result
@@ -111,14 +111,14 @@ public class ResultExtensionsTests : DbSetupBase
         var entity2 = new Child(entityId2, entityId1);
         entity1.Children.Add(entity2);
 
-        await DbContext.Persons.AddAsync(entity1);
-        await DbContext.SaveChangesAsync();
+        await DbContext.Persons.AddAsync(entity1, TestContext.Current.CancellationToken);
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Act
         var result = await DbContext.Persons
             .IncludeIf(false, p => p.Children)
             .AsNoTracking()
-            .ToListAsync();
+            .ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
         result

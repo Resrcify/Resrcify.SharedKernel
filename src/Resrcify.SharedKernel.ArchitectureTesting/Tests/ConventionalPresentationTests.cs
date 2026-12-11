@@ -56,7 +56,7 @@ public abstract class ConventionalPresentationTests : BaseArchitectureTest
     {
     }
 
-    [SkippableFact]
+    [Fact]
     public virtual void Endpoints_Should_ImplementIEndpoint()
     {
         SkipIfNoAssembly(Layer);
@@ -73,7 +73,7 @@ public abstract class ConventionalPresentationTests : BaseArchitectureTest
             .ShouldBeEmpty();
     }
 
-    [SkippableFact]
+    [Fact]
     public virtual void Endpoints_Should_BeSealed()
     {
         SkipIfNoAssembly(Layer);
@@ -93,7 +93,7 @@ public abstract class ConventionalPresentationTests : BaseArchitectureTest
     /// Every endpoint goes through the mediator: it sends with <c>ISender</c> itself, or maps a request endpoint
     /// (<c>MapPostRequest</c>, …) or the job-run endpoint (<c>MapJobRuns</c>), which send for it.
     /// </summary>
-    [SkippableFact]
+    [Fact]
     public virtual void Endpoints_Should_DependOnMediator()
     {
         SkipIfNoAssembly(Layer);
@@ -107,7 +107,7 @@ public abstract class ConventionalPresentationTests : BaseArchitectureTest
             .Evaluate();
     }
 
-    [SkippableFact]
+    [Fact]
     public virtual void Endpoints_Should_ExposeSingleMapEndpointMethod()
     {
         SkipIfNoAssembly(Layer);
@@ -131,7 +131,7 @@ public abstract class ConventionalPresentationTests : BaseArchitectureTest
         }
     }
 
-    [SkippableFact]
+    [Fact]
     public virtual void Controllers_Should_DependOnMediator()
     {
         SkipIfNoAssembly(Layer);
@@ -145,7 +145,7 @@ public abstract class ConventionalPresentationTests : BaseArchitectureTest
             .Evaluate();
     }
 
-    [SkippableFact]
+    [Fact]
     public virtual void Controllers_Should_InheritApiController()
     {
         SkipIfNoAssembly(Layer);

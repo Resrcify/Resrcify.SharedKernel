@@ -49,13 +49,12 @@ public sealed class UnitOfWorkExecuteInTransactionAsyncTests
         var (context, unitOfWork) = Resolve(scope);
         var attempts = 0;
 
-        var result = await unitOfWork.ExecuteInTransactionAsync(
-            _ =>
+        var result = await unitOfWork.ExecuteInTransactionAsync(_ =>
             {
                 attempts++;
                 context.Aggregates.Add(new TestAggregate(Guid.NewGuid(), "retried"));
                 return Task.FromResult(Result.Success());
-            });
+            }, cancellationToken: TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         attempts.ShouldBe(2);
@@ -70,7 +69,9 @@ public sealed class UnitOfWorkExecuteInTransactionAsyncTests
         var id = await database.SeedAsync("before");
         await using var scope = database.Services.CreateAsyncScope();
         var (context, unitOfWork) = Resolve(scope);
-        var loadedBefore = await context.Aggregates.SingleAsync(aggregate => aggregate.Id == id);
+        var loadedBefore = await context.Aggregates.SingleAsync(
+            aggregate => aggregate.Id == id,
+            cancellationToken: TestContext.Current.CancellationToken);
         failOnce.Arm();
         var attempts = 0;
 
@@ -96,15 +97,14 @@ public sealed class UnitOfWorkExecuteInTransactionAsyncTests
         var (context, unitOfWork) = Resolve(scope);
         var attempts = 0;
 
-        var result = await unitOfWork.ExecuteInTransactionAsync(
-            async token =>
+        var result = await unitOfWork.ExecuteInTransactionAsync(async token =>
             {
                 attempts++;
                 context.Aggregates.Add(new TestAggregate(Guid.NewGuid(), "after-drop"));
                 if (attempts == 1)
                     await TerminateOwnBackendAsync(context, database.ConnectionString, token);
                 return Result.Success();
-            });
+            }, cancellationToken: TestContext.Current.CancellationToken);
 
         // The rollback of the dead transaction fails too; that failure must not hide the transient one from the
         // retrying strategy.
@@ -123,14 +123,15 @@ public sealed class UnitOfWorkExecuteInTransactionAsyncTests
         var pendingId = await database.SeedAsync("pending");
         await using var scope = database.Services.CreateAsyncScope();
         var (context, unitOfWork) = Resolve(scope);
-        var pendingBefore = await context.Aggregates.SingleAsync(a => a.Id == pendingId);
+        var pendingBefore = await context.Aggregates.SingleAsync(
+            a => a.Id == pendingId,
+            cancellationToken: TestContext.Current.CancellationToken);
         pendingBefore.ChangeName("pending+before");
         var savedInside = new TestAggregate(Guid.NewGuid(), "saved-inside");
         var addedInside = new TestAggregate(Guid.NewGuid(), "added-inside");
         TestAggregate? changedInside = null;
 
-        var result = await unitOfWork.ExecuteInTransactionAsync(
-            async token =>
+        var result = await unitOfWork.ExecuteInTransactionAsync(async token =>
             {
                 context.Aggregates.Add(savedInside);
                 await context.SaveChangesAsync(token);
@@ -138,7 +139,7 @@ public sealed class UnitOfWorkExecuteInTransactionAsyncTests
                 changedInside.ChangeName("changed-inside");
                 context.Aggregates.Add(addedInside);
                 return Result.Failure(Failed);
-            });
+            }, cancellationToken: TestContext.Current.CancellationToken);
 
         result.IsFailure.ShouldBeTrue();
         context.Entry(savedInside).State.ShouldBe(EntityState.Detached);
@@ -147,7 +148,7 @@ public sealed class UnitOfWorkExecuteInTransactionAsyncTests
         changedInside!.Name.ShouldBe("start");
         changedInside.GetDomainEvents().ShouldBeEmpty();
         context.Entry(pendingBefore).State.ShouldBe(EntityState.Modified);   // the caller's, kept
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         (await database.NamesAsync()).ShouldBe(["pending+before", "start"], ignoreOrder: true);
     }
 
@@ -160,8 +161,7 @@ public sealed class UnitOfWorkExecuteInTransactionAsyncTests
         var (context, unitOfWork) = Resolve(scope);
         var insertedInside = new TestAggregate(Guid.NewGuid(), "inserted");
 
-        var result = await unitOfWork.ExecuteInTransactionAsync(
-            async token =>
+        var result = await unitOfWork.ExecuteInTransactionAsync(async token =>
             {
                 var aggregate = await context.Aggregates.SingleAsync(a => a.Id == id, token);
                 var nested = await unitOfWork.ExecuteInTransactionAsync(
@@ -180,7 +180,7 @@ public sealed class UnitOfWorkExecuteInTransactionAsyncTests
                 context.Entry(insertedInside).State.ShouldBe(EntityState.Detached);
                 aggregate.ChangeName($"{aggregate.Name}+outer");
                 return Result.Success();
-            });
+            }, cancellationToken: TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         (await database.NamesAsync()).ShouldBe(["start+outer"]);
@@ -217,15 +217,14 @@ public sealed class UnitOfWorkExecuteInTransactionAsyncTests
         await using var scope = database.Services.CreateAsyncScope();
         var (context, unitOfWork) = Resolve(scope);
 
-        var result = await unitOfWork.ExecuteInTransactionAsync(
-            token => unitOfWork.ExecuteInTransactionAsync(
+        var result = await unitOfWork.ExecuteInTransactionAsync(token => unitOfWork.ExecuteInTransactionAsync(
                 _ =>
                 {
                     context.Aggregates.Add(new TestAggregate(Guid.NewGuid(), "joined"));
                     return Task.FromResult(Result.Success());
                 },
                 IsolationLevel.ReadCommitted,
-                cancellationToken: token));
+                cancellationToken: token), cancellationToken: TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         (await database.NamesAsync()).ShouldBe(["joined"]);
@@ -241,13 +240,11 @@ public sealed class UnitOfWorkExecuteInTransactionAsyncTests
         await using var scope = database.Services.CreateAsyncScope();
         var (context, unitOfWork) = Resolve(scope);
 
-        var result = await unitOfWork.ExecuteInTransactionAsync(
-            async token =>
+        var result = await unitOfWork.ExecuteInTransactionAsync(async token =>
             {
                 await context.Database.ExecuteSqlRawAsync("SELECT pg_sleep(1.5)", token);
                 return Result.Success();
-            },
-            commandTimeout: TimeSpan.FromMilliseconds(milliseconds));
+            }, commandTimeout: TimeSpan.FromMilliseconds(milliseconds), cancellationToken: TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
     }

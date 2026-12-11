@@ -34,7 +34,7 @@ public sealed class IntegrationFactoryBaseTests(
             .ShouldBe(GenericHostServiceHostFixture.SampleValue);
 
         using var client = genericHost.CreateClient();
-        (await client.GetStringAsync(new Uri("/", UriKind.Relative)))
+        (await client.GetStringAsync(new Uri("/", UriKind.Relative), TestContext.Current.CancellationToken))
             .ShouldBe(GenericHostServiceHostFixture.SampleValue);
     }
 

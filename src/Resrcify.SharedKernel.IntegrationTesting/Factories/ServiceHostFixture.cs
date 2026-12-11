@@ -57,7 +57,7 @@ namespace Resrcify.SharedKernel.IntegrationTesting.Factories;
 /// command line) to use this fixture.
 /// </para>
 /// <para>
-/// Tearing down (<c>IAsyncLifetime.DisposeAsync</c>) stops the host, then disposes what was handed to
+/// Tearing down (<c>DisposeAsync</c>) stops the host, then disposes what was handed to
 /// <see cref="DisposeWithFixture{TDependency}"/> (last first), then RabbitMQ, PostgreSQL and the network. A start that
 /// fails, in a container, <see cref="StartDependenciesAsync"/>, <see cref="ConfigureSettings"/>, the host's own start or
 /// <see cref="OnHostStartedAsync"/>, tears down what it had started the same way before it throws.
@@ -252,7 +252,8 @@ public abstract class ServiceHostFixture<TProgram>
     /// <summary>
     /// Has the fixture dispose <paramref name="dependency"/> when it is torn down: after the host has stopped, before
     /// RabbitMQ, PostgreSQL and the network, the last one handed over first. For what
-    /// <see cref="StartDependenciesAsync"/> (or a test) starts; it may be called at any time, from any thread.
+    /// <see cref="StartDependenciesAsync"/> (or a test) starts, a container fixture (a <see cref="ContainerFixture{TContainer}"/>,
+    /// such as another <see cref="RabbitMqContainerFixture"/>) among them; it may be called at any time, from any thread.
     /// </summary>
     /// <returns><paramref name="dependency"/>.</returns>
     protected TDependency DisposeWithFixture<TDependency>(TDependency dependency)
@@ -264,25 +265,13 @@ public abstract class ServiceHostFixture<TProgram>
     }
 
     /// <summary>
-    /// Has the fixture dispose <paramref name="fixture"/> (<c>IAsyncLifetime.DisposeAsync</c>) when it is torn down, as
-    /// <see cref="DisposeWithFixture{TDependency}"/> does: for a container fixture (a <see cref="ContainerFixture{TContainer}"/>,
-    /// such as another <see cref="RabbitMqContainerFixture"/>) that <see cref="StartDependenciesAsync"/> starts with
-    /// <c>InitializeAsync</c>.
-    /// </summary>
-    protected void DisposeWithFixture(IAsyncLifetime fixture)
-    {
-        ArgumentNullException.ThrowIfNull(fixture);
-        AddDependency(fixture.DisposeAsync);
-    }
-
-    /// <summary>
     /// Starts the containers, <see cref="StartDependenciesAsync"/>, the settings, then the host, and runs
     /// <see cref="OnHostStartedAsync"/>. On a failure it tears down what it had started, then throws the failure: the
     /// host's own start failure when that is what failed (even when the Program disposed its host before
     /// <c>WebApplicationFactory</c> looked), and an <see cref="AggregateException"/> with it first and the teardown's
     /// failures after when tearing down failed too.
     /// </summary>
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         try
         {
@@ -299,9 +288,11 @@ public abstract class ServiceHostFixture<TProgram>
         }
     }
 
-    // Tears down once: after a failed start has torn down, xUnit's own call finds nothing left to do.
-    async Task IAsyncLifetime.DisposeAsync()
+    // Tears down once: after a failed start has torn down, xUnit's own call finds nothing left to do. Replaces, for xUnit and
+    // await using, the factory's own DisposeAsync, which the teardown runs first.
+    async ValueTask IAsyncDisposable.DisposeAsync()
     {
+        GC.SuppressFinalize(this);
         var failures = await TearDownAsync();
         if (failures.Count == 1)
             ExceptionDispatchInfo.Throw(failures[0]);
@@ -357,8 +348,8 @@ public abstract class ServiceHostFixture<TProgram>
         }
 
         await Task.WhenAll(
-            _postgres?.InitializeAsync() ?? Task.CompletedTask,
-            RabbitMq?.InitializeAsync() ?? Task.CompletedTask);
+            _postgres?.InitializeAsync().AsTask() ?? Task.CompletedTask,
+            RabbitMq?.InitializeAsync().AsTask() ?? Task.CompletedTask);
 
         AddDatabaseSettings();
         AddMessageBusSettings();
@@ -410,17 +401,22 @@ public abstract class ServiceHostFixture<TProgram>
         _tornDown = true;
 
         await CancelLifetimeAsync();
-        await RunAsync(async () => await DisposeAsync(), failures);
+        await RunAsync(async Task () => await DisposeAsync(), failures);
         foreach (var dispose in TakeDependencies())
             await RunAsync(dispose, failures);
         if (RabbitMq is not null)
-            await RunAsync(RabbitMq.DisposeAsync, failures);
-        if (_postgres is not null)
-            await RunAsync(_postgres.DisposeAsync, failures);
+            await RunAsync(async Task () => await RabbitMq.DisposeAsync(), failures);
+        await RunAsync(DisposePostgresAsync, failures);
         if (Network is not null && _networkCreated)
             await RunAsync(() => Network.DeleteAsync(CancellationToken.None), failures);
 
         return failures;
+    }
+
+    private async Task DisposePostgresAsync()
+    {
+        if (_postgres is not null)
+            await _postgres.DisposeAsync();
     }
 
     private async Task CancelLifetimeAsync()

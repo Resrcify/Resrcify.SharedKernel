@@ -51,7 +51,7 @@ public sealed class ModuleLogPropertyTests
         await using var provider = services.BuildServiceProvider();
 
         await using (var scope = provider.CreateAsyncScope())
-            await scope.ServiceProvider.GetRequiredService<ISender>().Send(new RunReportCommand());
+            await scope.ServiceProvider.GetRequiredService<ISender>().Send(new RunReportCommand(), TestContext.Current.CancellationToken);
 
         var line = sink.Events.Single(logEvent => logEvent.MessageTemplate.Text == RunReportCommandHandler.Message);
         line.Properties[ModuleTelemetry.LogProperty].ShouldBe(new ScalarValue("Reports"));

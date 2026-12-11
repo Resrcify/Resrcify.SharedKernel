@@ -24,13 +24,13 @@ public sealed class EfSagaStorageTests(PostgresFixture postgres)
 
     private SagaTestHost _host = null!;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         _host = await SagaTestHost.CreateAsync(postgres);
         await _host.StartAsync();
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
         => await _host.DisposeAsync();
 
     [Fact]
@@ -75,7 +75,7 @@ public sealed class EfSagaStorageTests(PostgresFixture postgres)
 
         await _host.SendAsync(new ParcelTracked("TRK-2", "South"));
 
-        await Should.NotThrowAsync(finished.Task.WaitAsync(TimeSpan.FromSeconds(30)));
+        await Should.NotThrowAsync(finished.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
     }
 
     // Completes `seen` when the saga runtime records `message` with `outcome` (its metric).

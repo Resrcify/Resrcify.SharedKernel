@@ -39,7 +39,9 @@ public sealed class MessageBusServiceCollectionExtensionsTests
         var turn = provider.GetRequiredService<ReceiveOrder>().WaitForTurnAsync(2, CancellationToken.None);
         clock.Advance(ReceiveOrder.LongestWait);
 
-        await turn.WaitAsync(TimeSpan.FromSeconds(5));   // gave up waiting on the fake clock, not the system one
+        await turn.WaitAsync(
+            TimeSpan.FromSeconds(5),
+            TestContext.Current.CancellationToken);   // gave up waiting on the fake clock, not the system one
         turn.IsCompletedSuccessfully.ShouldBeTrue();
     }
 

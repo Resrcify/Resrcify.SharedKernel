@@ -37,7 +37,7 @@ public sealed class SagaDatabaseLocksTests(PostgresFixture postgres)
 
     private DbContextOptions<TestDbContext> _options = null!;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         _options = new DbContextOptionsBuilder<TestDbContext>()
             .UseNpgsql(postgres.CreateIsolatedConnectionString())
@@ -47,7 +47,7 @@ public sealed class SagaDatabaseLocksTests(PostgresFixture postgres)
         await FirstContext.Database.EnsureCreatedAsync();
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         foreach (var message in _messages)
             message.Dispose();
@@ -66,7 +66,7 @@ public sealed class SagaDatabaseLocksTests(PostgresFixture postgres)
         waiting.IsCompleted.ShouldBeFalse();
 
         End(first);
-        await waiting.WaitAsync(WaitLimit);
+        await waiting.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
         (await WaitingInTheDatabaseAsync()).ShouldBe(0);
     }
 
@@ -75,7 +75,9 @@ public sealed class SagaDatabaseLocksTests(PostgresFixture postgres)
     {
         await _first.AcquireAsync(Message(), "order|id|1", FirstContext, CancellationToken.None);
 
-        await _second.AcquireAsync(Message(), "order|id|2", SecondContext, CancellationToken.None).WaitAsync(WaitLimit);
+        await _second.AcquireAsync(Message(), "order|id|2", SecondContext, CancellationToken.None).WaitAsync(
+            WaitLimit,
+            TestContext.Current.CancellationToken);
 
         (await HeldInTheDatabaseAsync()).ShouldBe(2);
     }
@@ -90,7 +92,7 @@ public sealed class SagaDatabaseLocksTests(PostgresFixture postgres)
 
         SagaDatabaseLocks.ReleaseEarly(first, "order|id|1");
 
-        await waiting.WaitAsync(WaitLimit);
+        await waiting.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
         waiting.IsCompletedSuccessfully.ShouldBeTrue();
     }
 

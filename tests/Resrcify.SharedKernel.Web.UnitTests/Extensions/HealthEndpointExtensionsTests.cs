@@ -139,8 +139,8 @@ public sealed class HealthEndpointExtensionsTests
             app => app.MapHealthEndpoints());
 
         using var client = app.GetTestClient();
-        using var response = await client.GetAsync(new Uri("/health/ready", UriKind.Relative));
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var response = await client.GetAsync(new Uri("/health/ready", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var data = body.RootElement.GetProperty("checks").GetProperty("bus").GetProperty("data");

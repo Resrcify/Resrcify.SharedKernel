@@ -59,16 +59,18 @@ public sealed class ResultExceptionHandlerClientAbortTests
         using var giveUp = new CancellationTokenSource();
 
         // The control: an exception that isn't a client abort is handed to the handlers, the recording one first.
-        using var failed = await client.GetAsync(new Uri("/boom", UriKind.Relative));
+        using var failed = await client.GetAsync(new Uri("/boom", UriKind.Relative), TestContext.Current.CancellationToken);
         failed.StatusCode.ShouldBe(System.Net.HttpStatusCode.InternalServerError);
         asked.Count.ShouldBe(1);
 
         var sending = client.GetAsync(new Uri("/slow", UriKind.Relative), giveUp.Token);
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         await giveUp.CancelAsync();
 
         await Should.ThrowAsync<OperationCanceledException>(() => sending);
-        (await answered.Task.WaitAsync(TimeSpan.FromSeconds(10))).ShouldBe(StatusCodes.Status499ClientClosedRequest);
+        (await answered.Task.WaitAsync(
+            TimeSpan.FromSeconds(10),
+            TestContext.Current.CancellationToken)).ShouldBe(StatusCodes.Status499ClientClosedRequest);
         asked.Count.ShouldBe(1);   // the control's only
     }
 

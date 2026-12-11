@@ -30,12 +30,12 @@ public sealed class MessageBusHealthCheckTests(BusFixture bus)
         builder.Services.AddMessageBus(messageBus => messageBus.UseRabbitMq(bus.RabbitMqConnection));
         builder.Services.AddHealthChecks().AddMessageBus();
         using var host = builder.Build();
-        await host.StartAsync();
+        await host.StartAsync(TestContext.Current.CancellationToken);
 
         var report = await WaitForStatusAsync(host.Services, HealthStatus.Healthy);
 
         report.Entries["messagebus"].Data["broker"].ShouldBe("connected");
-        await host.StopAsync();
+        await host.StopAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -49,14 +49,14 @@ public sealed class MessageBusHealthCheckTests(BusFixture bus)
         await using var provider = services.BuildServiceProvider();
         // Only the broker watcher: the bus itself can't start without a broker.
         var watcher = provider.GetRequiredService<BrokerConnectionWatcher>();
-        await watcher.StartAsync(default);
+        await watcher.StartAsync(TestContext.Current.CancellationToken);
 
-        await Task.Delay(TimeSpan.FromSeconds(2));
-        var report = await provider.GetRequiredService<HealthCheckService>().CheckHealthAsync();
+        await Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        var report = await provider.GetRequiredService<HealthCheckService>().CheckHealthAsync(TestContext.Current.CancellationToken);
 
         report.Status.ShouldBe(HealthStatus.Unhealthy);
         report.Entries["messagebus"].Data["broker"].ShouldBe("unreachable");
-        await watcher.StopAsync(default);
+        await watcher.StopAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class MessageBusHealthCheckTests(BusFixture bus)
             .AddScatterGather());
         builder.Services.AddHealthChecks().AddMessageBus(failureStatus: HealthStatus.Unhealthy);
         using var host = builder.Build();
-        await host.StartAsync();
+        await host.StartAsync(TestContext.Current.CancellationToken);
         await WaitForStatusAsync(host.Services, HealthStatus.Healthy);
         strategy.Arm(2);
 
@@ -83,7 +83,7 @@ public sealed class MessageBusHealthCheckTests(BusFixture bus)
         var back = await WaitForStatusAsync(host.Services, HealthStatus.Healthy);
         back.Entries["messagebus"].Data["scatter_gather"].ShouldBe("running");
         strategy.Failed.ShouldBe(2);
-        await host.StopAsync();
+        await host.StopAsync(TestContext.Current.CancellationToken);
     }
 
     private static async Task<HealthReport> WaitForStatusAsync(IServiceProvider services, HealthStatus status)

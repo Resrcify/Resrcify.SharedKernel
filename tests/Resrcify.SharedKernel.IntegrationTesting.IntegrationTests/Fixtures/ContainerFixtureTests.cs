@@ -17,12 +17,12 @@ public sealed class ContainerFixtureTests
     [Fact]
     public async Task DisposeAsync_ShouldDoNothing_WhenTheContainerWasNeverBuilt()
     {
-        var fixture = new UnbuildableFixture();
+        await using var fixture = new UnbuildableFixture();
 
-        await Should.ThrowAsync<ArgumentException>(fixture.InitializeAsync);
+        await Should.ThrowAsync<ArgumentException>(async () => await fixture.InitializeAsync());
 
         // It used to throw a NullReferenceException here, hiding the real error and skipping the rest of a teardown.
-        await Should.NotThrowAsync(fixture.DisposeAsync);
+        await Should.NotThrowAsync(async () => await fixture.DisposeAsync());
     }
 
     /// <summary>A fixture whose container can't be built, as with an empty image name.</summary>

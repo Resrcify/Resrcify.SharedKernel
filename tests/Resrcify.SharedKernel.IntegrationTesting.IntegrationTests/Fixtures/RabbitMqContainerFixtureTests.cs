@@ -30,7 +30,7 @@ public sealed class RabbitMqContainerFixtureTests(
     [Fact]
     public async Task MessageBusSettings_ShouldNameAVirtualHostOfItsOwn()
     {
-        var quorum = await rabbitMq.AddQuorumVirtualHostAsync();
+        var quorum = await rabbitMq.AddQuorumVirtualHostAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         var settings = rabbitMq.MessageBusSettings(quorum);
 

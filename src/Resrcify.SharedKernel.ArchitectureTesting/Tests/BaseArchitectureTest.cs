@@ -38,5 +38,5 @@ public abstract class BaseArchitectureTest
         => LayerAssemblies.TryGetValue(layer, out var asm) ? asm : null;
 
     protected void SkipIfNoAssembly(string layer)
-        => Skip.If(GetLayerAssembly(layer) is null);
+        => Assert.SkipWhen(GetLayerAssembly(layer) is null, $"No {layer} layer assembly was found.");
 }

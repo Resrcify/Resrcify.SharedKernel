@@ -48,7 +48,8 @@ public sealed class ErrorQueueRedeliveryTests
         await using var service = await StartAsync(redelivery => redelivery.LookInterval = TimeSpan.FromSeconds(10));
         await service.FailAsync("e1", failures: 1);
 
-        var failed = (await service.ErrorQueue.ListAsync()).Value.Messages.ShouldHaveSingleItem();
+        var failed = (await service.ErrorQueue.ListAsync(
+            cancellationToken: TestContext.Current.CancellationToken)).Value.Messages.ShouldHaveSingleItem();
         failed.Headers["resrcify-dead-lettered-on"].ShouldBe(Start.ToString("O", CultureInfo.InvariantCulture));
         failed.Headers.ShouldNotContainKey("resrcify-redelivery-count");
 
@@ -88,7 +89,8 @@ public sealed class ErrorQueueRedeliveryTests
 
         service.Log.Attempts.ShouldBe(5);
         service.Log.Handled.ShouldBeEmpty();
-        var stays = (await service.ErrorQueue.ListAsync()).Value.Messages.ShouldHaveSingleItem();
+        var stays = (await service.ErrorQueue.ListAsync(
+            cancellationToken: TestContext.Current.CancellationToken)).Value.Messages.ShouldHaveSingleItem();
         stays.Headers["resrcify-redelivery-count"].ShouldBe("4");
         stays.Headers.ShouldContainKey("resrcify-redelivered-on");
         stays.Headers.ShouldContainKey("resrcify-dead-lettered-on");

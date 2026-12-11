@@ -29,7 +29,7 @@ RabbitMQ in Testcontainers, and a host fixture that runs a service's `Program` i
 
 ## What you get
 
-- `ServiceHostFixture<TProgram>` (`Factories/`): a `WebApplicationFactory<TProgram>` and xUnit fixture that starts
+- `ServiceHostFixture<TProgram>` (`Factories/`): a `WebApplicationFactory<TProgram>` and xUnit v3 fixture that starts
   PostgreSQL (unless the service has none), RabbitMQ when asked and whatever else the service starts in
   `StartDependenciesAsync`, hands the host the conventional settings through its configuration, starts the host and
   lets the service get it ready in `OnHostStartedAsync` (pause its jobs, seed data).
@@ -170,7 +170,7 @@ public sealed class SentinelHostFixture
 
 `DisposeWithFixture(x)` has the fixture dispose `x` when it is torn down: after the host has stopped, before RabbitMQ,
 PostgreSQL and the network, the last one handed over first. It takes an `IAsyncDisposable` (a Testcontainers
-container, returned for chaining) or an `IAsyncLifetime` (a container fixture of this package), and may be called at
+container, or a container fixture of this package) and returns it for chaining, and may be called at
 any time (a test that starts another pod later hands it over too). Hand a container over *before* starting it
 (`var c = DisposeWithFixture(builder.Build()); await c.StartAsync(cancellationToken);`), so it is removed even if its
 own start fails. The token is cancelled when the fixture is torn down.
@@ -227,7 +227,7 @@ public sealed class ShardHostFixture : WebApplicationFactory<Program>, IAsyncLif
     public PostgresFixture Postgres { get; } = new();
     public RabbitMqFixture RabbitMq { get; } = new();
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await Postgres.InitializeAsync();
         await RabbitMq.InitializeAsync();
@@ -235,7 +235,7 @@ public sealed class ShardHostFixture : WebApplicationFactory<Program>, IAsyncLif
         // ... nine more
     }
 
-    async Task IAsyncLifetime.DisposeAsync() { ... }
+    async ValueTask IAsyncLifetime.DisposeAsync() { ... }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.UseEnvironment("Development");
 }

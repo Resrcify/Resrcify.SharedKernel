@@ -45,7 +45,10 @@ public sealed class RequestEndpointExtensionsTests
             "/shards/{shardId:guid}/members/{allyCode:long}",
             (Guid shardId, long allyCode, MemberBody body) => new AddMember(shardId, allyCode, body.Emoji)));
 
-        using var response = await app.GetTestClient().PostAsJsonAsync($"/shards/{KnownShard}/members/123456789", new MemberBody(":star:"));
+        using var response = await app.GetTestClient().PostAsJsonAsync(
+            $"/shards/{KnownShard}/members/123456789",
+            new MemberBody(":star:"),
+            cancellationToken: TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         sent.ShouldBe(new AddMember(KnownShard, 123456789, ":star:"));
@@ -57,10 +60,13 @@ public sealed class RequestEndpointExtensionsTests
         _sender.Send(Arg.Any<IRequest<Result<ShardView>>>(), Arg.Any<CancellationToken>()).Returns(Result.Success(Main));
         await using var app = await StartAsync(endpoints => endpoints.MapPostRequest("/shards", (NameBody body) => new CreateShard(body.Name)));
 
-        using var response = await app.GetTestClient().PostAsJsonAsync("/shards", new NameBody("Main"));
+        using var response = await app.GetTestClient().PostAsJsonAsync(
+            "/shards",
+            new NameBody("Main"),
+            cancellationToken: TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await response.Content.ReadFromJsonAsync<ShardView>()).ShouldBe(Main);
+        (await response.Content.ReadFromJsonAsync<ShardView>(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(Main);
     }
 
     [Fact]
@@ -73,11 +79,16 @@ public sealed class RequestEndpointExtensionsTests
             endpoints.MapPostRequest("/shards/search", (NameBody body) => new FindShard(body.Name));
         });
 
-        var got = await app.GetTestClient().GetFromJsonAsync<ShardView>($"/shards/{KnownShard}");
-        using var searched = await app.GetTestClient().PostAsJsonAsync("/shards/search", new NameBody("Main"));
+        var got = await app.GetTestClient().GetFromJsonAsync<ShardView>(
+            $"/shards/{KnownShard}",
+            cancellationToken: TestContext.Current.CancellationToken);
+        using var searched = await app.GetTestClient().PostAsJsonAsync(
+            "/shards/search",
+            new NameBody("Main"),
+            cancellationToken: TestContext.Current.CancellationToken);
 
         got.ShouldBe(Main);
-        (await searched.Content.ReadFromJsonAsync<ShardView>()).ShouldBe(Main);
+        (await searched.Content.ReadFromJsonAsync<ShardView>(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(Main);
     }
 
     [Fact]
@@ -94,10 +105,16 @@ public sealed class RequestEndpointExtensionsTests
         });
         var client = app.GetTestClient();
 
-        (await client.GetFromJsonAsync<ShardView>("/cached")).ShouldBe(Main);
-        using var renamed = await client.PostAsync(new Uri("/transaction", UriKind.Relative), content: null);
-        using var created = await client.PostAsync(new Uri("/transaction-with-result", UriKind.Relative), content: null);
-        (await client.GetFromJsonAsync<ShardView>("/own")).ShouldBe(Main);
+        (await client.GetFromJsonAsync<ShardView>("/cached", cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(Main);
+        using var renamed = await client.PostAsync(
+            new Uri("/transaction", UriKind.Relative),
+            content: null,
+            cancellationToken: TestContext.Current.CancellationToken);
+        using var created = await client.PostAsync(
+            new Uri("/transaction-with-result", UriKind.Relative),
+            content: null,
+            cancellationToken: TestContext.Current.CancellationToken);
+        (await client.GetFromJsonAsync<ShardView>("/own", cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(Main);
 
         renamed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         created.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -113,7 +130,9 @@ public sealed class RequestEndpointExtensionsTests
                 async (ShardNames names, CancellationToken cancellationToken) => new GetShard(await names.IdOfAsync("Main", cancellationToken))),
             services => services.AddSingleton<ShardNames>());
 
-        (await app.GetTestClient().GetFromJsonAsync<ShardView>("/shards/main")).ShouldBe(Main);
+        (await app.GetTestClient().GetFromJsonAsync<ShardView>(
+            "/shards/main",
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(Main);
         await _sender.Received(1).Send(Arg.Is<IRequest<Result<ShardView>>>(query => query.Equals(new GetShard(KnownShard))), Arg.Any<CancellationToken>());
     }
 
@@ -135,7 +154,7 @@ public sealed class RequestEndpointExtensionsTests
         using var giveUp = new CancellationTokenSource();
 
         var call = app.GetTestClient().GetAsync(new Uri("/slow", UriKind.Relative), giveUp.Token);
-        var token = await reached.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var token = await reached.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         token.IsCancellationRequested.ShouldBeFalse();
         await giveUp.CancelAsync();
 
@@ -168,12 +187,16 @@ public sealed class RequestEndpointExtensionsTests
             endpoints => endpoints.MapGetRequest("/configured", () => new GetShard(KnownShard)),
             services => services.Configure<RequestEndpointOptions>(options => options.OnFailure = _ => TypedResults.StatusCode(StatusCodes.Status503ServiceUnavailable)));
 
-        using var byDefault = await app.GetTestClient().GetAsync(new Uri("/default", UriKind.Relative));
-        using var byEndpoint = await app.GetTestClient().GetAsync(new Uri("/own", UriKind.Relative));
-        using var byOptions = await configured.GetTestClient().GetAsync(new Uri("/configured", UriKind.Relative));
+        using var byDefault = await app.GetTestClient().GetAsync(
+            new Uri("/default", UriKind.Relative),
+            TestContext.Current.CancellationToken);
+        using var byEndpoint = await app.GetTestClient().GetAsync(new Uri("/own", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var byOptions = await configured.GetTestClient().GetAsync(
+            new Uri("/configured", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         byDefault.StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        (await byDefault.Content.ReadAsStringAsync()).ShouldContain("Shard.NotFound");
+        (await byDefault.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain("Shard.NotFound");
         ((int)byEndpoint.StatusCode).ShouldBe(StatusCodes.Status418ImATeapot);
         byOptions.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
     }
@@ -195,9 +218,15 @@ public sealed class RequestEndpointExtensionsTests
         });
         var client = app.GetTestClient();
 
-        using var created = await client.PostAsJsonAsync("/shards", new NameBody("Main"));
-        using var accepted = await client.PostAsync(new Uri("/jobs", UriKind.Relative), content: null);
-        var name = await client.GetFromJsonAsync<string>($"/names/{KnownShard}");
+        using var created = await client.PostAsJsonAsync(
+            "/shards",
+            new NameBody("Main"),
+            cancellationToken: TestContext.Current.CancellationToken);
+        using var accepted = await client.PostAsync(
+            new Uri("/jobs", UriKind.Relative),
+            content: null,
+            cancellationToken: TestContext.Current.CancellationToken);
+        var name = await client.GetFromJsonAsync<string>($"/names/{KnownShard}", cancellationToken: TestContext.Current.CancellationToken);
 
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         created.Headers.Location.ShouldBe(new Uri($"/shards/{KnownShard}", UriKind.Relative));
@@ -235,7 +264,10 @@ public sealed class RequestEndpointExtensionsTests
                 ["name"] = ["Name is required."],
             }))));
 
-        using var response = await app.GetTestClient().PostAsJsonAsync("/shards", new NameBody(""));
+        using var response = await app.GetTestClient().PostAsJsonAsync(
+            "/shards",
+            new NameBody(""),
+            cancellationToken: TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         await _sender.DidNotReceiveWithAnyArgs().Send(Arg.Any<IRequest<Result<ShardView>>>(), Arg.Any<CancellationToken>());
@@ -251,8 +283,14 @@ public sealed class RequestEndpointExtensionsTests
             endpoints => endpoints.MapPostRequest("/shards", (NameBody body) => new CreateShard(body.Name)),
             services => services.AddSingleton(idempotency));
 
-        using var replayed = await app.GetTestClient().PostAsJsonAsync("/shards", new NameBody("Replayed"));
-        using var handled = await app.GetTestClient().PostAsJsonAsync("/shards", new NameBody("New"));
+        using var replayed = await app.GetTestClient().PostAsJsonAsync(
+            "/shards",
+            new NameBody("Replayed"),
+            cancellationToken: TestContext.Current.CancellationToken);
+        using var handled = await app.GetTestClient().PostAsJsonAsync(
+            "/shards",
+            new NameBody("New"),
+            cancellationToken: TestContext.Current.CancellationToken);
 
         replayed.Headers.GetValues(IdempotencyHeaders.Replayed).ShouldBe(["true"]);
         handled.Headers.Contains(IdempotencyHeaders.Replayed).ShouldBeFalse();

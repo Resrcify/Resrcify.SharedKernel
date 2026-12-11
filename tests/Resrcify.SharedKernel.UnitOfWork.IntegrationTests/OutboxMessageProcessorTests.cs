@@ -37,7 +37,7 @@ public sealed class OutboxMessageProcessorTests(PostgresFixture pg)
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 10, 5, 12, 0, 0, TimeSpan.Zero));
     private ServiceProvider _services = default!;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         var connectionString = pg.CreateIsolatedConnectionString();
         var services = new ServiceCollection();
@@ -54,7 +54,7 @@ public sealed class OutboxMessageProcessorTests(PostgresFixture pg)
         await scope.ServiceProvider.GetRequiredService<TestDbContext>().Database.EnsureCreatedAsync();
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         await using (var scope = _services.CreateAsyncScope())
             await scope.ServiceProvider.GetRequiredService<TestDbContext>().Database.EnsureDeletedAsync();
@@ -65,7 +65,7 @@ public sealed class OutboxMessageProcessorTests(PostgresFixture pg)
     public async Task Process_ShouldRecordAFailureAndGoOn_WhenAHandlerTimesOut()
     {
         var timedOut = await SeedAsync(new TestTimeoutEvent(Guid.NewGuid()));
-        await Task.Delay(10);   // processed oldest first: the timeout comes first in the batch
+        await Task.Delay(10, TestContext.Current.CancellationToken);   // processed oldest first: the timeout comes first in the batch
         var next = await SeedAsync(new TestSideEffectEvent(Guid.NewGuid(), Guid.NewGuid(), ShouldThrow: false));
 
         await RunJobAsync();

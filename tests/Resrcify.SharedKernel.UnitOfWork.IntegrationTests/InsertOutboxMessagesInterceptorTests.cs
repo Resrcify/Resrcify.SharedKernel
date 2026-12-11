@@ -44,9 +44,9 @@ public sealed class InsertOutboxMessagesInterceptorTests(PostgresFixture pg)
         var aggregate = new TestAggregate(Guid.NewGuid(), "start");
         aggregate.ChangeName("renamed");
         context.Aggregates.Add(aggregate);
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        (await context.OutboxMessages.AsNoTracking().CountAsync()).ShouldBe(1);
+        (await context.OutboxMessages.AsNoTracking().CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(1);
     }
 
     [Fact]
@@ -57,9 +57,9 @@ public sealed class InsertOutboxMessagesInterceptorTests(PostgresFixture pg)
         var context = scope.ServiceProvider.GetRequiredService<TestDbContext>();
 
         context.Aggregates.Add(new TestAggregate(Guid.NewGuid(), "no-events"));
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        (await context.Aggregates.AsNoTracking().CountAsync()).ShouldBe(1);
+        (await context.Aggregates.AsNoTracking().CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(1);
     }
 
     [Fact]
@@ -76,9 +76,9 @@ public sealed class InsertOutboxMessagesInterceptorTests(PostgresFixture pg)
             aggregate.ChangeName("renamed");
             context.Aggregates.Add(aggregate);
             return Task.FromResult(Result.Success());
-        });
+        }, cancellationToken: TestContext.Current.CancellationToken);
 
-        (await context.OutboxMessages.AsNoTracking().CountAsync()).ShouldBe(1);
+        (await context.OutboxMessages.AsNoTracking().CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(1);
     }
 
     [Theory]
@@ -99,9 +99,10 @@ public sealed class InsertOutboxMessagesInterceptorTests(PostgresFixture pg)
 
         aggregate.GetDomainEvents().Count.ShouldBe(1);
         aggregate.ChangeName("fits");
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        (await context.OutboxMessages.AsNoTracking().CountAsync()).ShouldBe(2);   // the two events, each once
+        (await context.OutboxMessages.AsNoTracking().CountAsync(
+            cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(2);   // the two events, each once
         aggregate.GetDomainEvents().ShouldBeEmpty();
         context.Database.CurrentTransaction.ShouldBeNull();
     }
@@ -134,14 +135,15 @@ public sealed class InsertOutboxMessagesInterceptorTests(PostgresFixture pg)
         context.Aggregates.Add(aggregate);
         failCommit.Arm();
 
-        await unitOfWork.CompleteAsync();
+        await unitOfWork.CompleteAsync(TestContext.Current.CancellationToken);
 
         // The retry used to save nothing (EF had accepted the changes) and report success with nothing committed.
         failCommit.Failed.ShouldBeTrue();
         await using var check = services.CreateAsyncScope();
         var fresh = check.ServiceProvider.GetRequiredService<TestDbContext>();
-        (await fresh.Aggregates.AsNoTracking().SingleAsync()).Name.ShouldBe("renamed");
-        (await fresh.OutboxMessages.AsNoTracking().CountAsync()).ShouldBe(1);
+        (await fresh.Aggregates.AsNoTracking().SingleAsync(
+            cancellationToken: TestContext.Current.CancellationToken)).Name.ShouldBe("renamed");
+        (await fresh.OutboxMessages.AsNoTracking().CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(1);
         aggregate.GetDomainEvents().ShouldBeEmpty();
     }
 
@@ -158,24 +160,25 @@ public sealed class InsertOutboxMessagesInterceptorTests(PostgresFixture pg)
         {
             var seedContext = seed.ServiceProvider.GetRequiredService<TestDbContext>();
             seedContext.Aggregates.Add(new TestAggregate(id, "start"));
-            await seedContext.SaveChangesAsync();
+            await seedContext.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
         await using var scope = services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<TestDbContext>();
-        var aggregate = await context.Aggregates.SingleAsync(a => a.Id == id);
+        var aggregate = await context.Aggregates.SingleAsync(a => a.Id == id, cancellationToken: TestContext.Current.CancellationToken);
         await ExecuteElsewhereAsync(services, "DELETE FROM \"Aggregates\"");
         aggregate.ChangeName("renamed");
 
         // The row is gone (0 rows updated): EF doesn't tell interceptors about this failure.
         await Should.ThrowAsync<DbUpdateConcurrencyException>(() => context.SaveChangesAsync());
         await ExecuteElsewhereAsync(services, $"INSERT INTO \"Aggregates\" (\"Id\", \"Name\") VALUES ('{id}', 'start')");
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         context.Database.CurrentTransaction.ShouldBeNull();
         await using var check = services.CreateAsyncScope();
         var fresh = check.ServiceProvider.GetRequiredService<TestDbContext>();
-        (await fresh.Aggregates.AsNoTracking().SingleAsync()).Name.ShouldBe("renamed");
-        (await fresh.OutboxMessages.AsNoTracking().CountAsync()).ShouldBe(1);
+        (await fresh.Aggregates.AsNoTracking().SingleAsync(
+            cancellationToken: TestContext.Current.CancellationToken)).Name.ShouldBe("renamed");
+        (await fresh.OutboxMessages.AsNoTracking().CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(1);
     }
 
     [Fact]
@@ -187,11 +190,11 @@ public sealed class InsertOutboxMessagesInterceptorTests(PostgresFixture pg)
         {
             var seedContext = seed.ServiceProvider.GetRequiredService<TestDbContext>();
             seedContext.Aggregates.Add(new TestAggregate(takenId, "taken"));
-            await seedContext.SaveChangesAsync();
+            await seedContext.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
         await using var scope = services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<TestDbContext>();
-        await using var transaction = await context.Database.BeginTransactionAsync();
+        await using var transaction = await context.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
         var duplicate = new TestAggregate(takenId, "duplicate");
         duplicate.ChangeName("duplicate-renamed");
         context.Aggregates.Add(duplicate);
@@ -201,12 +204,13 @@ public sealed class InsertOutboxMessagesInterceptorTests(PostgresFixture pg)
         var fixedUp = new TestAggregate(Guid.NewGuid(), "fixed");
         fixedUp.ChangeName("fixed-renamed");
         context.Aggregates.Add(fixedUp);
-        await context.SaveChangesAsync();
-        await transaction.CommitAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await transaction.CommitAsync(TestContext.Current.CancellationToken);
 
         await using var check = services.CreateAsyncScope();
         var fresh = check.ServiceProvider.GetRequiredService<TestDbContext>();
-        var written = await fresh.OutboxMessages.AsNoTracking().Select(message => message.Content).ToListAsync();
+        var written = await fresh.OutboxMessages.AsNoTracking().Select(message => message.Content).ToListAsync(
+            cancellationToken: TestContext.Current.CancellationToken);
         written.ShouldHaveSingleItem().ShouldContain("fixed-renamed");
     }
 
@@ -222,13 +226,13 @@ public sealed class InsertOutboxMessagesInterceptorTests(PostgresFixture pg)
             aggregate.ChangeName(name);
         context.Aggregates.Add(aggregate);
 
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var inOutboxOrder = await context.OutboxMessages
             .AsNoTracking()
             .OrderBy(message => message.OccurredOnUtc)
             .Select(message => message.Content)
-            .ToListAsync();
+            .ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
         inOutboxOrder
             .Select(content => ((TestNameChangedEvent)Serializer.Deserialize(content)!).NewName)
             .ShouldBe(raised);

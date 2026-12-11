@@ -34,7 +34,7 @@ public sealed class ApiVersioningServiceCollectionExtensionsTests
         await using var app = await StartAsync(versionReader: null);
         using var client = app.GetTestClient();
 
-        using var response = await client.GetAsync(new Uri("/ping", UriKind.Relative));
+        using var response = await client.GetAsync(new Uri("/ping", UriKind.Relative), TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         response.Headers.GetValues("api-supported-versions").ShouldHaveSingleItem().ShouldBe("1.0");
@@ -46,7 +46,9 @@ public sealed class ApiVersioningServiceCollectionExtensionsTests
         await using var app = await StartAsync(versionReader: null);
         using var client = app.GetTestClient();
 
-        using var byQuery = await client.GetAsync(new Uri("/ping?api-version=2.0", UriKind.Relative));
+        using var byQuery = await client.GetAsync(
+            new Uri("/ping?api-version=2.0", UriKind.Relative),
+            TestContext.Current.CancellationToken);
         using var byMediaType = await SendWithMediaTypeVersionAsync(client, "2.0");
 
         byQuery.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
@@ -59,7 +61,9 @@ public sealed class ApiVersioningServiceCollectionExtensionsTests
         await using var app = await StartAsync(new MediaTypeApiVersionReader("api-version"));
         using var client = app.GetTestClient();
 
-        using var byQuery = await client.GetAsync(new Uri("/ping?api-version=2.0", UriKind.Relative));
+        using var byQuery = await client.GetAsync(
+            new Uri("/ping?api-version=2.0", UriKind.Relative),
+            TestContext.Current.CancellationToken);
         using var byMediaType = await SendWithMediaTypeVersionAsync(client, "2.0");
         using var versionOne = await SendWithMediaTypeVersionAsync(client, "1.0");
 
@@ -81,7 +85,7 @@ public sealed class ApiVersioningServiceCollectionExtensionsTests
             }));
         using var client = app.GetTestClient();
 
-        var document = await client.GetStringAsync(new Uri("/openapi/v1.json", UriKind.Relative));
+        var document = await client.GetStringAsync(new Uri("/openapi/v1.json", UriKind.Relative), TestContext.Current.CancellationToken);
 
         document.ShouldContain("\"/ping\"");
         document.ShouldContain("\"title\": \"Configured\"");
@@ -93,7 +97,9 @@ public sealed class ApiVersioningServiceCollectionExtensionsTests
         await using var app = await StartAsync(versionReader: null);
         using var client = app.GetTestClient();
 
-        using var document = JsonDocument.Parse(await client.GetStringAsync(new Uri("/openapi/v1.json", UriKind.Relative)));
+        using var document = JsonDocument.Parse(await client.GetStringAsync(
+            new Uri("/openapi/v1.json", UriKind.Relative),
+            TestContext.Current.CancellationToken));
 
         var info = document.RootElement.GetProperty("info");
         info.GetProperty("version").GetString().ShouldBe("1.0");
@@ -111,7 +117,7 @@ public sealed class ApiVersioningServiceCollectionExtensionsTests
         await using var app = await StartAsync(versionReader: null);
         using var client = app.GetTestClient();
 
-        using var response = await client.GetAsync(new Uri("/openapi/v2.json", UriKind.Relative));
+        using var response = await client.GetAsync(new Uri("/openapi/v2.json", UriKind.Relative), TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }

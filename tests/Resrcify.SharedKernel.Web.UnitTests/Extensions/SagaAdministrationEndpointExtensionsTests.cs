@@ -39,7 +39,7 @@ public sealed class SagaAdministrationEndpointExtensionsTests : IAsyncLifetime
 
     private WebApplication _app = default!;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -54,16 +54,18 @@ public sealed class SagaAdministrationEndpointExtensionsTests : IAsyncLifetime
         await _app.StartAsync();
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
         => await _app.DisposeAsync();
 
     [Fact]
     public async Task TheEndpoints_ShouldRequireAnAuthenticatedCaller()
     {
-        using var response = await _app.GetTestClient().GetAsync(new Uri("/admin/sagas", UriKind.Relative));
+        using var response = await _app.GetTestClient().GetAsync(
+            new Uri("/admin/sagas", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        await _sagas.DidNotReceiveWithAnyArgs().ListAsync(default!);
+        await _sagas.DidNotReceiveWithAnyArgs().ListAsync(default!, CancellationToken.None);
     }
 
     [Fact]
@@ -87,7 +89,8 @@ public sealed class SagaAdministrationEndpointExtensionsTests : IAsyncLifetime
             .Returns([Running]);
 
         var listed = await Admin().GetFromJsonAsync<SagaSummary[]>(
-            new Uri("/admin/sagas?saga=event-sync&state=Syncing&idleMinutes=30&includeFinished=true&take=20", UriKind.Relative));
+            new Uri("/admin/sagas?saga=event-sync&state=Syncing&idleMinutes=30&includeFinished=true&take=20", UriKind.Relative),
+            cancellationToken: TestContext.Current.CancellationToken);
 
         listed.ShouldNotBeNull().ShouldHaveSingleItem().ShouldBe(Running);
     }
@@ -99,10 +102,12 @@ public sealed class SagaAdministrationEndpointExtensionsTests : IAsyncLifetime
     [InlineData("idleMinutes=525601")]
     public async Task List_ShouldAnswer400_ForATakeOrIdleOutOfRange(string query)
     {
-        using var response = await Admin().GetAsync(new Uri($"/admin/sagas?{query}", UriKind.Relative));
+        using var response = await Admin().GetAsync(
+            new Uri($"/admin/sagas?{query}", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        await _sagas.DidNotReceiveWithAnyArgs().ListAsync(default!);
+        await _sagas.DidNotReceiveWithAnyArgs().ListAsync(default!, CancellationToken.None);
     }
 
     [Fact]
@@ -114,8 +119,12 @@ public sealed class SagaAdministrationEndpointExtensionsTests : IAsyncLifetime
         _sagas.GetAsync(Arg.Is<Guid>(id => id != SagaId), Arg.Any<CancellationToken>())
             .Returns(Result.Failure<SagaDetails>(Error.NotFound("Saga.NotFound", "No saga has the id.")));
 
-        var found = await Admin().GetFromJsonAsync<JsonElement>(new Uri($"/admin/sagas/{SagaId}", UriKind.Relative));
-        using var unknown = await Admin().GetAsync(new Uri($"/admin/sagas/{Guid.NewGuid()}", UriKind.Relative));
+        var found = await Admin().GetFromJsonAsync<JsonElement>(
+            new Uri($"/admin/sagas/{SagaId}", UriKind.Relative),
+            cancellationToken: TestContext.Current.CancellationToken);
+        using var unknown = await Admin().GetAsync(
+            new Uri($"/admin/sagas/{Guid.NewGuid()}", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         found.GetProperty("data").GetProperty("eventId").GetString().ShouldBe("7b0f4e2a-91c3-4d5e-8a6b-2c1d3e4f5a6b");
         unknown.StatusCode.ShouldBe(HttpStatusCode.NotFound);
@@ -129,11 +138,17 @@ public sealed class SagaAdministrationEndpointExtensionsTests : IAsyncLifetime
         _sagas.ResumeAsync(SagaId, "fixed", Arg.Any<CancellationToken>())
             .Returns(Result.Failure<SagaSummary>(Error.Conflict("Saga.TimeoutsGone", "Too late.")));
 
-        using var stop = await Admin().PostAsJsonAsync(new Uri($"/admin/sagas/{SagaId}/stop", UriKind.Relative), new SagaAction("stuck"));
-        using var resume = await Admin().PostAsJsonAsync(new Uri($"/admin/sagas/{SagaId}/resume", UriKind.Relative), new SagaAction("fixed"));
+        using var stop = await Admin().PostAsJsonAsync(
+            new Uri($"/admin/sagas/{SagaId}/stop", UriKind.Relative),
+            new SagaAction("stuck"),
+            cancellationToken: TestContext.Current.CancellationToken);
+        using var resume = await Admin().PostAsJsonAsync(
+            new Uri($"/admin/sagas/{SagaId}/resume", UriKind.Relative),
+            new SagaAction("fixed"),
+            cancellationToken: TestContext.Current.CancellationToken);
 
         stop.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await stop.Content.ReadFromJsonAsync<SagaSummary>()).ShouldBe(stopped);
+        (await stop.Content.ReadFromJsonAsync<SagaSummary>(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(stopped);
         resume.StatusCode.ShouldBe(HttpStatusCode.Conflict);
     }
 
@@ -154,9 +169,11 @@ public sealed class SagaAdministrationEndpointExtensionsTests : IAsyncLifetime
         await using var app = builder.Build();
         app.UseAuthorization();
         app.MapSagaAdministration().AllowAnonymous();
-        await app.StartAsync();
+        await app.StartAsync(TestContext.Current.CancellationToken);
 
-        using var response = await app.GetTestClient().GetAsync(new Uri("/admin/sagas", UriKind.Relative));
+        using var response = await app.GetTestClient().GetAsync(
+            new Uri("/admin/sagas", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }

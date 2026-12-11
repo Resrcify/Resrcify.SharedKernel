@@ -31,7 +31,7 @@ public sealed class ServiceHostFixtureDependenciesTests(
 
         using var client = fixture.CreateClient();
 
-        (await client.GetStringAsync(new Uri("/database", UriKind.Relative)))
+        (await client.GetStringAsync(new Uri("/database", UriKind.Relative), TestContext.Current.CancellationToken))
             .ShouldBe(DependencyServiceHostFixture.DependencyDatabase);
         fixture.Services.GetRequiredService<RegistrationSettings>().Values["Database:Port"]
             .ShouldBe(fixture.Dependency.Port);
@@ -41,7 +41,8 @@ public sealed class ServiceHostFixtureDependenciesTests(
     public async Task StartDependenciesAsync_ShouldStartTheContainerOnTheFixturesNetwork()
     {
         var resolved = await fixture.Dependency.Container.ExecAsync(
-            ["getent", "hosts", DependencyServiceHostFixture.DependencyAlias]);
+            ["getent", "hosts", DependencyServiceHostFixture.DependencyAlias],
+            TestContext.Current.CancellationToken);
 
         resolved.ExitCode.ShouldBe(0);
     }
@@ -63,7 +64,7 @@ public sealed class ServiceHostFixtureDependenciesTests(
         var container = recording.DependencyId.ShouldNotBeNull();
         var network = recording.NetworkName.ShouldNotBeNull();
         using (var client = recording.CreateClient())
-            (await client.GetStringAsync(new Uri("/greeting", UriKind.Relative))).ShouldNotBeEmpty();
+            (await client.GetStringAsync(new Uri("/greeting", UriKind.Relative), TestContext.Current.CancellationToken)).ShouldNotBeEmpty();
 
         await lifetime.DisposeAsync();
 
@@ -78,7 +79,7 @@ public sealed class ServiceHostFixtureDependenciesTests(
         await using var recording = new RecordingServiceHostFixture(RecordingServiceHostFixture.Failure.StartDependencies);
         IAsyncLifetime lifetime = recording;
 
-        var thrown = await Should.ThrowAsync<InvalidOperationException>(lifetime.InitializeAsync);
+        var thrown = await Should.ThrowAsync<InvalidOperationException>(async () => await lifetime.InitializeAsync());
 
         thrown.Message.ShouldBe(RecordingServiceHostFixture.HookFailure);
         recording.HostStartedRuns.ShouldBe(0);
@@ -87,7 +88,7 @@ public sealed class ServiceHostFixtureDependenciesTests(
         (await DockerResources.NetworkExistsAsync(recording.NetworkName.ShouldNotBeNull())).ShouldBeFalse();
 
         // xUnit still disposes a fixture whose start failed: nothing is left to do, and nothing is done twice.
-        await Should.NotThrowAsync(lifetime.DisposeAsync);
+        await Should.NotThrowAsync(async () => await lifetime.DisposeAsync());
         recording.Stopped.ShouldBe(["last, container up", "first, container gone"]);
     }
 }

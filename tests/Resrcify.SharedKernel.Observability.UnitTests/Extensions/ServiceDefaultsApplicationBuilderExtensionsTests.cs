@@ -42,12 +42,14 @@ public sealed class ServiceDefaultsApplicationBuilderExtensionsTests
         // the handler, its line would see the exception and carry the stack, and the handler would only log a Debug line.
         await using var host = await DefaultsHost.StartAsync();
 
-        using var response = await host.Client.GetAsync(new Uri("/middleware-throws", UriKind.Relative));
+        using var response = await host.Client.GetAsync(
+            new Uri("/middleware-throws", UriKind.Relative),
+            TestContext.Current.CancellationToken);
         var line = await host.WaitForRequestAsync("/middleware-throws");
 
         response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
         response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
-        (await response.Content.ReadAsStringAsync()).ShouldContain(ErrorCodes.Request.Unhandled);
+        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain(ErrorCodes.Request.Unhandled);
         line.Level.ShouldBe(LogEventLevel.Error);
         ScalarOf(line, "StatusCode").ShouldBe(StatusCodes.Status500InternalServerError);
         line.Exception.ShouldBeNull();
@@ -62,7 +64,7 @@ public sealed class ServiceDefaultsApplicationBuilderExtensionsTests
         // The exception handler is on the whole pipeline, not only on the requests the request logging logs.
         await using var host = await DefaultsHost.StartAsync();
 
-        using var response = await host.Client.GetAsync(new Uri("/health/throws", UriKind.Relative));
+        using var response = await host.Client.GetAsync(new Uri("/health/throws", UriKind.Relative), TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
         response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
@@ -77,7 +79,7 @@ public sealed class ServiceDefaultsApplicationBuilderExtensionsTests
         await using var host = await DefaultsHost.StartAsync(app => app.UseServiceDefaults(logging =>
             logging.GetLevel = (_, _, _) => LogEventLevel.Warning));
 
-        using var response = await host.Client.GetAsync(new Uri("/players", UriKind.Relative));
+        using var response = await host.Client.GetAsync(new Uri("/players", UriKind.Relative), TestContext.Current.CancellationToken);
         var line = await host.WaitForRequestAsync("/players");
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -147,7 +149,7 @@ public sealed class ServiceDefaultsApplicationBuilderExtensionsTests
             app.UseServiceDefaults();
         });
 
-        using var response = await host.Client.GetAsync(new Uri("/throws", UriKind.Relative));
+        using var response = await host.Client.GetAsync(new Uri("/throws", UriKind.Relative), TestContext.Current.CancellationToken);
         var line = await host.WaitForRequestAsync("/throws");
 
         response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);

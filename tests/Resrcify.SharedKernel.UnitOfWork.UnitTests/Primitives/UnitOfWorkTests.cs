@@ -23,10 +23,10 @@ public class UnitOfWorkTests : DbSetupBase
         DbContext.Persons.Add(person);
 
         // Act
-        await UnitOfWork.CompleteAsync();
+        await UnitOfWork.CompleteAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        var fetchedPerson = await DbContext.Persons.SingleOrDefaultAsync();
+        var fetchedPerson = await DbContext.Persons.SingleOrDefaultAsync(cancellationToken: TestContext.Current.CancellationToken);
         fetchedPerson!.ShouldNotBeNull();
         fetchedPerson.Name.ShouldBe("John Doe");
     }
@@ -35,17 +35,17 @@ public class UnitOfWorkTests : DbSetupBase
     public async Task CommitTransactionAsync_ShouldPersistChanges()
     {
         // Arrange
-        await DbContext.Database.BeginTransactionAsync();
+        await DbContext.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
         var person = new Person(SocialSecurityNumber.Create(987654321), "Jane Doe");
         DbContext.Persons.Add(person);
 
         // Act
-        await UnitOfWork.CompleteAsync();
-        await UnitOfWork.CommitTransactionAsync();
+        await UnitOfWork.CompleteAsync(TestContext.Current.CancellationToken);
+        await UnitOfWork.CommitTransactionAsync(TestContext.Current.CancellationToken);
 
 
         // Assert
-        var fetchedPerson = await DbContext.Persons.SingleOrDefaultAsync();
+        var fetchedPerson = await DbContext.Persons.SingleOrDefaultAsync(cancellationToken: TestContext.Current.CancellationToken);
         fetchedPerson.ShouldNotBeNull();
         fetchedPerson.Name.ShouldBe("Jane Doe");
     }
@@ -54,16 +54,16 @@ public class UnitOfWorkTests : DbSetupBase
     public async Task RollbackTransactionAsync_ShouldNotPersistChanges()
     {
         // Arrange
-        await DbContext.Database.BeginTransactionAsync();
+        await DbContext.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
         var person = new Person(SocialSecurityNumber.Create(112233445), "Alice");
         DbContext.Persons.Add(person);
 
         // Act
-        await UnitOfWork.CompleteAsync();
-        await UnitOfWork.RollbackTransactionAsync();
+        await UnitOfWork.CompleteAsync(TestContext.Current.CancellationToken);
+        await UnitOfWork.RollbackTransactionAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        var fetchedPerson = await DbContext.Persons.SingleOrDefaultAsync();
+        var fetchedPerson = await DbContext.Persons.SingleOrDefaultAsync(cancellationToken: TestContext.Current.CancellationToken);
         fetchedPerson.ShouldBeNull();
     }
 
@@ -76,11 +76,11 @@ public class UnitOfWorkTests : DbSetupBase
             DbContext.Persons.Add(
                 new Person(SocialSecurityNumber.Create(200000001), "Committed"));
             return Task.CompletedTask;
-        });
+        }, cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
         DbContext.ChangeTracker.Clear();
-        var fetchedPerson = await DbContext.Persons.SingleOrDefaultAsync();
+        var fetchedPerson = await DbContext.Persons.SingleOrDefaultAsync(cancellationToken: TestContext.Current.CancellationToken);
         fetchedPerson.ShouldNotBeNull();
         fetchedPerson.Name.ShouldBe("Committed");
         DbContext.Database.CurrentTransaction.ShouldBeNull();
@@ -101,7 +101,7 @@ public class UnitOfWorkTests : DbSetupBase
         await Should.ThrowAsync<InvalidOperationException>(act);
 
         DbContext.ChangeTracker.Clear();
-        var fetchedPerson = await DbContext.Persons.SingleOrDefaultAsync();
+        var fetchedPerson = await DbContext.Persons.SingleOrDefaultAsync(cancellationToken: TestContext.Current.CancellationToken);
         fetchedPerson.ShouldBeNull();
         DbContext.Database.CurrentTransaction.ShouldBeNull();
     }
@@ -116,17 +116,17 @@ public class UnitOfWorkTests : DbSetupBase
             DbContext.Persons.Add(
                 new Person(SocialSecurityNumber.Create(200000003), "First"));
             return Task.CompletedTask;
-        });
+        }, cancellationToken: TestContext.Current.CancellationToken);
         await UnitOfWork.ExecuteInTransactionAsync(_ =>
         {
             DbContext.Persons.Add(
                 new Person(SocialSecurityNumber.Create(200000004), "Second"));
             return Task.CompletedTask;
-        });
+        }, cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
         DbContext.ChangeTracker.Clear();
-        var count = await DbContext.Persons.CountAsync();
+        var count = await DbContext.Persons.CountAsync(cancellationToken: TestContext.Current.CancellationToken);
         count.ShouldBe(2);
         DbContext.Database.CurrentTransaction.ShouldBeNull();
     }
@@ -140,12 +140,12 @@ public class UnitOfWorkTests : DbSetupBase
             DbContext.Persons.Add(
                 new Person(SocialSecurityNumber.Create(200000005), "Committed"));
             return Task.FromResult(Result.Success());
-        });
+        }, cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
         DbContext.ChangeTracker.Clear();
-        (await DbContext.Persons.SingleOrDefaultAsync()).ShouldNotBeNull();
+        (await DbContext.Persons.SingleOrDefaultAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldNotBeNull();
         DbContext.Database.CurrentTransaction.ShouldBeNull();
     }
 
@@ -158,12 +158,12 @@ public class UnitOfWorkTests : DbSetupBase
             DbContext.Persons.Add(
                 new Person(SocialSecurityNumber.Create(200000006), "RolledBack"));
             return Task.FromResult(Result.Failure(Error.NullValue));
-        });
+        }, cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert — failure result is returned and its work is rolled back.
         result.IsFailure.ShouldBeTrue();
         DbContext.ChangeTracker.Clear();
-        (await DbContext.Persons.SingleOrDefaultAsync()).ShouldBeNull();
+        (await DbContext.Persons.SingleOrDefaultAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBeNull();
         DbContext.Database.CurrentTransaction.ShouldBeNull();
     }
 }

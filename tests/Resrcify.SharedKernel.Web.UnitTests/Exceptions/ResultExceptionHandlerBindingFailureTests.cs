@@ -46,7 +46,7 @@ public sealed class ResultExceptionHandlerBindingFailureTests
         await using var app = await StartAsync(logs, environment);
         using var client = app.GetTestClient();
 
-        using var response = await client.GetAsync(new Uri("/search", UriKind.Relative));
+        using var response = await client.GetAsync(new Uri("/search", UriKind.Relative), TestContext.Current.CancellationToken);
 
         var error = await SingleValidationErrorAsync(response, HttpStatusCode.BadRequest);
         error.Code.ShouldBe("page");
@@ -63,7 +63,7 @@ public sealed class ResultExceptionHandlerBindingFailureTests
         await using var app = await StartAsync(logs, environment);
         using var client = app.GetTestClient();
 
-        using var response = await client.GetAsync(new Uri($"/shards/{BadGuid}", UriKind.Relative));
+        using var response = await client.GetAsync(new Uri($"/shards/{BadGuid}", UriKind.Relative), TestContext.Current.CancellationToken);
 
         var error = await SingleValidationErrorAsync(response, HttpStatusCode.BadRequest);
         error.Code.ShouldBe("id");
@@ -83,7 +83,7 @@ public sealed class ResultExceptionHandlerBindingFailureTests
         using var client = app.GetTestClient();
         using var body = new StringContent("{ \"name\": ", Encoding.UTF8, "application/json");
 
-        using var response = await client.PostAsync(new Uri("/shards", UriKind.Relative), body);
+        using var response = await client.PostAsync(new Uri("/shards", UriKind.Relative), body, TestContext.Current.CancellationToken);
 
         var error = await SingleValidationErrorAsync(response, HttpStatusCode.BadRequest);
         error.Code.ShouldBe("request");
@@ -102,7 +102,7 @@ public sealed class ResultExceptionHandlerBindingFailureTests
         await using var app = await StartAsync(logs, environment);
         using var client = app.GetTestClient();
 
-        using var response = await client.GetAsync(new Uri("/too-large", UriKind.Relative));
+        using var response = await client.GetAsync(new Uri("/too-large", UriKind.Relative), TestContext.Current.CancellationToken);
 
         var error = await SingleValidationErrorAsync(response, HttpStatusCode.RequestEntityTooLarge);
         error.Code.ShouldBe(ErrorCodes.Request.Binding);
@@ -134,10 +134,10 @@ public sealed class ResultExceptionHandlerBindingFailureTests
             options => options.ProblemDetailsForBindingFailures = false);
         using var client = app.GetTestClient();
 
-        using var response = await client.GetAsync(new Uri("/search", UriKind.Relative));
+        using var response = await client.GetAsync(new Uri("/search", UriKind.Relative), TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await response.Content.ReadAsStringAsync()).ShouldBeEmpty();
+        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldBeEmpty();
     }
 
     [Fact]
@@ -147,10 +147,10 @@ public sealed class ResultExceptionHandlerBindingFailureTests
         await using var app = await StartAsync(logs, Microsoft.Extensions.Hosting.Environments.Production);
         using var client = app.GetTestClient();
 
-        using var response = await client.GetAsync(new Uri("/search?page=2", UriKind.Relative));
+        using var response = await client.GetAsync(new Uri("/search?page=2", UriKind.Relative), TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await response.Content.ReadAsStringAsync()).ShouldBe("page 2");
+        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldBe("page 2");
     }
 
     private static async Task<Error> SingleValidationErrorAsync(

@@ -29,7 +29,7 @@ public sealed class ServiceCorsServiceCollectionExtensionsTests
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri("/ping", UriKind.Relative));
         request.Headers.Add("Origin", "https://front-end.example");
 
-        using var response = await client.SendAsync(request);
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         response.Headers.GetValues("Access-Control-Allow-Origin").ShouldHaveSingleItem().ShouldBe("*");
@@ -46,7 +46,7 @@ public sealed class ServiceCorsServiceCollectionExtensionsTests
         request.Headers.Add("Access-Control-Request-Method", "DELETE");
         request.Headers.Add("Access-Control-Request-Headers", "x-custom");
 
-        using var response = await client.SendAsync(request);
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         response.Headers.GetValues("Access-Control-Allow-Methods").ShouldHaveSingleItem().ShouldBe("DELETE");

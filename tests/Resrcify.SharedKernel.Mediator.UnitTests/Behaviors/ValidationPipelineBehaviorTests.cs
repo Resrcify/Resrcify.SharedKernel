@@ -35,7 +35,7 @@ public class ValidationPipelineBehaviorTests
         var request = new MockResultRequest();
         var expectedResponse = Result.Failure(Error.NullValue);
         var next = Substitute.For<RequestHandlerDelegate<Result>>();
-        next.Invoke().Returns(Task.FromResult(expectedResponse));
+        next.Invoke(CancellationToken.None).Returns(Task.FromResult(expectedResponse));
 
         // Act
         var actualResponse = await behavior.Handle(request, next, CancellationToken.None);
@@ -43,7 +43,7 @@ public class ValidationPipelineBehaviorTests
         // Assert
         await next
             .Received(1)
-            .Invoke();
+            .Invoke(CancellationToken.None);
 
         actualResponse
             .ShouldBeEquivalentTo(expectedResponse);
@@ -57,7 +57,7 @@ public class ValidationPipelineBehaviorTests
         var request = new MockResultPrimitiveRequest();
         var expectedResponse = Result.Failure<int>(Error.NullValue);
         var next = Substitute.For<RequestHandlerDelegate<Result<int>>>();
-        next.Invoke().Returns(Task.FromResult(expectedResponse));
+        next.Invoke(CancellationToken.None).Returns(Task.FromResult(expectedResponse));
 
         // Act
         var actualResponse = await behavior.Handle(request, next, CancellationToken.None);
@@ -65,7 +65,7 @@ public class ValidationPipelineBehaviorTests
         // Assert
         await next
             .Received(1)
-            .Invoke();
+            .Invoke(CancellationToken.None);
 
         actualResponse
             .ShouldBeEquivalentTo(expectedResponse);
@@ -79,7 +79,7 @@ public class ValidationPipelineBehaviorTests
         var request = new MockResultReferenceRequest();
         var expectedResponse = Result.Failure<Response>(Error.NullValue);
         var next = Substitute.For<RequestHandlerDelegate<Result<Response>>>();
-        next.Invoke().Returns(Task.FromResult(expectedResponse));
+        next.Invoke(CancellationToken.None).Returns(Task.FromResult(expectedResponse));
 
         // Act
         var actualResponse = await behavior.Handle(request, next, CancellationToken.None);
@@ -87,7 +87,7 @@ public class ValidationPipelineBehaviorTests
         // Assert
         await next
             .Received(1)
-            .Invoke();
+            .Invoke(CancellationToken.None);
 
         actualResponse
             .ShouldBeEquivalentTo(expectedResponse);
@@ -349,7 +349,7 @@ public class ValidationPipelineBehaviorTests
         var request = new MockResultRequest();
         var expectedResponse = Result.Success();
         var next = Substitute.For<RequestHandlerDelegate<Result>>();
-        next.Invoke().Returns(Task.FromResult(expectedResponse));
+        next.Invoke(CancellationToken.None).Returns(Task.FromResult(expectedResponse));
 
         // Act
         var actualResponse = await behavior.Handle(request, next, CancellationToken.None);
@@ -357,7 +357,7 @@ public class ValidationPipelineBehaviorTests
         // Assert
         await next
             .Received(1)
-            .Invoke();
+            .Invoke(CancellationToken.None);
 
         actualResponse
             .ShouldBeEquivalentTo(expectedResponse);
@@ -375,7 +375,7 @@ public class ValidationPipelineBehaviorTests
         var request = new MockResultPrimitiveRequest();
         var expectedResponse = Result.Success(10);
         var next = Substitute.For<RequestHandlerDelegate<Result<int>>>();
-        next.Invoke().Returns(Task.FromResult(expectedResponse));
+        next.Invoke(CancellationToken.None).Returns(Task.FromResult(expectedResponse));
 
         // Act
         var actualResponse = await behavior.Handle(request, next, CancellationToken.None);
@@ -383,7 +383,7 @@ public class ValidationPipelineBehaviorTests
         // Assert
         await next
             .Received(1)
-            .Invoke();
+            .Invoke(CancellationToken.None);
 
         actualResponse
             .ShouldBeEquivalentTo(expectedResponse);
@@ -400,7 +400,7 @@ public class ValidationPipelineBehaviorTests
         var request = new MockResultReferenceRequest();
         var expectedResponse = Result.Success(new Response("Test"));
         var next = Substitute.For<RequestHandlerDelegate<Result<Response>>>();
-        next.Invoke().Returns(Task.FromResult(expectedResponse));
+        next.Invoke(CancellationToken.None).Returns(Task.FromResult(expectedResponse));
 
         // Act
         var actualResponse = await behavior.Handle(request, next, CancellationToken.None);
@@ -408,7 +408,7 @@ public class ValidationPipelineBehaviorTests
         // Assert
         await next
             .Received(1)
-            .Invoke();
+            .Invoke(CancellationToken.None);
 
         actualResponse
             .ShouldBeEquivalentTo(expectedResponse);

@@ -32,7 +32,9 @@ public sealed class EventForwardersTests
         using (subscriber)
         using (publisher)
         {
-            await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(new RankMoved("Han"));
+            await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(
+                new RankMoved("Han"),
+                TestContext.Current.CancellationToken);
 
             await InMemoryServices.WaitUntilAsync(() => !log.Notified.IsEmpty);
             log.Notified.ShouldBe(["Han"]);
@@ -46,7 +48,9 @@ public sealed class EventForwardersTests
         using (subscriber)
         using (publisher)
         {
-            await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(new RankMoved("Leia"));
+            await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(
+                new RankMoved("Leia"),
+                TestContext.Current.CancellationToken);
 
             await InMemoryServices.WaitUntilAsync(() => !log.Commanded.IsEmpty);
             log.Commanded.ShouldBe(["Leia"]);
@@ -61,10 +65,12 @@ public sealed class EventForwardersTests
         using (subscriber)
         using (publisher)
         {
-            await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(new RankMoved(SyncRankCommandHandler.UnknownPlayer));
+            await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(
+                new RankMoved(SyncRankCommandHandler.UnknownPlayer),
+                TestContext.Current.CancellationToken);
 
             await InMemoryServices.WaitUntilAsync(() => metrics.Count("messagebus.events.handled event=RankMoved outcome=rejected") == 1);
-            await Task.Delay(TimeSpan.FromSeconds(1));
+            await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
             log.CommandAttempts.ShouldBe(1);
         }
     }
@@ -76,7 +82,9 @@ public sealed class EventForwardersTests
         using (subscriber)
         using (publisher)
         {
-            await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(new RankMoved("Chewie"));
+            await publisher.Services.GetRequiredService<IEventBus>().PublishAsync(
+                new RankMoved("Chewie"),
+                TestContext.Current.CancellationToken);
 
             await InMemoryServices.WaitUntilAsync(() => !log.Counted.IsEmpty);
             log.Counted.ShouldBe(["Chewie"]);

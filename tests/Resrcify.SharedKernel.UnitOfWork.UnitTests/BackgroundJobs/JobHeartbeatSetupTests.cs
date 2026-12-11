@@ -27,15 +27,15 @@ public sealed class JobHeartbeatSetupTests
             .AddJob<NoopJob>(job => job.WithIdentity(nameof(NoopJob)).StoreDurably()));
         await using var provider = services.BuildServiceProvider();
         var registry = provider.GetRequiredService<JobHeartbeatRegistry>();
-        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler();
-        await scheduler.Start();
+        var scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler(TestContext.Current.CancellationToken);
+        await scheduler.Start(TestContext.Current.CancellationToken);
 
-        await scheduler.TriggerJob(new JobKey(nameof(NoopJob)), data: null);
+        await scheduler.TriggerJob(new JobKey(nameof(NoopJob)), data: null, cancellationToken: TestContext.Current.CancellationToken);
 
         var deadline = TimeProvider.System.GetUtcNow().AddSeconds(10);
         while (registry.LastBeat(new JobKey(nameof(NoopJob))) is null && TimeProvider.System.GetUtcNow() < deadline)
-            await Task.Delay(TimeSpan.FromMilliseconds(20));
-        await scheduler.Shutdown(waitForJobsToComplete: true);
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TestContext.Current.CancellationToken);
+        await scheduler.Shutdown(waitForJobsToComplete: true, cancellationToken: TestContext.Current.CancellationToken);
         registry.LastBeat(new JobKey(nameof(NoopJob))).ShouldNotBeNull();
     }
 
