@@ -137,3 +137,13 @@ Things that have bitten past agents and don't surface in an error message until 
 - The tool re-runs `dotnet build` internally and ignores outer `-p:NoWarn`; pass MSBuild props after `--`: `dotnet ef migrations add <Name> --project ... --startup-project ... -- --property:NoWarn=<rule>`.
 - Scaffolded drop-table migrations **do not preserve data** — hand-edit to backfill before dropping. Don't touch `.Designer.cs` or the model snapshot.
 - Migration files inherit `TreatWarningsAsErrors`: use `Array.Empty<string>()` (CA1825) and keep `using System;`.
+
+## Worktrees
+
+- A worktree never sits in `D:/Projects`, next to a repository or on `C:`.
+- Sandbox (`Resrcify.Swgoh.Sandbox`) and oracle (`Resrcify.SwgohHeadlessEngine`) work: `D:/swgoh-wt/<name>`, its scratch in
+  `D:/swgoh-wt/<name>-scratch`.
+- Every other repository: `D:/titan-wt/<repo>-<topic>` (for example `D:/titan-wt/sentinel-xunit-v3`), its scratch in
+  `D:/titan-wt/<repo>-<topic>-scratch`.
+- The session that finishes a branch (merged, closed or dropped) removes its worktree and scratch: `git status` clean and the
+  work pushed, then `git worktree remove <literal path>` and `git worktree prune`.
