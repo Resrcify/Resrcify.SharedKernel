@@ -1,7 +1,10 @@
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Resrcify.SharedKernel.Web.Authorization;
 using Resrcify.SharedKernel.Web.Extensions;
@@ -34,6 +37,40 @@ public sealed class EndpointPermissionServiceCollectionExtensionsTests
     public void ABlankClaimType_ShouldFailValidation()
         => Should.Throw<OptionsValidationException>(() => OptionsFrom(new() { ["EndpointPermissions:ClaimTypes:0"] = " " }))
             .Message.ShouldContain("EndpointPermissions: a claim type can't be blank.");
+
+    [Theory]
+    [InlineData(null, EndpointPermissionMode.Refuse)]
+    [InlineData("Refuse", EndpointPermissionMode.Refuse)]
+    [InlineData("count", EndpointPermissionMode.Count)]
+    public void TheMode_ShouldBeRefuse_UnlessTheSectionSaysCount(
+        string? configured,
+        EndpointPermissionMode mode)
+        => OptionsFrom(new() { ["EndpointPermissions:Mode"] = configured }).Mode.ShouldBe(mode);
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("1")]
+    [InlineData("3")]
+    [InlineData("Refuse,Count")]
+    public async Task AModeThatIsNeither_ShouldStopTheStart(string configured)
+        => (await Should.ThrowAsync<OptionsValidationException>(() => StartAsync(configured)))
+            .Message.ShouldContain("EndpointPermissions: Mode is Refuse or Count.");
+
+    [Theory]
+    [InlineData("Off")]
+    [InlineData("")]
+    public async Task AModeThatIsNoModeAtAll_ShouldStopTheStart(string configured)
+        => await Should.ThrowAsync<Exception>(() => StartAsync(configured));
+
+    private static async Task StartAsync(string mode)
+    {
+        var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["EndpointPermissions:Mode"] = mode });
+        builder.Services.AddLogging();
+        builder.Services.AddEndpointPermissions(builder.Configuration);
+        using var host = builder.Build();
+        await host.StartAsync(TestContext.Current.CancellationToken);
+    }
 
     private static EndpointPermissionOptions OptionsFrom(Dictionary<string, string?> settings)
     {

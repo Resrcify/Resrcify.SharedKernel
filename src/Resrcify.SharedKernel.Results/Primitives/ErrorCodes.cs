@@ -156,6 +156,25 @@ public static class ErrorCodes
         public const string MissingUserIdClaim = "User.MissingUserIdClaim";
     }
 
+    /// <summary>The codes the Web package refuses a request with (<c>AddEndpointPermissions</c>).</summary>
+    public static class Authorization
+    {
+        /// <summary>The request needs a login and has none: a 401.</summary>
+        public const string NotSignedIn = "Authorization.NotSignedIn";
+
+        /// <summary>The login sent with the request doesn't pass (expired, for another service, not genuine): a 401.</summary>
+        public const string InvalidToken = "Authorization.InvalidToken";
+
+        /// <summary>The caller has none of the permissions the endpoint needs: a 403.</summary>
+        public const string PermissionMissing = "Authorization.PermissionMissing";
+
+        /// <summary>The endpoint doesn't say who may call it, so nobody may: a 403 to a caller who is signed in.</summary>
+        public const string AccessNotStated = "Authorization.AccessNotStated";
+
+        /// <summary>The caller doesn't meet something else the service asks for (a role, a policy of its own): a 403.</summary>
+        public const string NotAllowed = "Authorization.NotAllowed";
+    }
+
     /// <summary>The codes of the Web package's job-run endpoint (<c>MapJobRuns</c>).</summary>
     public static class Jobs
     {

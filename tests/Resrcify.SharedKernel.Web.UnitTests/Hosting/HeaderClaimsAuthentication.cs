@@ -5,6 +5,7 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -16,10 +17,10 @@ namespace Resrcify.SharedKernel.Web.UnitTests.Hosting;
 /// would. A header saying <c>broken</c> is a login that doesn't pass.
 /// </summary>
 internal sealed class HeaderClaimsAuthentication(
-    IOptionsMonitor<AuthenticationSchemeOptions> options,
+    IOptionsMonitor<HeaderClaimsOptions> options,
     ILoggerFactory logger,
     UrlEncoder encoder)
-    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    : AuthenticationHandler<HeaderClaimsOptions>(options, logger, encoder)
 {
     public const string SchemeName = "HeaderClaims";
 
@@ -30,7 +31,7 @@ internal sealed class HeaderClaimsAuthentication(
     public static void AddTo(IServiceCollection services)
         => services
             .AddAuthentication(SchemeName)
-            .AddScheme<AuthenticationSchemeOptions, HeaderClaimsAuthentication>(SchemeName, _ => { });
+            .AddScheme<HeaderClaimsOptions, HeaderClaimsAuthentication>(SchemeName, _ => { });
 
     /// <summary>A GET of <paramref name="path"/> by a caller with <paramref name="claims"/> (<c>null</c>: nobody).</summary>
     public static HttpRequestMessage Get(
@@ -41,6 +42,13 @@ internal sealed class HeaderClaimsAuthentication(
         if (claims is not null)
             request.Headers.Add(Header, claims);
         return request;
+    }
+
+    protected override async Task HandleChallengeAsync(AuthenticationProperties properties)
+    {
+        await base.HandleChallengeAsync(properties);
+        if (Options.ChallengeBody is not null)
+            await Response.WriteAsync(Options.ChallengeBody, Context.RequestAborted);
     }
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
