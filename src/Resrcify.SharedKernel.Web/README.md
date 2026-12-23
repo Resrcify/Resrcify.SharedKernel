@@ -28,6 +28,7 @@
     - [The outbox](#the-outbox)
     - [Calling another service: resilience keyed on ErrorType](#calling-another-service-resilience-keyed-on-errortype)
     - [Signing callers in: AddJwtBearerAuthentication](#signing-callers-in-addjwtbearerauthentication)
+    - [Who may call an endpoint: AddEndpointPermissions](#who-may-call-an-endpoint-addendpointpermissions)
     - [Calling a protected API as the service account](#calling-a-protected-api-as-the-service-account)
     - [API versioning and the OpenAPI documents](#api-versioning-and-the-openapi-documents)
     - [The CORS policy](#the-cors-policy)
@@ -58,13 +59,17 @@
 - `AddResultResilience()`: retries, timeouts and a circuit breaker for an `HttpClient`, retrying what the result
   pattern calls transient.
 - `AddJwtBearerAuthentication(configuration)`: signs callers in by the access tokens of an OpenID Connect sign-in service.
+- `AddEndpointPermissions(configuration)`, `RequirePermission("orders.read")` and `[RequirePermission(...)]`: each
+  endpoint names the permission it needs or is open, one that says neither is refused, and a service with callers that
+  send no login yet can count them first.
+- `GetEndpointAccessAsync()`: who may call each endpoint, for ArchitectureTesting's `ConventionalEndpointAccessTests`.
 - `MapJobRuns<TRequest, TJob>(route, request => request.Job, jobs => jobs.Add<TCommand>(JobType.Name))`: a POST endpoint
   that runs a background job's command now, the job named by the service's own enum.
 - `AddServiceJson()`: the endpoints' JSON every service uses, with a hook for its own converters.
 - `RequestErrors.InvalidParameter(name)` and `HttpResponseMessageExtensions.CreateJsonOptions()`: the binder's error
   for a value that isn't valid, and the options `ToResultAsync` reads with, to build on.
 - `AddServiceAccountTokens(configuration)` + `AddServiceAccountToken()`: calls to another service's protected API as
-  this service's own account in Resrcify.Identity.
+  this service's own account at the sign-in service (OAuth 2.0 client credentials).
 - `IWebAppModule`, `builder.AddModules(...)`, `endpoints.MapModules()`: an app as a list of modules (see
   [Modules](#modules)).
 
@@ -464,8 +469,8 @@ app.MapErrorQueueAdministration()                       // under /admin/error-qu
 | `POST /retry?type=` | moves every message, or every one of the type, back: `{ "retried": n }` |
 
 They answer through `IErrorQueue` (registered by the MessageBus package's `AddMessageBus`; see its README), and require
-an authenticated caller; add the admin policy on the group returned. Messages hold event content: never open these to
-everyone.
+an authenticated caller; add the admin policy, or `RequirePermission(...)`, on the group returned. Messages hold event
+content: never open these to everyone.
 
 ### The outbox
 
@@ -491,8 +496,8 @@ the outbox (`AddOutboxProcessing`, `AddProcessOutboxMessagesJob`, `AddOutboxLane
 UnitOfWork. A retried message starts from its first try, keeps its last error until the next one, and the outbox is
 woken so it is handled at once; a deleted one's event is never handled. Only messages that gave up are tried again or
 deleted. The endpoints are named `Outbox.<context>.<operation>` (`Outbox.AppDbContext.Summary`, ...), require an
-authenticated caller (add the admin policy on the group returned), and messages hold event content: never open these to
-everyone.
+authenticated caller (add the admin policy, or `RequirePermission(...)`, on the group returned), and messages hold event
+content: never open these to everyone.
 
 ### Calling another service: resilience keyed on ErrorType
 
@@ -624,41 +629,195 @@ with a private key and publishes the public ones (Keycloak, Microsoft Entra ID, 
 
 ```csharp
 services.AddJwtBearerAuthentication(configuration);
-services.AddAuthorizationBuilder(); // the service's own policies
+services.AddEndpointPermissions(configuration);      // which permission each endpoint needs: the next section
 ```
 
-The `Jwt` section (`JwtAuthenticationOptions`) is bound and validated at start-up (`Authority` an absolute URI,
-`Issuer` and `Audience` set). JWT bearer becomes the default scheme; its signing keys come from the authority's
-discovery document (JWKS, fetched again when the sign-in service changes its keys), and the issuer, audience, lifetime
-and signature are checked. The authority must be an `https` address unless `RequireHttpsMetadata` is `false`: whoever
-can change the keys on their way can sign in as anybody. The optional `Action<JwtBearerOptions>` runs after, for
-events or claim mapping. `Microsoft.AspNetCore.Authentication.JwtBearer` comes with the package.
+The `Jwt` section (`JwtAuthenticationOptions`) is bound and validated at start-up:
+
+| Key | Default | |
+|---|---|---|
+| `Authority` | required | the sign-in service's address; its discovery document names the signing keys, fetched again when it changes them |
+| `Issuer`, `Audience` | required | what a token must say it is from and for (`iss`, `aud`) |
+| `Algorithms` | every asymmetric one, `RS256` to `ES512` | what a token may be signed with; naming `none` or a shared-secret one (`HS256`) stops the start |
+| `RequireHttpsMetadata` | `true` | whoever can change the keys on their way can sign in as anybody: `false` only over a network you trust |
+| `KeysRetryInterval` | 5 s | how long after a failed fetch of the keys the next one waits |
+
+JWT bearer becomes the default scheme, and the issuer, audience, lifetime, signature and algorithm of each token are
+checked. The optional `Action<JwtBearerOptions>` runs after, for events or claim mapping.
+`Microsoft.AspNetCore.Authentication.JwtBearer` comes with the package.
+
+A sign-in service that is down says nothing about a token. Until its keys were fetched once, a call that needs a login
+and brings one is answered `503` with `Retry-After` and `Authorization.KeysUnavailable` (`ExternalFailure`: worth
+another try), never `401`; the keys are asked for once however many calls wait, and not again before
+`KeysRetryInterval`. The service starts, and answers what needs no login, all the same. Keys fetched once are used on
+while the sign-in service is down. A service that sets `JwtBearerOptions.EventsType` replaces the events this rests on
+and answers `401` there; events set on `JwtBearerOptions.Events` run beside it.
+
+### Who may call an endpoint: AddEndpointPermissions
+
+Each endpoint names the permission it needs, or says it is open. One that says neither is refused to everybody, so a
+forgotten one is a failing call, not a hole:
+
+```csharp
+services.AddEndpointPermissions(configuration);
+
+app.MapGet("/orders/{id}", GetOrder).RequirePermission("orders.read");
+app.MapPost("/orders", PlaceOrder).RequirePermission("orders.write", "shop.manage");   // any one of them
+app.MapGet("/opening-hours", GetOpeningHours).AllowAnonymous();                         // open on purpose
+```
+
+```csharp
+[RequirePermission("orders.read")]
+public sealed class OrdersController : ApiController
+{
+    [HttpDelete("{id}")]
+    [RequirePermission("orders.write")]      // both: orders.read and orders.write
+    public Task<IResult> Cancel(Guid id) => ...
+}
+```
+
+`RequirePermission` on a group holds for each of its endpoints. It is metadata for ASP.NET Core's own authorization, so
+it works beside `RequireAuthorization(...)`, roles and policies (all of them must be met), whatever signed the caller
+in: a token, a cookie, an API key. `PermissionRequirement` goes into a policy of your own, and an
+`AuthorizationHandler<PermissionRequirement>` of your own lets more callers meet it (administrators, say).
+
+**Where the permissions are.** Sign-in services call the claim differently; the `EndpointPermissions` section
+(`EndpointPermissionOptions`) names it. A value listed there replaces the default:
+
+```json
+{ "EndpointPermissions": { "ClaimTypes": [ "permissions" ] } }
+```
+
+| The token says | `ClaimTypes` | |
+|---|---|---|
+| `"scope": "orders.read orders.write"` | the default | the standard's own (RFC 8693, RFC 9068) |
+| `"permissions": ["orders.read", "orders.write"]` | `permissions` | a value each |
+| `"roles": ["orders.read"]`, `"scp": "orders.read"` | `roles`, `scp` | both may be listed |
+| `"rights": "orders.read orders.write"` | `rights`, and `SpaceSeparatedClaimTypes`: `rights` | several in one value: `scope` and `scp` only, unless listed |
+
+Permissions are compared as they are written, case included, and whole: `orders` doesn't include `orders.read`.
+
+**The administration endpoints of these packages** (`MapErrorQueueAdministration()`, `MapOutboxAdministration<TContext>()`,
+`MapSagaAdministration()`) ask for a login only, whoever's it is, and `MapJobRuns(...)` says nothing, so nobody may call
+it until it does. Name a permission on each:
+
+```csharp
+app.MapErrorQueueAdministration().RequirePermission("shop.manage");
+```
+
+**What a caller gets.** The scheme's own answer, with the problem details of a failed result
+(`ToResultAsync` reads the error back):
+
+| | Answer | `WWW-Authenticate` | Error |
+|---|---|---|---|
+| no login | 401 | `Bearer` | `Authorization.NotSignedIn` |
+| a token that doesn't pass | 401 | `Bearer error="invalid_token", ...` | `Authorization.InvalidToken` |
+| signed in, without the permission | 403 | `Bearer error="insufficient_scope"` | `Authorization.PermissionMissing` |
+| an endpoint that says nothing | 401 or 403 | as above | `Authorization.AccessNotStated` on the 403 |
+| a role or a policy not met | 403 | as above | `Authorization.NotAllowed` |
+| the keys were never fetched | 503, `Retry-After` | | `Authorization.KeysUnavailable` |
+
+**What has to say it is open.** `MapHealthEndpoints()` and Observability's `MapServiceMetrics()` do already. Whatever
+else a framework or a package maps needs `AllowAnonymous()`, or it answers 401:
+
+```csharp
+app.MapOpenApi().AllowAnonymous();
+app.MapStaticAssets().AllowAnonymous();
+```
+
+Four things besides endpoints:
+
+- `WebApplication` adds the authorization middleware itself; a host that builds its pipeline by hand (a `Startup`)
+  calls `UseAuthorization()` after `UseRouting()`, or nothing refuses the endpoint that says nothing;
+- a path nobody mapped stays a 404. So does whatever a middleware after `UseAuthorization()` would have answered
+  without an endpoint: put `UseStaticFiles()` before it;
+- `UseCors()` comes before `UseAuthorization()`, or a browser's preflight request is refused;
+- a service with an `IAuthorizationMiddlewareResultHandler` of its own registers it after `AddEndpointPermissions`, and
+  then `Count`, the metric and the problem details below and above are that handler's business.
+
+**Moving a service that has callers without a login.** Refusing is the default. To find the callers that send none
+first, let the service only count:
+
+```json
+{ "EndpointPermissions": { "Mode": "Count" } }
+```
+
+`Count` lets through exactly what this check alone would refuse, logs it and counts it. Whatever the service asks for in
+another way is enforced as ever: a role, a policy, a handler's own no, the service's fallback policy, and
+`RequireAuthorization()`. So an endpoint that wants a login today keeps its `RequireAuthorization()` beside the new
+`RequirePermission(...)` until the service refuses: `Count` would open it otherwise. While the keys were never fetched,
+`Count` lets a call with a token through too (`keys_unavailable`), unless something else asks for a login: then it is
+the 503. The start-up log warns while the mode is `Count`. The mode is read when the service starts, so going over to
+`Refuse` takes a restart; any other value, a number included, stops the start.
+
+**Seeing it.** The meter `Resrcify.SharedKernel.Web.Authorization` (Observability subscribes to it) counts
+`endpoint.authorization.requests`, one for each call of an endpoint that isn't open:
+
+| Tag | Values |
+|---|---|
+| `endpoint` | the methods and the route pattern: `GET /orders/{id}` |
+| `outcome` | `allowed`, `counted` (let through, but `Refuse` would refuse it), `refused` |
+| `reason` | `none`, `not_signed_in`, `invalid_token`, `keys_unavailable`, `permission_missing`, `access_not_stated`, `other_requirement` |
+| `client` | not on `allowed`: the calling client by its checked token (`ClientClaimTypes`: `client_id` or `azp`), `unknown` without one, `other` past the first 100 |
+
+No tag holds anything a caller can make up. A service with 50 endpoints and 10 clients has 50 series for what it allows
+and, while it only counts, at most 50 x 10 for each reason; a client that gets in adds none. The same is logged: the
+first of each endpoint, reason and client as a warning, the same again at Debug. Never the token, a header, or the path
+with its values.
+
+A service is ready for `Refuse` when nothing was `counted` for as long as its rarest caller takes to come back.
+
+**The test that finds a forgotten endpoint.** `app.GetEndpointAccessAsync()` reads who may call each endpoint from the
+app itself; ArchitectureTesting's `ConventionalEndpointAccessTests` fails for one that says nothing, and for an open
+one that isn't on the test's list.
 
 ### Calling a protected API as the service account
 
-A service calls another's protected API as its own account in Resrcify.Identity: a token from Identity's JSON
-`client_credentials` grant (`grant_type`, `principal` = the client id, `credential` = the secret).
+A service calls another's protected API as itself, with a token from the sign-in service: the OAuth 2.0 client
+credentials grant (RFC 6749, section 4.4), which any OAuth 2.0 or OpenID Connect provider speaks.
 
 ```json
-{ "ServiceAccount": { "TokenUrl": "http://identity-service:22000/api/connect/token", "ClientId": "resrcify.discord", "ClientSecret": "…" } }
+{ "ServiceAccount": { "TokenUrl": "https://login.example.com/oauth/token", "ClientId": "shop", "ClientSecret": "…" } }
 ```
 
 ```csharp
 services.AddServiceAccountTokens(configuration)          // the ServiceAccount section (another name as the second argument)
     .AddResultResilience(ConfigureTokenResilience);      // the token request's own client
-services.AddHttpClient("previews", ConfigurePreviewsClient)
-    .AddResultResilience(ConfigurePreviewsResilience)
+services.AddHttpClient("catalogue", ConfigureCatalogueClient)
+    .AddResultResilience(ConfigureCatalogueResilience)
     .AddServiceAccountToken();                           // after the resilience: each attempt carries a token
 ```
 
-The section (`ServiceAccountOptions`) is validated when the host starts: `TokenUrl` an absolute http(s) URI,
-`ClientId` and `ClientSecret` set, `RenewBeforeExpiry` (a minute unless set) not negative. A token is kept until
-`RenewBeforeExpiry` before it expires (its `expires_in`, counted from when it was asked for, on the container's
-`TimeProvider`), asked for once however many calls need it at the same moment, and not kept when the request failed
-(the next call asks again). A 401 from the service called forgets the token, so the next call asks for a new one; the
-call itself is not retried. When Identity gives no token, the call isn't sent: it is answered with a 503 whose problem
-details carry `ServiceAccount.SignInFailed` (`ExternalFailure`), which `ToResultAsync` reads as that error. Neither the
-token nor the secret is logged; a failed request logs a warning with the client id and the error codes.
+The section (`ServiceAccountOptions`) is validated when the host starts; the secret belongs in the environment or a
+secret store:
+
+| Key | Default | |
+|---|---|---|
+| `TokenUrl`, `ClientId`, `ClientSecret` | required | |
+| `RequireHttps` | `true` | the secret and the token travel to and from `TokenUrl`: `false` only over a network you trust |
+| `ClientAuthentication` | `Basic` | the id and the secret in the `Authorization` header (every provider must take it), or `Body`: in the form |
+| `Scope` | | the scopes to ask for, with spaces between them |
+| `Parameters` | | what else the provider wants in the form, e.g. `"audience": "https://catalogue.example.com"` |
+| `RenewAfter` | `0.5` | the part of its lifetime after which a token is renewed, while the calls go on with it |
+| `RenewBeforeExpiry` | one minute | from then a call waits for the new token |
+| `SendWithoutToken` | `false` | whether a call is sent without a login when there is none |
+
+A token is asked for when the first call needs it, once however many calls wait. It is renewed at half of its life
+without holding a call up, so the sign-in service may be down for the other half unnoticed, and used to its end when no
+new one can be had. A token that lives no longer than `RenewBeforeExpiry`, or doesn't say how long it lives, is used
+once. A 401 from the service called has the token renewed for the next call; the call itself is not retried. After a
+renewal that failed, and after one a 401 asked for, half a minute passes before the next: a service that refuses
+everything doesn't make each call ask for a login.
+
+When there is no token, the call isn't sent: it is answered with a 503 whose problem details carry
+`ServiceAccount.SignInFailed` (`ExternalFailure`), which `ToResultAsync` reads as that error, and the next call asks
+again. With `SendWithoutToken` it is sent without one instead, for a service that only counts who sends a login: only
+the first call waits for the sign-in service then, and after a failure the calls go on at once while it is asked again
+every half minute. Turn it off when the service called starts to refuse.
+
+Neither the token nor the secret is logged: a failed request is a warning with the client id, the status and the
+standard's error code. The token request follows no redirect and gives up after ten seconds (a resilience pipeline's
+longer total timeout raises it).
 
 ### API versioning and the OpenAPI documents
 
