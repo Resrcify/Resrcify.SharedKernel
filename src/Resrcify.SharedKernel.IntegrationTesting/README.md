@@ -355,18 +355,18 @@ never fires. A run asked for through `JobRuns` is let go: it still runs.
 
 ```csharp
 protected override void ConfigureTestServices(IServiceCollection services)
-    => services.AddTestAuthentication();   // options => options.PermissionClaimType = "permission", to match the service
+    => services.AddTestAuthentication();   // options => options.PermissionClaimType = "permissions", to match the service
 
 // In a test.
 var admin = host.CreateClient().SignedInAs(new TestUser("admin-1") { Roles = ["Admin"] });
-using var request = new HttpRequestMessage(HttpMethod.Post, "/api/battles/previews");
-request.SignedInAs(new TestUser("user-1") { Permissions = ["sandbox.battlepreview.run"], Claims = [new("scope", "identity")] });
+using var request = new HttpRequestMessage(HttpMethod.Post, "/orders");
+request.SignedInAs(new TestUser("user-1") { Permissions = ["orders.write"], Claims = [new("department", "sales")] });
 ```
 
 The test scheme (`Test`) becomes the default for authenticating, challenging and forbidding, over the service's own:
 the service's endpoints, policies and `GetUserId` run as in production, with no identity provider. A request names its
 user in `X-Test-User` (the `NameIdentifier`, `sub` and `Name` claims); `X-Test-Role`, `X-Test-Permission` (claim type
-`permissions` unless set) and `X-Test-Claim` (`type=value`) add to it, each comma-separated or repeated. Without
+`scope` unless set, where `AddEndpointPermissions` reads them) and `X-Test-Claim` (`type=value`) add to it, each comma-separated or repeated. Without
 `X-Test-User` the request is anonymous, so the endpoint answers 401, and a user without what a policy needs gets 403.
 `TestUser` writes the headers, replacing a user written before.
 

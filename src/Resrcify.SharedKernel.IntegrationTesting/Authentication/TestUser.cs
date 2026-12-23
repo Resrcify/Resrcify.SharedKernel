@@ -16,8 +16,8 @@ namespace Resrcify.SharedKernel.IntegrationTesting.Authentication;
 /// var admin = new TestUser("admin-1") { Roles = ["Admin"] };
 /// var client = host.CreateClient().SignedInAs(admin);
 ///
-/// using var request = new HttpRequestMessage(HttpMethod.Post, "/api/battles/previews")
-///     .SignedInAs(new TestUser("user-1") { Permissions = ["sandbox.battlepreview.run"] });
+/// using var request = new HttpRequestMessage(HttpMethod.Post, "/orders")
+///     .SignedInAs(new TestUser("user-1") { Permissions = ["orders.write"] });
 /// </code>
 /// </example>
 public sealed class TestUser(string id)
@@ -33,7 +33,7 @@ public sealed class TestUser(string id)
     /// <summary>The permissions the user has.</summary>
     public IReadOnlyList<string> Permissions { get; init; } = [];
 
-    /// <summary>Any other claims, each a type and a value (e.g. <c>("scope", "identity")</c>).</summary>
+    /// <summary>Any other claims, each a type and a value (e.g. <c>("department", "sales")</c>).</summary>
     public IReadOnlyList<KeyValuePair<string, string>> Claims { get; init; } = [];
 
     /// <summary>Writes the user into <paramref name="headers"/>, replacing a user written there before.</summary>

@@ -10,6 +10,9 @@ public sealed class TestAuthenticationOptions
     /// <summary>The claim a role is given as (<see cref="ClaimTypes.Role"/> unless set); <c>IsInRole</c> reads it.</summary>
     public string RoleClaimType { get; set; } = ClaimTypes.Role;
 
-    /// <summary>The claim a permission is given as (<c>permissions</c> unless set), as the service's policies read it.</summary>
-    public string PermissionClaimType { get; set; } = "permissions";
+    /// <summary>
+    /// The claim a permission is given as, as the service reads it: <c>scope</c> unless set, where Web's
+    /// <c>AddEndpointPermissions</c> reads permissions unless told otherwise.
+    /// </summary>
+    public string PermissionClaimType { get; set; } = "scope";
 }
