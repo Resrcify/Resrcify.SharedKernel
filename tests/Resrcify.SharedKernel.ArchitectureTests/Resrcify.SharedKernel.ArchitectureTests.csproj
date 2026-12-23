@@ -38,6 +38,7 @@
     <ProjectReference Include="..\Resrcify.SharedKernel.UnitOfWork.Postgres.IntegrationTests\Resrcify.SharedKernel.UnitOfWork.Postgres.IntegrationTests.csproj" />
     <ProjectReference Include="..\Resrcify.SharedKernel.UnitOfWork.Postgres.UnitTests\Resrcify.SharedKernel.UnitOfWork.Postgres.UnitTests.csproj" />
     <ProjectReference Include="..\Resrcify.SharedKernel.UnitOfWork.UnitTests\Resrcify.SharedKernel.UnitOfWork.UnitTests.csproj" />
+    <ProjectReference Include="..\Resrcify.SharedKernel.Web.ComponentTests\Resrcify.SharedKernel.Web.ComponentTests.csproj" />
     <ProjectReference Include="..\Resrcify.SharedKernel.Web.UnitTests\Resrcify.SharedKernel.Web.UnitTests.csproj" />
   </ItemGroup>
 </Project>

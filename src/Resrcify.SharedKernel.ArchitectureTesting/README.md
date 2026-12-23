@@ -15,6 +15,7 @@ architecture-test project and xUnit v3 runs its tests there; no rules to write. 
 | `ConventionalPresentationTests` | Endpoints implement `IEndpoint`, are sealed, expose a single map method and go through the mediator; so do controllers. |
 | `ConventionalModuleTests` | In an app of modules: a module reaches another only through its public surface (`Contracts`), never another module's DbContext, and the app's container holds only its modules' handlers and consumers ([below](#modules-keep-to-their-boundaries)). |
 | `ConventionalTestLayoutTests` | The app's test projects follow the structure of the projects they test: a test lies in the folder of what it tests and carries its name ([below](#test-projects-follow-what-they-test)). |
+| `ConventionalEndpointAccessTests` | Every endpoint of the app names the permission it needs, or is open and on the test's list ([below](#every-endpoint-says-who-may-call-it)). |
 
 The service's layer assemblies are found by name: a test project called `Titan.Shard.ArchitectureTests` uses every
 referenced assembly named `Titan.Shard.<Layer>`. A layer the service doesn't have is skipped.
@@ -222,7 +223,7 @@ A type no listed module owns (shared code, the host's own) isn't checked by the 
 
 ## Test projects follow what they test
 
-`ConventionalTestLayoutTests` (7.1.0) reads the app's test assemblies (`<App>.*`, a name that ends in `Tests`) and the
+`ConventionalTestLayoutTests` reads the app's test assemblies (`<App>.*`, a name that ends in `Tests`) and the
 assemblies they test. Reference each test project from the architecture-test project; one that isn't referenced isn't
 checked. It reads the types only, so a type's folder is its namespace below its project's; a test of a class whose
 namespace isn't its project's (a message contract named as its publisher's) may lie in any folder but the root.
@@ -258,6 +259,41 @@ public sealed class TestLayoutTests : ConventionalTestLayoutTests
     };
 }
 ```
+
+## Every endpoint says who may call it
+
+`ConventionalEndpointAccessTests` reads the endpoints of the app itself, so one a package or the framework maps is
+checked too. The architecture-test project references the host project and Web:
+
+```csharp
+public sealed class EndpointAccessTests : ConventionalEndpointAccessTests
+{
+    protected override IReadOnlyCollection<string> OpenEndpoints { get; } =
+        ["GET /opening-hours", "GET /openapi/{documentName}.json", "GET /health", "GET /health/live", "GET /health/ready"];
+
+    protected override async Task<IReadOnlyList<EndpointAccess>> EndpointsAsync()
+    {
+        await using var app = ShopApp.Build([]);      // what the host's own Program builds, not started
+        return await app.GetEndpointAccessAsync();    // Web
+    }
+}
+```
+
+An app whose `Program` has no such method is read as it runs in the tests, where a `WebApplicationFactory` starts it:
+`factory.Services.GetEndpointAccessAsync()`.
+
+- **`Endpoints_Should_SayWhoMayCallThem`**: each endpoint names a permission (`RequirePermission`), a policy or a role,
+  or is open on purpose (`AllowAnonymous`).
+- **`OpenEndpoints_Should_BeListed`**: an open one is in `OpenEndpoints`, so opening one is a line somebody reviews.
+- **`SignedInEndpoints_Should_BeListed`**: one that wants a login and nothing more is in `SignedInEndpoints`.
+- **`Lists_Should_NameOnlyEndpointsThatAreSo`**: what is no longer open, or gone, leaves the list.
+
+```text
+DELETE /orders/{id} → doesn't say who may call it: RequirePermission(...), or AllowAnonymous() and a place in OpenEndpoints
+```
+
+An endpoint goes by its methods and route pattern (`ANY` when it takes every method), as in the log and the metric of
+Web's `AddEndpointPermissions`. An app without endpoints fails: nothing was checked.
 
 ## Sample project
 

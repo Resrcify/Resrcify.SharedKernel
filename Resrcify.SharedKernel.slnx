@@ -45,6 +45,7 @@
     <Project Path="tests/Resrcify.SharedKernel.UnitOfWork.UnitTests/Resrcify.SharedKernel.UnitOfWork.UnitTests.csproj" />
     <Project Path="tests/Resrcify.SharedKernel.UnitOfWork.Postgres.IntegrationTests/Resrcify.SharedKernel.UnitOfWork.Postgres.IntegrationTests.csproj" />
     <Project Path="tests/Resrcify.SharedKernel.UnitOfWork.Postgres.UnitTests/Resrcify.SharedKernel.UnitOfWork.Postgres.UnitTests.csproj" />
+    <Project Path="tests/Resrcify.SharedKernel.Web.ComponentTests/Resrcify.SharedKernel.Web.ComponentTests.csproj" />
     <Project Path="tests/Resrcify.SharedKernel.Web.UnitTests/Resrcify.SharedKernel.Web.UnitTests.csproj" />
   </Folder>
   <Folder Name="/samples/">
