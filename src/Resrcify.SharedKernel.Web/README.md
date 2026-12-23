@@ -27,7 +27,7 @@
     - [The message bus' error queue](#the-message-bus-error-queue)
     - [The outbox](#the-outbox)
     - [Calling another service: resilience keyed on ErrorType](#calling-another-service-resilience-keyed-on-errortype)
-    - [Accepting Resrcify.Identity's tokens](#accepting-resrcifyidentitys-tokens)
+    - [Signing callers in: AddJwtBearerAuthentication](#signing-callers-in-addjwtbearerauthentication)
     - [Calling a protected API as the service account](#calling-a-protected-api-as-the-service-account)
     - [API versioning and the OpenAPI documents](#api-versioning-and-the-openapi-documents)
     - [The CORS policy](#the-cors-policy)
@@ -57,7 +57,7 @@
   try again, delete).
 - `AddResultResilience()`: retries, timeouts and a circuit breaker for an `HttpClient`, retrying what the result
   pattern calls transient.
-- `AddResrcifyJwtBearer(configuration)`: JWT bearer authentication against Resrcify.Identity.
+- `AddJwtBearerAuthentication(configuration)`: signs callers in by the access tokens of an OpenID Connect sign-in service.
 - `MapJobRuns<TRequest, TJob>(route, request => request.Job, jobs => jobs.Add<TCommand>(JobType.Name))`: a POST endpoint
   that runs a background job's command now, the job named by the service's own enum.
 - `AddServiceJson()`: the endpoints' JSON every service uses, with a hook for its own converters.
@@ -613,24 +613,26 @@ After: `.AddResultResilience(resilience => resilience.AlsoRetry.Add(404))`, and 
 Six retries up to 64 s apart don't fit in the default 30 s total: raise `TotalTimeout` and `Retries.MaxAttempts` to keep that
 patience, or take the defaults.
 
-### Accepting Resrcify.Identity's tokens
+### Signing callers in: AddJwtBearerAuthentication
+
+A caller shows who it is with an access token (a JWT) from a sign-in service: any OpenID Connect provider that signs
+with a private key and publishes the public ones (Keycloak, Microsoft Entra ID, Auth0, a server of your own).
 
 ```json
-{ "Jwt": { "Authority": "http://identity:22000", "Issuer": "Resrcify.Identity", "Audience": "Resrcify" } }
+{ "Jwt": { "Authority": "https://login.example.com", "Issuer": "https://login.example.com", "Audience": "orders" } }
 ```
 
 ```csharp
-services.AddResrcifyJwtBearer(configuration);
+services.AddJwtBearerAuthentication(configuration);
 services.AddAuthorizationBuilder(); // the service's own policies
 ```
 
-The `Jwt` section (`ResrcifyJwtOptions`) is bound and validated at start-up (`Authority` an absolute http(s) URI,
+The `Jwt` section (`JwtAuthenticationOptions`) is bound and validated at start-up (`Authority` an absolute URI,
 `Issuer` and `Audience` set). JWT bearer becomes the default scheme; its signing keys come from the authority's
-discovery document (JWKS, refreshed when Identity rotates its keys), and the issuer, audience, lifetime and signature
-are checked. `RequireHttpsMetadata` is off unless set: the services reach Identity over plain HTTP in the cluster.
-The optional `Action<JwtBearerOptions>` runs after, for events or claim mapping.
-`Microsoft.AspNetCore.Authentication.JwtBearer` comes with the package. It replaces Sandbox's `JwtOptions` and `ConfigureJwtOptions`
-(same section, same keys).
+discovery document (JWKS, fetched again when the sign-in service changes its keys), and the issuer, audience, lifetime
+and signature are checked. The authority must be an `https` address unless `RequireHttpsMetadata` is `false`: whoever
+can change the keys on their way can sign in as anybody. The optional `Action<JwtBearerOptions>` runs after, for
+events or claim mapping. `Microsoft.AspNetCore.Authentication.JwtBearer` comes with the package.
 
 ### Calling a protected API as the service account
 

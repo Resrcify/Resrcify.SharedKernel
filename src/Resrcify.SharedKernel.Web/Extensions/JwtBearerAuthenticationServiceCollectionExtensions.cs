@@ -9,17 +9,21 @@ using Resrcify.SharedKernel.Web.Authentication;
 
 namespace Resrcify.SharedKernel.Web.Extensions;
 
-public static class ResrcifyJwtBearerServiceCollectionExtensions
+/// <summary>Signs callers in by the JWT access tokens of an OpenID Connect sign-in service.</summary>
+public static class JwtBearerAuthenticationServiceCollectionExtensions
 {
     /// <summary>
-    /// Authenticates requests with Resrcify.Identity's tokens, as the default scheme (JWT bearer): the
-    /// <see cref="ResrcifyJwtOptions.SectionName"/> section (<c>Authority</c>, <c>Issuer</c>, <c>Audience</c>) is bound and
-    /// validated at start-up, the signing keys come from the authority's discovery document, and the issuer,
+    /// Authenticates requests by the sign-in service's access tokens, as the default scheme (JWT bearer): the
+    /// <see cref="JwtAuthenticationOptions.SectionName"/> section (<c>Authority</c>, <c>Issuer</c>, <c>Audience</c>) is
+    /// bound and validated at start-up, the signing keys come from the authority's discovery document, and the issuer,
     /// audience, lifetime and signature are checked. <paramref name="configure"/> runs after, for anything else
     /// (events, claim mapping). Authorization policies stay the service's own.
     /// </summary>
+    /// <param name="services">The service's container.</param>
+    /// <param name="configuration">The configuration holding the section.</param>
+    /// <param name="configure">Changes the scheme's own options, after this method's.</param>
     /// <remarks><c>Microsoft.AspNetCore.Authentication.JwtBearer</c> comes with this package.</remarks>
-    public static AuthenticationBuilder AddResrcifyJwtBearer(
+    public static AuthenticationBuilder AddJwtBearerAuthentication(
         this IServiceCollection services,
         IConfiguration configuration,
         Action<JwtBearerOptions>? configure = null)
@@ -28,12 +32,16 @@ public static class ResrcifyJwtBearerServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configuration);
 
         services
-            .AddOptions<ResrcifyJwtOptions>()
-            .Bind(configuration.GetSection(ResrcifyJwtOptions.SectionName))
+            .AddOptions<JwtAuthenticationOptions>()
+            .Bind(configuration.GetSection(JwtAuthenticationOptions.SectionName))
             .ValidateDataAnnotations()
             .Validate(
                 jwt => jwt.HasValidAuthority,
-                $"{ResrcifyJwtOptions.SectionName}:{nameof(ResrcifyJwtOptions.Authority)} must be an absolute http(s) URI.")
+                $"{JwtAuthenticationOptions.SectionName}:{nameof(JwtAuthenticationOptions.Authority)} must be an absolute http(s) URI.")
+            .Validate(
+                jwt => jwt.HasAllowedScheme,
+                $"{JwtAuthenticationOptions.SectionName}:{nameof(JwtAuthenticationOptions.Authority)} must be an https URI, unless " +
+                $"{JwtAuthenticationOptions.SectionName}:{nameof(JwtAuthenticationOptions.RequireHttpsMetadata)} is false.")
             .ValidateOnStart();
 
         // A delegate, not a type implementing IConfigureNamedOptions<JwtBearerOptions>: MVC loads every type of this
@@ -41,7 +49,7 @@ public static class ResrcifyJwtBearerServiceCollectionExtensions
         // controller host, also those that never call this method.
         services
             .AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
-            .Configure<IOptions<ResrcifyJwtOptions>>(ApplyResrcifyJwt);
+            .Configure<IOptions<JwtAuthenticationOptions>>(Apply);
 
         return services
             .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -49,17 +57,17 @@ public static class ResrcifyJwtBearerServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Points the JWT bearer scheme at Resrcify.Identity (<see cref="ResrcifyJwtOptions"/>): signing keys from the
-    /// authority's discovery document (JWKS), and the issuer, audience, lifetime and signature all checked.
+    /// Points the JWT bearer scheme at the sign-in service (<see cref="JwtAuthenticationOptions"/>): signing keys from
+    /// the authority's discovery document (JWKS), and the issuer, audience, lifetime and signature all checked.
     /// </summary>
-    private static void ApplyResrcifyJwt(
+    private static void Apply(
         JwtBearerOptions options,
-        IOptions<ResrcifyJwtOptions> jwtOptions)
+        IOptions<JwtAuthenticationOptions> jwtOptions)
     {
         var jwt = jwtOptions.Value;
 
         options.Authority = jwt.Authority;
-        options.RequireHttpsMetadata = jwt.RequireHttpsMetadata;
+        options.RequireHttpsMetadata = jwt.RequireHttpsMetadata is not false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,

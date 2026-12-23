@@ -12,7 +12,7 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <!-- Real dependencies: AddResultResilience returns Microsoft.Extensions.Http.Resilience's
-       IHttpResiliencePipelineBuilder, AddResrcifyJwtBearer takes JwtBearerOptions, so a service gets them from this
+       IHttpResiliencePipelineBuilder, AddJwtBearerAuthentication takes JwtBearerOptions, so a service gets them from this
        reference, at least at the versions this package was built against. -->
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Http.Resilience" />

@@ -29,23 +29,23 @@ namespace Resrcify.SharedKernel.Web.UnitTests.Extensions;
     "Performance",
     "CA1515:Consider making public types internal",
     Justification = "xUnit analyzer requires test classes to remain public for discovery in this project")]
-public sealed class ResrcifyJwtBearerServiceCollectionExtensionsTests
+public sealed class JwtBearerAuthenticationServiceCollectionExtensionsTests
     : IDisposable
 {
-    private const string Issuer = "Resrcify.Identity";
-    private const string Audience = "Resrcify";
+    private const string Issuer = "https://login.example.com";
+    private const string Audience = "orders";
 
-    private readonly RSA _identityKey = RSA.Create(2048);
+    private readonly RSA _signingKey = RSA.Create(2048);
 
     [Fact]
-    public void AddResrcifyJwtBearer_ShouldPointTheBearerAtTheAuthority()
+    public void AddJwtBearerAuthentication_ShouldPointTheBearerAtTheAuthority()
     {
         using var provider = Provider();
 
         var bearer = provider.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>().Get(JwtBearerDefaults.AuthenticationScheme);
 
-        bearer.Authority.ShouldBe("http://identity:22000");
-        bearer.RequireHttpsMetadata.ShouldBeFalse();
+        bearer.Authority.ShouldBe("https://login.example.com");
+        bearer.RequireHttpsMetadata.ShouldBeTrue();
         bearer.TokenValidationParameters.ValidIssuer.ShouldBe(Issuer);
         bearer.TokenValidationParameters.ValidAudience.ShouldBe(Audience);
         bearer.TokenValidationParameters.ValidateIssuer.ShouldBeTrue();
@@ -55,7 +55,7 @@ public sealed class ResrcifyJwtBearerServiceCollectionExtensionsTests
     }
 
     [Fact]
-    public async Task AddResrcifyJwtBearer_ShouldMakeTheBearerTheDefaultScheme()
+    public async Task AddJwtBearerAuthentication_ShouldMakeTheBearerTheDefaultScheme()
     {
         using var provider = Provider();
 
@@ -65,18 +65,36 @@ public sealed class ResrcifyJwtBearerServiceCollectionExtensionsTests
     }
 
     [Fact]
-    public void AddResrcifyJwtBearer_ShouldRequireHttpsMetadata_WhenConfigured()
+    public void AddJwtBearerAuthentication_ShouldRefuseAnHttpAuthority_UnlessItIsAllowed()
     {
-        using var provider = Provider(Settings(authority: "https://identity.resrcify.com", requireHttps: "true"));
+        using var refusing = Provider(Settings(authority: "http://login.internal", requireHttps: "true"));
+        using var allowing = Provider(Settings(authority: "http://login.internal", requireHttps: "false"));
 
-        provider.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
+        Should.Throw<OptionsValidationException>(() => refusing.GetRequiredService<IOptions<JwtAuthenticationOptions>>().Value)
+            .Message.ShouldContain("Jwt:Authority must be an https URI, unless Jwt:RequireHttpsMetadata is false.");
+        allowing.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
             .Get(JwtBearerDefaults.AuthenticationScheme)
             .RequireHttpsMetadata
-            .ShouldBeTrue();
+            .ShouldBeFalse();
     }
 
     [Fact]
-    public void AddResrcifyJwtBearer_ShouldLetTheServiceChangeTheBearer_AfterItsOwnSettings()
+    public void AddJwtBearerAuthentication_ShouldRequireHttps_WhenTheSettingIsMissingOrNull()
+    {
+        var asNull = Settings(authority: "http://login.internal");
+        var missing = Settings(authority: "http://login.internal");
+        missing.Remove("Jwt:RequireHttpsMetadata");
+
+        foreach (var settings in new[] { asNull, missing })
+        {
+            using var provider = Provider(settings);
+            Should.Throw<OptionsValidationException>(() => provider.GetRequiredService<IOptions<JwtAuthenticationOptions>>().Value)
+                .Message.ShouldContain("Jwt:Authority must be an https URI");
+        }
+    }
+
+    [Fact]
+    public void AddJwtBearerAuthentication_ShouldLetTheServiceChangeTheBearer_AfterItsOwnSettings()
     {
         using var provider = Provider(configure: bearer => bearer.TokenValidationParameters.ValidAudience = "Other");
 
@@ -88,10 +106,10 @@ public sealed class ResrcifyJwtBearerServiceCollectionExtensionsTests
 
     [Theory]
     [InlineData(null, Issuer, Audience)]
-    [InlineData("identity:22000", Issuer, Audience)]
-    [InlineData("http://identity:22000", null, Audience)]
-    [InlineData("http://identity:22000", Issuer, null)]
-    public void AddResrcifyJwtBearer_ShouldFailValidation_WhenTheSectionIsIncomplete(
+    [InlineData("login.example.com", Issuer, Audience)]
+    [InlineData("https://login.example.com", null, Audience)]
+    [InlineData("https://login.example.com", Issuer, null)]
+    public void AddJwtBearerAuthentication_ShouldFailValidation_WhenTheSectionIsIncomplete(
         string? authority,
         string? issuer,
         string? audience)
@@ -103,42 +121,42 @@ public sealed class ResrcifyJwtBearerServiceCollectionExtensionsTests
             ["Jwt:Audience"] = audience,
         });
 
-        Should.Throw<OptionsValidationException>(() => provider.GetRequiredService<IOptions<ResrcifyJwtOptions>>().Value);
+        Should.Throw<OptionsValidationException>(() => provider.GetRequiredService<IOptions<JwtAuthenticationOptions>>().Value);
     }
 
     [Fact]
-    public async Task AddResrcifyJwtBearer_ShouldAcceptIdentitysToken()
+    public async Task AddJwtBearerAuthentication_ShouldAcceptTheSignInServicesToken()
     {
         await using var app = await StartAsync();
 
-        using var response = await GetAsync(app, Token(Issuer, Audience, _identityKey));
+        using var response = await GetAsync(app, Token(Issuer, Audience, _signingKey));
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldBe("player-1");
+        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldBe("caller-1");
     }
 
     [Fact]
-    public async Task AddResrcifyJwtBearer_ShouldRejectAToken_ForAnotherAudience()
+    public async Task AddJwtBearerAuthentication_ShouldRejectAToken_ForAnotherAudience()
     {
         await using var app = await StartAsync();
 
-        using var response = await GetAsync(app, Token(Issuer, "SomeoneElse", _identityKey));
+        using var response = await GetAsync(app, Token(Issuer, "SomeoneElse", _signingKey));
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
-    public async Task AddResrcifyJwtBearer_ShouldRejectAToken_FromAnotherIssuer()
+    public async Task AddJwtBearerAuthentication_ShouldRejectAToken_FromAnotherIssuer()
     {
         await using var app = await StartAsync();
 
-        using var response = await GetAsync(app, Token("Impostor", Audience, _identityKey));
+        using var response = await GetAsync(app, Token("Impostor", Audience, _signingKey));
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
-    public async Task AddResrcifyJwtBearer_ShouldRejectAToken_SignedWithAnotherKey()
+    public async Task AddJwtBearerAuthentication_ShouldRejectAToken_SignedWithAnotherKey()
     {
         await using var app = await StartAsync();
         using var otherKey = RSA.Create(2048);
@@ -149,7 +167,7 @@ public sealed class ResrcifyJwtBearerServiceCollectionExtensionsTests
     }
 
     public void Dispose()
-        => _identityKey.Dispose();
+        => _signingKey.Dispose();
 
     private static ServiceProvider Provider(
         Dictionary<string, string?>? settings = null,
@@ -157,12 +175,12 @@ public sealed class ResrcifyJwtBearerServiceCollectionExtensionsTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddResrcifyJwtBearer(Configuration(settings ?? Settings()), configure);
+        services.AddJwtBearerAuthentication(Configuration(settings ?? Settings()), configure);
         return services.BuildServiceProvider();
     }
 
     private static Dictionary<string, string?> Settings(
-        string authority = "http://identity:22000",
+        string authority = "https://login.example.com",
         string? requireHttps = null)
         => new()
         {
@@ -178,17 +196,17 @@ public sealed class ResrcifyJwtBearerServiceCollectionExtensionsTests
             .AddInMemoryCollection(settings)
             .Build();
 
-    // Identity's discovery document, given directly instead of fetched from the authority.
+    // The sign-in service's discovery document, given directly instead of fetched from the authority.
     private Task<WebApplication> StartAsync()
         => TestHosts.StartAsync(
             services =>
             {
-                services.AddResrcifyJwtBearer(
+                services.AddJwtBearerAuthentication(
                     Configuration(Settings()),
                     bearer =>
                     {
                         var discovery = new OpenIdConnectConfiguration { Issuer = Issuer };
-                        discovery.SigningKeys.Add(new RsaSecurityKey(_identityKey.ExportParameters(false)) { KeyId = "identity" });
+                        discovery.SigningKeys.Add(new RsaSecurityKey(_signingKey.ExportParameters(false)) { KeyId = "key-1" });
                         bearer.Configuration = discovery;
                     });
                 services.AddAuthorization();
@@ -197,7 +215,7 @@ public sealed class ResrcifyJwtBearerServiceCollectionExtensionsTests
             {
                 app.UseAuthentication();
                 app.UseAuthorization();
-                app.MapGet("/me", (HttpContext context) => context.User.FindFirst("player")?.Value)
+                app.MapGet("/me", (HttpContext context) => context.User.FindFirst("caller")?.Value)
                     .RequireAuthorization();
             });
 
@@ -209,9 +227,9 @@ public sealed class ResrcifyJwtBearerServiceCollectionExtensionsTests
         {
             Issuer = issuer,
             Audience = audience,
-            Claims = new Dictionary<string, object> { ["player"] = "player-1" },
+            Claims = new Dictionary<string, object> { ["caller"] = "caller-1" },
             SigningCredentials = new SigningCredentials(
-                new RsaSecurityKey(key) { KeyId = "identity" },
+                new RsaSecurityKey(key) { KeyId = "key-1" },
                 SecurityAlgorithms.RsaSha256),
         });
 

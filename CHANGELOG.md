@@ -3,9 +3,18 @@
 All notable changes to the Resrcify.SharedKernel packages. Versions follow [Semantic Versioning](https://semver.org/);
 every package in the repository is released together under one version.
 
-## 7.1.0 (unreleased)
+## Unreleased (a major version)
 
-Additive: a 7.0.0 service builds and behaves the same on 7.1.0 without a change.
+Breaking for a service that checks access tokens or sends its own login (Web): the code speaks only the standards now
+and works with any sign-in service. A service that does neither builds and behaves as on 7.0.0.
+
+### Breaking changes
+
+- **Web**: `AddResrcifyJwtBearer` is `AddJwtBearerAuthentication`, `ResrcifyJwtOptions` is `JwtAuthenticationOptions` and
+  `ResrcifyJwtBearerServiceCollectionExtensions` is `JwtBearerAuthenticationServiceCollectionExtensions`. The `Jwt`
+  section and its keys stay.
+- **Web**: `Jwt:RequireHttpsMetadata` is `true` unless set (it was `false`). A service that reaches its sign-in service
+  over plain HTTP doesn't start until it sets `Jwt:RequireHttpsMetadata` to `false`.
 
 ### Added
 
