@@ -10,13 +10,15 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Resrcify.SharedKernel.Web.Authentication;
 
 namespace Resrcify.SharedKernel.Web.Authorization;
 
 /// <summary>
-/// Answers what ASP.NET Core's authorization middleware decided about a call: an allowed one goes on, a refused one gets
-/// its scheme's own answer (401 or 403) with problem details, and one that <see cref="EndpointPermissionMode.Count"/>
-/// lets through goes on, counted. It decides nothing itself: what it can't tell to be this check's own refusal stays one.
+/// Answers what ASP.NET Core's authorization middleware decided about a call: an allowed one goes on; a refused one gets
+/// its scheme's own answer (401 or 403, or 503 when its login can't be checked) with problem details; one that
+/// <see cref="EndpointPermissionMode.Count"/> lets through goes on, counted. It decides nothing itself: what it can't tell
+/// to be this check's own refusal stays one.
 /// </summary>
 internal sealed class EndpointAuthorizationResultHandler(
     IOptions<EndpointPermissionOptions> options,
@@ -119,14 +121,17 @@ internal sealed class EndpointAuthorizationResultHandler(
         if (policy.Requirements.Any(requirement => requirement is StatedAccessRequirement))
             return RefusalReasons.AccessNotStated;
 
-        if (!IsSignedIn(context.User))
-            return await SentALoginThatFailedAsync(context, policy)
-                ? RefusalReasons.InvalidToken
-                : RefusalReasons.NotSignedIn;
+        if (IsSignedIn(context.User))
+            return IsOwnRefusal(failure)
+                ? RefusalReasons.PermissionMissing
+                : RefusalReasons.OtherRequirement;
 
-        return IsOwnRefusal(failure)
-            ? RefusalReasons.PermissionMissing
-            : RefusalReasons.OtherRequirement;
+        if (SigningKeysUnavailable.IsMarked(context))
+            return RefusalReasons.KeysUnavailable;
+
+        return await SentALoginThatFailedAsync(context, policy)
+            ? RefusalReasons.InvalidToken
+            : RefusalReasons.NotSignedIn;
     }
 
     private static bool IsSignedIn(ClaimsPrincipal caller)

@@ -156,7 +156,7 @@ public static class ErrorCodes
         public const string MissingUserIdClaim = "User.MissingUserIdClaim";
     }
 
-    /// <summary>The codes the Web package refuses a request with (<c>AddEndpointPermissions</c>).</summary>
+    /// <summary>The codes the Web package refuses a request with (<c>AddEndpointPermissions</c>, <c>AddJwtBearerAuthentication</c>).</summary>
     public static class Authorization
     {
         /// <summary>The request needs a login and has none: a 401.</summary>
@@ -170,6 +170,12 @@ public static class ErrorCodes
 
         /// <summary>The endpoint doesn't say who may call it, so nobody may: a 403 to a caller who is signed in.</summary>
         public const string AccessNotStated = "Authorization.AccessNotStated";
+
+        /// <summary>
+        /// The sign-in service's keys were never fetched, so no login can be checked: a 503 with <c>Retry-After</c>, its
+        /// error an <see cref="ErrorType.ExternalFailure"/>.
+        /// </summary>
+        public const string KeysUnavailable = "Authorization.KeysUnavailable";
 
         /// <summary>The caller doesn't meet something else the service asks for (a role, a policy of its own): a 403.</summary>
         public const string NotAllowed = "Authorization.NotAllowed";

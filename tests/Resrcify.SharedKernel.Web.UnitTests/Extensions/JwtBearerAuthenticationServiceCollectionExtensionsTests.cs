@@ -55,6 +55,39 @@ public sealed class JwtBearerAuthenticationServiceCollectionExtensionsTests
     }
 
     [Fact]
+    public void AddJwtBearerAuthentication_ShouldAcceptAsymmetricSignaturesOnly()
+        => Bearer(Settings())
+            .TokenValidationParameters.ValidAlgorithms
+            .ShouldBe(["RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512"]);
+
+    [Fact]
+    public void AddJwtBearerAuthentication_ShouldAcceptOnlyTheAlgorithmsTheSectionNames()
+    {
+        var settings = Settings();
+        settings["Jwt:Algorithms:0"] = "ES256";
+
+        Bearer(settings).TokenValidationParameters.ValidAlgorithms.ShouldBe(["ES256"]);
+    }
+
+    [Theory]
+    [InlineData("Jwt:Algorithms:0", "none", "Jwt:Algorithms may name only RS256")]
+    [InlineData("Jwt:Algorithms:0", "HS256", "Jwt:Algorithms may name only RS256")]
+    [InlineData("Jwt:Algorithms:0", "rs256", "Jwt:Algorithms may name only RS256")]
+    [InlineData("Jwt:KeysRetryInterval", "00:00:00", "Jwt:KeysRetryInterval must be positive.")]
+    public void AddJwtBearerAuthentication_ShouldFailValidation_WhenASettingIsNotAllowed(
+        string setting,
+        string value,
+        string message)
+    {
+        var settings = Settings();
+        settings[setting] = value;
+        using var provider = Provider(settings);
+
+        Should.Throw<OptionsValidationException>(() => provider.GetRequiredService<IOptions<JwtAuthenticationOptions>>().Value)
+            .Message.ShouldContain(message);
+    }
+
+    [Fact]
     public async Task AddJwtBearerAuthentication_ShouldMakeTheBearerTheDefaultScheme()
     {
         using var provider = Provider();
@@ -168,6 +201,12 @@ public sealed class JwtBearerAuthenticationServiceCollectionExtensionsTests
 
     public void Dispose()
         => _signingKey.Dispose();
+
+    private static JwtBearerOptions Bearer(Dictionary<string, string?> settings)
+    {
+        using var provider = Provider(settings);
+        return provider.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>().Get(JwtBearerDefaults.AuthenticationScheme);
+    }
 
     private static ServiceProvider Provider(
         Dictionary<string, string?>? settings = null,

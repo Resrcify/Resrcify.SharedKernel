@@ -11,7 +11,8 @@ namespace Resrcify.SharedKernel.Web.Authorization;
 /// <item><c>outcome</c>: <c>allowed</c>, <c>counted</c> (let through, but <see cref="EndpointPermissionMode.Refuse"/>
 /// would have refused it) or <c>refused</c>;</item>
 /// <item><c>reason</c>: <c>none</c> when allowed, else <c>not_signed_in</c>, <c>invalid_token</c>,
-/// <c>permission_missing</c>, <c>access_not_stated</c> or <c>other_requirement</c>;</item>
+/// <c>keys_unavailable</c> (the login couldn't be checked), <c>permission_missing</c>, <c>access_not_stated</c> or
+/// <c>other_requirement</c>;</item>
 /// <item><c>client</c>, on what was counted or refused: the calling client by its checked login
 /// (<see cref="EndpointPermissionOptions.ClientClaimTypes"/>), <c>unknown</c> without one, <c>other</c> past the first
 /// 100 different ones.</item>

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Immutable;
-using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -8,7 +7,6 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -175,19 +173,7 @@ public sealed partial class ResultExceptionHandler(
             return;
 
         var problem = ProblemFor(exception, ErrorCodes.Request.Unavailable, TransientErrorMessage);
-        if (problem is ProblemHttpResult { ProblemDetails: { } details })
-            SetStatus(details, StatusCodes.Status503ServiceUnavailable);
-
-        httpContext.Response.Headers.RetryAfter = RetryAfterSeconds().ToString(CultureInfo.InvariantCulture);
-        await problem.ExecuteAsync(httpContext);
-    }
-
-    private long RetryAfterSeconds()
-    {
-        var retryAfter = options.Value.TransientFailureRetryAfter;
-        return retryAfter <= TimeSpan.Zero
-            ? 0
-            : (long)Math.Ceiling(retryAfter.TotalSeconds);
+        await UnavailableAnswer.WriteAsync(httpContext, problem, options.Value.TransientFailureRetryAfter);
     }
 
     // At Warning with the stack, unless whoever saw the exception first (a mediator behavior) logged it so already.
@@ -245,19 +231,10 @@ public sealed partial class ResultExceptionHandler(
         BadHttpRequestException exception)
     {
         if (statusCode != StatusCodes.Status400BadRequest)
-            SetStatus(details, statusCode);
+            ProblemStatus.Set(details, statusCode);
 
         if (ShowsException())
             details.Detail = exception.Message;
-    }
-
-    private static void SetStatus(
-        ProblemDetails details,
-        int statusCode)
-    {
-        details.Status = statusCode;
-        details.Title = ReasonPhrases.GetReasonPhrase(statusCode);
-        details.Type = $"https://www.rfc-editor.org/rfc/rfc9110#status.{statusCode}";
     }
 
     // The same problem details as a failed result, from the same code.
