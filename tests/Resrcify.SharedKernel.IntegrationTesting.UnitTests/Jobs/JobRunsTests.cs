@@ -7,6 +7,7 @@ using Microsoft.Extensions.Hosting;
 using Quartz;
 using Resrcify.SharedKernel.Abstractions.Mediator;
 using Resrcify.SharedKernel.IntegrationTesting.Jobs;
+using Resrcify.SharedKernel.IntegrationTesting.UnitTests.Hosts;
 using Resrcify.SharedKernel.IntegrationTesting.Waiting;
 using Resrcify.SharedKernel.Mediator.Extensions;
 using Resrcify.SharedKernel.Results.Primitives;

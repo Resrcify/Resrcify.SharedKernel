@@ -10,6 +10,7 @@ using Resrcify.SharedKernel.Abstractions.UnitOfWork;
 using Resrcify.SharedKernel.Mediator.Behaviors;
 using Resrcify.SharedKernel.Mediator.Configuration;
 using Resrcify.SharedKernel.Mediator.Extensions;
+using Resrcify.SharedKernel.Mediator.UnitTests.Substitutes;
 using Resrcify.SharedKernel.Results.Primitives;
 using Shouldly;
 using Xunit;

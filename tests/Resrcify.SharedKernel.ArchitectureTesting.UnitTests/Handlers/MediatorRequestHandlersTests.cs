@@ -1,7 +1,7 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
 using Resrcify.SharedKernel.ArchitectureTesting.Handlers;
-using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Tests;
+using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Samples;
 using Shouldly;
 using Xunit;
 

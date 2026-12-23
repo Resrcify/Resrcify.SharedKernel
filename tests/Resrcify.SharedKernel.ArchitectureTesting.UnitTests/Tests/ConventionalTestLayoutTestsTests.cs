@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using Resrcify.SharedKernel.ArchitectureTesting.Tests;
-using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.SampleAssemblies;
+using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Samples;
 using Shouldly;
 using Xunit;
 using Xunit.Sdk;

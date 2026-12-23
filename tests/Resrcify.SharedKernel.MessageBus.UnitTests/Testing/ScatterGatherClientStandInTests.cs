@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Resrcify.SharedKernel.Abstractions.MessageBus;
 using Resrcify.SharedKernel.MessageBus.Testing;
-using Resrcify.SharedKernel.MessageBus.UnitTests.ScatterGather;
+using Resrcify.SharedKernel.MessageBus.UnitTests.Transports;
 using Resrcify.SharedKernel.Results.Primitives;
 using Shouldly;
 using Xunit;

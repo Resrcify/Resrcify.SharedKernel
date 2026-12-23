@@ -6,9 +6,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Resrcify.SharedKernel.Abstractions.Mediator;
 using Resrcify.SharedKernel.Abstractions.Modules;
 using Resrcify.SharedKernel.ArchitectureTesting.Tests;
-using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Tests.SampleModules.Billing;
-using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Tests.SampleModules.Orders;
-using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Tests.SampleModules.Shipping;
+using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Samples.SampleModules.Billing;
+using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Samples.SampleModules.Orders;
+using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Samples.SampleModules.Shipping;
 using Resrcify.SharedKernel.Results.Primitives;
 using Shouldly;
 using Xunit;
@@ -25,7 +25,7 @@ namespace Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Tests;
     Justification = "xUnit analyzer requires test classes to remain public for discovery in this project")]
 public sealed class ConventionalModuleTestsTests
 {
-    private const string Root = "Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Tests.SampleModules";
+    private const string Root = "Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Samples.SampleModules";
 
     [Fact]
     public void ThePublicSurfaceRule_Passes_WhenAModuleUsesAnothersContractOnly()

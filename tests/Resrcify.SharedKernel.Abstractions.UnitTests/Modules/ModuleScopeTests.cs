@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using Resrcify.SharedKernel.Abstractions.Modules;
+using Resrcify.SharedKernel.Abstractions.UnitTests.Samples;
 using Shouldly;
 using Xunit;
 
