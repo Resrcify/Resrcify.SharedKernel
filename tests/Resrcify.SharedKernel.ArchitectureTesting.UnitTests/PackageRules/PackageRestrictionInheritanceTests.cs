@@ -93,7 +93,7 @@ public sealed class PackageRestrictionInheritanceTests
     [Fact]
     public void Resolve_ShouldLeaveACustomLayerAsConfigured_WhenTheRestrictionsNameItAlready()
     {
-        // Discord's 4.0.0 workaround: Bot added wherever Web is restricted.
+        // Bot added by hand wherever Web is restricted.
         var restrictions = new Dictionary<SharedKernelPackage, string[]>(Restrictions)
         {
             [SharedKernelPackage.Repository] = [.. Restrictions[SharedKernelPackage.Repository], "Bot"],

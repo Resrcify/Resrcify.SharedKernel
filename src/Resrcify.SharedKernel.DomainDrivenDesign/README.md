@@ -153,31 +153,31 @@ A value object that wraps one value (an id, a name, a code) and is stored as tha
 `static Result<TSelf> Create(TValue value)`. Adding it to the base list is the whole change:
 
 ```csharp
-public sealed class PlayerId
-    : SingleValueObject<PlayerId, string>,   // or ValueObject; see "Value object equality without allocating"
-    ISingleValueObject<PlayerId, string>
+public sealed class CustomerId
+    : SingleValueObject<CustomerId, string>,   // or ValueObject; see "Value object equality without allocating"
+    ISingleValueObject<CustomerId, string>
 {
     public const int MaxLength = 50;
 
     public string Value { get; }
 
-    private PlayerId(string value)
+    private CustomerId(string value)
         => Value = value;
 
-    public static Result<PlayerId> Create(string value)
+    public static Result<CustomerId> Create(string value)
         => Result.Ensure(
             value,
-            (v => !string.IsNullOrEmpty(v), DomainErrors.PlayerId.Empty),
-            (v => v.Length <= MaxLength, DomainErrors.PlayerId.TooLong(value, MaxLength)))
-            .Map(v => new PlayerId(v));
+            (v => !string.IsNullOrEmpty(v), DomainErrors.CustomerId.Empty),
+            (v => v.Length <= MaxLength, DomainErrors.CustomerId.TooLong(value, MaxLength)))
+            .Map(v => new CustomerId(v));
 }
 ```
 
 The persistence convention in `Resrcify.SharedKernel.UnitOfWork` (`AddSingleValueObjectConversions`) then stores
 every property of the type as `Value` and reads it back with `FromPersisted`, which by default is
 `Create(value).Value`: a stored value is validated again, exactly as the hand-written
-`HasConversion(x => x.Value, v => PlayerId.Create(v).Value)` did. A value object that should read stored values
-differently implements `public static PlayerId FromPersisted(string value)` itself. The interface stays in the base
+`HasConversion(x => x.Value, v => CustomerId.Create(v).Value)` did. A value object that should read stored values
+differently implements `public static CustomerId FromPersisted(string value)` itself. The interface stays in the base
 list whatever the base class is: its static members (`Create`, `FromPersisted`) can't be inherited.
 
 ### Value object equality without allocating
@@ -190,13 +190,13 @@ a dictionary lookup 120-216 B, 25-115 ns each.
 A value object of **one value** derives `SingleValueObject<TSelf, TValue>` instead, and nothing else changes:
 
 ```csharp
-public sealed class PlayerId
+public sealed class CustomerId
     : ValueObject,                            // before
-    ISingleValueObject<PlayerId, string>
+    ISingleValueObject<CustomerId, string>
 
-public sealed class PlayerId
-    : SingleValueObject<PlayerId, string>,    // after: the rest of the class unchanged
-    ISingleValueObject<PlayerId, string>
+public sealed class CustomerId
+    : SingleValueObject<CustomerId, string>,    // after: the rest of the class unchanged
+    ISingleValueObject<CustomerId, string>
 ```
 
 It compares `Value` through `EqualityComparer<TValue>.Default` and allocates nothing (0 B for `Equals`, `==`,
@@ -205,7 +205,7 @@ values, `null` equal only to `null`, another value object type with the same val
 hashes; `ToString()` still joins the atomic values. It also implements `IEquatable<TSelf>`, which `Dictionary`,
 `HashSet`, `Entity<TId>` (an id that is a value object) and EF Core's change tracking use. The class's own
 `GetAtomicValues()` may stay (it still makes `ToString()`) or go (`SingleValueObject` yields `Value`); equality it
-wrote itself (`Equals(PlayerId)`, `GetHashCode`, operators) goes, as `SingleValueObject` has it. Keep
+wrote itself (`Equals(CustomerId)`, `GetHashCode`, operators) goes, as `SingleValueObject` has it. Keep
 `ValueObject` for a value object whose atomic values are anything other than its `Value` alone (a value compared
 case-insensitively, say): `SingleValueObject` compares `Value` itself.
 
@@ -223,18 +223,18 @@ equality's allocations; a struct also removes the object and the dereference (a 
 than the reference it replaces (measured: `ValueObjectShapeBenchmarks` and `ValueObjectEqualityBenchmarks`).
 
 ```csharp
-public readonly record struct BattleSeed
-    : ISingleValueObject<BattleSeed, int>   // or IValueObject for one of several fields
+public readonly record struct ProductNumber
+    : ISingleValueObject<ProductNumber, int>   // or IValueObject for one of several fields
 {
     public int Value { get; }
 
-    private BattleSeed(int value)
+    private ProductNumber(int value)
         => Value = value;
 
-    public static Result<BattleSeed> Create(int value)
+    public static Result<ProductNumber> Create(int value)
         => value > 0
-            ? new BattleSeed(value)
-            : Result.Failure<BattleSeed>(DomainErrors.BattleSeed.NotPositive);
+            ? new ProductNumber(value)
+            : Result.Failure<ProductNumber>(DomainErrors.ProductNumber.NotPositive);
 
     public override string ToString()
         => Value.ToString(CultureInfo.InvariantCulture);
@@ -250,13 +250,13 @@ Make one a struct when all of these hold, else keep the class:
   `ArgumentNullException.ThrowIfNull` that no longer applies (CS0037, CS0023, CA2264 are errors under
   `TreatWarningsAsErrors`).
 - **A harmless `default`**: `default(TSelf)` exists without `Create` (a field not set, `FirstOrDefault`, an array). Pick
-  structs whose `default` is a value nobody makes (`Guid.Empty` refused by `Create`, an id of 0 no unit has), or check
+  structs whose `default` is a value nobody makes (`Guid.Empty` refused by `Create`, an id of 0 no product has), or check
   `== default` where the old code checked `null`. A struct wrapping a `string` has a `null` `Value` by default: keep
   such value objects classes unless they are measurably hot.
 - **No inheritance, no owned type**: EF Core maps an owned type only as a class; a struct is mapped by a value
   converter (`ISingleValueObject` and `AddSingleValueObjectConversions`, which converts struct properties and their
   `TSelf?` too) or as a complex type.
-- **Keep `ToString()`**: a record struct prints `BattleSeed { Value = 5 }`; override `ToString()` to print what the class
+- **Keep `ToString()`**: a record struct prints `ProductNumber { Value = 5 }`; override `ToString()` to print what the class
   printed (`ValueObject` printed its atomic values joined by `", "`), so logs, keys and paths built from it don't change.
 - **Same JSON**: `System.Text.Json` writes a record struct's public properties as it wrote the class's (`{"Value":5}`).
   It reads a struct without a public constructor as `default`, where it refused the class: map such values to

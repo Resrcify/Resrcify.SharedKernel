@@ -16,25 +16,25 @@ namespace Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Tests;
     Justification = "xUnit analyzer requires test classes to remain public for discovery in this project")]
 public sealed class ConventionalTestLayoutTestsTests
 {
-    private const string Domain = "Titan.Shard.Domain";
-    private const string Application = "Titan.Shard.Application";
-    private const string Persistence = "Titan.Shard.Persistence";
-    private const string Presentation = "Titan.Shard.Presentation";
-    private const string DomainTests = "Titan.Shard.Domain.UnitTests";
-    private const string ApplicationTests = "Titan.Shard.Application.UnitTests";
-    private const string IntegrationTests = "Titan.Shard.IntegrationTests";
+    private const string Domain = "Shop.Orders.Domain";
+    private const string Application = "Shop.Orders.Application";
+    private const string Persistence = "Shop.Orders.Persistence";
+    private const string Presentation = "Shop.Orders.Presentation";
+    private const string DomainTests = "Shop.Orders.Domain.UnitTests";
+    private const string ApplicationTests = "Shop.Orders.Application.UnitTests";
+    private const string IntegrationTests = "Shop.Orders.IntegrationTests";
 
     [Theory]
-    [InlineData("Features.Shards.Entities.ShardMemberTests", "a class")]
-    [InlineData("Features.Shards.Entities.ShardMemberRankTests", "a class and an aspect")]
-    [InlineData("Features.Shards.ShardTests", "a class whose name another one starts with")]
-    [InlineData("Features.Shards.Services.PayoutRulesTests", "an interface without its I")]
-    [InlineData("PayoutClockTests", "a class in its project's root")]
+    [InlineData("Features.Orders.Entities.OrderLineTests", "a class")]
+    [InlineData("Features.Orders.Entities.OrderLinePriceTests", "a class and an aspect")]
+    [InlineData("Features.Orders.OrderTests", "a class whose name another one starts with")]
+    [InlineData("Features.Orders.Services.PriceRulesTests", "an interface without its I")]
+    [InlineData("PriceClockTests", "a class in its project's root")]
     public void UnitTestRule_ShouldPass_WhenTheTestLiesWhereItsClassDoes(
         string testClass,
         string what)
     {
-        var app = Shards().WithTests(DomainTests, testClass);
+        var app = Orders().WithTests(DomainTests, testClass);
 
         Should.NotThrow(new Rules(app).UnitTests_Should_LieInTheFolderOfTheClassTheyTest, what);
     }
@@ -42,19 +42,19 @@ public sealed class ConventionalTestLayoutTestsTests
     [Fact]
     public void UnitTestRule_ShouldNameTheTestItsClassAndTheFolder_WhenItLiesElsewhere()
     {
-        var app = Shards().WithTests(DomainTests, "Features.Shards.ShardMemberRankTests");
+        var app = Orders().WithTests(DomainTests, "Features.Orders.OrderLinePriceTests");
 
         FailureOf(new Rules(app).UnitTests_Should_LieInTheFolderOfTheClassTheyTest).ShouldContain(
-            $"{DomainTests}.Features.Shards.ShardMemberRankTests → tests {Domain}.Features.Shards.Entities.ShardMember, so it belongs in Features/Shards/Entities");
+            $"{DomainTests}.Features.Orders.OrderLinePriceTests → tests {Domain}.Features.Orders.Entities.OrderLine, so it belongs in Features/Orders/Entities");
     }
 
     [Fact]
     public void UnitTestRule_ShouldNameTheProjectsRoot_WhenTheClassLiesThere()
     {
-        var app = Shards().WithTests(DomainTests, "Features.Shards.PayoutClockTests");
+        var app = Orders().WithTests(DomainTests, "Features.Orders.PriceClockTests");
 
         FailureOf(new Rules(app).UnitTests_Should_LieInTheFolderOfTheClassTheyTest)
-            .ShouldContain($"tests {Domain}.PayoutClock, so it belongs in its project's root");
+            .ShouldContain($"tests {Domain}.PriceClock, so it belongs in its project's root");
     }
 
     [Fact]
@@ -70,9 +70,9 @@ public sealed class ConventionalTestLayoutTestsTests
     [Fact]
     public void UnitTestRule_ShouldTakeAClassOfAnotherProject_WhenTheTestsUseThatProject()
     {
-        var app = Shards()
+        var app = Orders()
             .WithProject(Application, "ApplicationServiceRegistration")
-            .WithTestsUsing([Domain], ApplicationTests, "Features.Shards.Entities.ShardMemberTests");
+            .WithTestsUsing([Domain], ApplicationTests, "Features.Orders.Entities.OrderLineTests");
 
         Should.NotThrow(new Rules(app).UnitTests_Should_LieInTheFolderOfTheClassTheyTest);
     }
@@ -80,22 +80,22 @@ public sealed class ConventionalTestLayoutTestsTests
     [Fact]
     public void UnitTestRule_ShouldNotTakeAClassOfAnotherProject_WhenTheTestsDontUseIt()
     {
-        var app = Shards()
+        var app = Orders()
             .WithProject(Application, "ApplicationServiceRegistration")
-            .WithTests(ApplicationTests, "Features.Shards.Entities.ShardMemberTests");
+            .WithTests(ApplicationTests, "Features.Orders.Entities.OrderLineTests");
 
         FailureOf(new Rules(app).UnitTests_Should_LieInTheFolderOfTheClassTheyTest)
-            .ShouldContain($"{ApplicationTests}.Features.Shards.Entities.ShardMemberTests → starts with the name of no class it can test");
+            .ShouldContain($"{ApplicationTests}.Features.Orders.Entities.OrderLineTests → starts with the name of no class it can test");
     }
 
     [Theory]
-    [InlineData("Features.Shards.SharderTests", "starts with the name of no class it can test")]
-    [InlineData("Features.Shards.ShardSpecification", "isn't named <Class>Tests or <Class><Aspect>Tests")]
+    [InlineData("Features.Orders.OrdererTests", "starts with the name of no class it can test")]
+    [InlineData("Features.Orders.OrderSpecification", "isn't named <Class>Tests or <Class><Aspect>Tests")]
     public void UnitTestRule_ShouldNameTheTest_WhenItsNameTellsNoClass(
         string testClass,
         string violation)
     {
-        var app = Shards().WithTests(DomainTests, testClass);
+        var app = Orders().WithTests(DomainTests, testClass);
 
         FailureOf(new Rules(app).UnitTests_Should_LieInTheFolderOfTheClassTheyTest)
             .ShouldContain($"{DomainTests}.{testClass} → {violation}");
@@ -104,7 +104,7 @@ public sealed class ConventionalTestLayoutTestsTests
     [Fact]
     public void UnitTestRule_ShouldLeaveOutCodeWithoutATest()
     {
-        var app = Shards().WithTestCode(DomainTests, "Builders.ShardBuilder");
+        var app = Orders().WithTestCode(DomainTests, "Builders.OrderBuilder");
 
         Should.NotThrow(new Rules(app).UnitTests_Should_LieInTheFolderOfTheClassTheyTest);
     }
@@ -112,17 +112,17 @@ public sealed class ConventionalTestLayoutTestsTests
     [Fact]
     public void UnitTestRule_ShouldSkip_WhenNoUnitTestAssemblyIsThere()
     {
-        var app = Shards().WithTests(IntegrationTests, "Migrations.ShardMigrationTests");
+        var app = Orders().WithTests(IntegrationTests, "Migrations.OrderMigrationTests");
 
         Should.Throw<SkipException>(new Rules(app).UnitTests_Should_LieInTheFolderOfTheClassTheyTest);
     }
 
     [Theory]
-    [InlineData("Features.Shards.CreateShard.CreateShardCommandTests", "the request")]
-    [InlineData("Features.Shards.CreateShard.CreateShardEndpointTests", "its use case and an aspect")]
+    [InlineData("Features.Orders.CreateOrder.CreateOrderCommandTests", "the request")]
+    [InlineData("Features.Orders.CreateOrder.CreateOrderEndpointTests", "its use case and an aspect")]
     [InlineData("Health.HealthEndpointsTests", "no request, in a folder of its subject")]
     [InlineData("ApplicationServiceRegistrationTests", "a class in its project's root")]
-    [InlineData("Repositories.GetShardRepositoryTests", "a class that only starts like a request")]
+    [InlineData("Repositories.GetOrderRepositoryTests", "a class that only starts like a request")]
     public void OtherTestRule_ShouldPass_WhenTheTestLiesWithWhatItTests(
         string testClass,
         string what)
@@ -133,21 +133,21 @@ public sealed class ConventionalTestLayoutTestsTests
     }
 
     [Theory]
-    [InlineData("CreateShardCommandTests")]
-    [InlineData("CreateShardEndpointTests")]
-    [InlineData("Endpoints.Shards.CreateShardEndpointTests")]
-    [InlineData("Handlers.CreateShardCommandHandlerTests")]
+    [InlineData("CreateOrderCommandTests")]
+    [InlineData("CreateOrderEndpointTests")]
+    [InlineData("Endpoints.Orders.CreateOrderEndpointTests")]
+    [InlineData("Handlers.CreateOrderCommandHandlerTests")]
     public void OtherTestRule_ShouldNameTheRequestsFolder_WhenATestOfARequestLiesElsewhere(string testClass)
     {
         var app = Requests().WithTests(IntegrationTests, testClass);
 
         FailureOf(new Rules(app).OtherTests_Should_LieInTheFolderOfWhatTheyTest).ShouldContain(
-            $"{IntegrationTests}.{testClass} → sends {Application}.Features.Shards.CreateShard.CreateShardCommand, so it belongs in Features/Shards/CreateShard");
+            $"{IntegrationTests}.{testClass} → sends {Application}.Features.Orders.CreateOrder.CreateOrderCommand, so it belongs in Features/Orders/CreateOrder");
     }
 
     [Theory]
     [InlineData("HealthEndpointsTests")]
-    [InlineData("CreateShardsTests")]
+    [InlineData("CreateOrdersTests")]
     public void OtherTestRule_ShouldNameATestInTheRoot_WhenNothingItTestsLiesInARoot(string testClass)
     {
         var app = Requests().WithTests(IntegrationTests, testClass);
@@ -160,51 +160,51 @@ public sealed class ConventionalTestLayoutTestsTests
     public void UnitTestRule_ShouldAskForTheProjectsPartOfTheName_WhenTheClassIsOfAProjectBelowTheTestedOne()
     {
         var app = new SampleApp()
-            .WithProject("Titan.Bus", "Runtime.Bus")
-            .WithProject("Titan.Bus.Testing", "Hosts.BusTestHost")
-            .WithTestsUsing(["Titan.Bus.Testing"], "Titan.Bus.UnitTests", "Testing.Hosts.BusTestHostTests", "Hosts.BusTestHostClockTests");
+            .WithProject("Shop.Bus", "Runtime.Bus")
+            .WithProject("Shop.Bus.Testing", "Hosts.BusTestHost")
+            .WithTestsUsing(["Shop.Bus.Testing"], "Shop.Bus.UnitTests", "Testing.Hosts.BusTestHostTests", "Hosts.BusTestHostClockTests");
 
         var failure = FailureOf(new Rules(app).UnitTests_Should_LieInTheFolderOfTheClassTheyTest);
 
-        failure.ShouldContain("BusTestHostClockTests → tests Titan.Bus.Testing.Hosts.BusTestHost, so it belongs in Testing/Hosts");
+        failure.ShouldContain("BusTestHostClockTests → tests Shop.Bus.Testing.Hosts.BusTestHost, so it belongs in Testing/Hosts");
         failure.ShouldNotContain("BusTestHostTests →");
     }
 
     [Fact]
     public void UnitTestRule_ShouldTakeAnyFolder_WhenTheClassHasANamespaceThatIsntItsProjects()
     {
-        var app = Shards()
-            .WithProject("Titan.Shard.Contracts", "global::Titan.Messages.PayoutRotated.PayoutRotatedMessage")
-            .WithTestsUsing(["Titan.Shard.Contracts"], DomainTests, "Features.Shards.PayoutRotated.PayoutRotatedMessageTests", "PayoutRotatedMessageJsonTests");
+        var app = Orders()
+            .WithProject("Shop.Orders.Contracts", "global::Shop.Messages.OrderShipped.OrderShippedMessage")
+            .WithTestsUsing(["Shop.Orders.Contracts"], DomainTests, "Features.Orders.OrderShipped.OrderShippedMessageTests", "OrderShippedMessageJsonTests");
 
         var failure = FailureOf(new Rules(app).UnitTests_Should_LieInTheFolderOfTheClassTheyTest);
 
-        failure.ShouldContain("PayoutRotatedMessageJsonTests → tests Titan.Messages.PayoutRotated.PayoutRotatedMessage, so it belongs in that class' folder");
-        failure.ShouldNotContain("PayoutRotatedMessageTests →");
+        failure.ShouldContain("OrderShippedMessageJsonTests → tests Shop.Messages.OrderShipped.OrderShippedMessage, so it belongs in that class' folder");
+        failure.ShouldNotContain("OrderShippedMessageTests →");
     }
 
     [Fact]
     public void TestCodeRule_ShouldNameWhatIsntATest_InTheProjectsRoot()
     {
-        var app = Shards()
-            .WithTestCode(IntegrationTests, "ShardHostFixture", "Fixtures.ShardClock")
-            .WithTests(DomainTests, "PayoutClockTests");
+        var app = Orders()
+            .WithTestCode(IntegrationTests, "OrderHostFixture", "Fixtures.OrderClock")
+            .WithTests(DomainTests, "PriceClockTests");
 
         var failure = FailureOf(new Rules(app).TestCode_Should_LieInAFolderNamedByItsPurpose);
 
-        failure.ShouldContain($"{IntegrationTests}.ShardHostFixture → isn't a test and lies in its project's root");
-        failure.ShouldNotContain("ShardClock");
-        failure.ShouldNotContain("PayoutClockTests");
+        failure.ShouldContain($"{IntegrationTests}.OrderHostFixture → isn't a test and lies in its project's root");
+        failure.ShouldNotContain("OrderClock");
+        failure.ShouldNotContain("PriceClockTests");
     }
 
     [Fact]
     public void TestCodeRule_ShouldNameTheTypeAndTheFolder_WhenTheFolderIsACatchAll()
     {
-        var app = Shards().WithTestCode(DomainTests, "Features.Shards.TestUtils.Builders.ShardBuilder", "Fixtures.Clock");
+        var app = Orders().WithTestCode(DomainTests, "Features.Orders.TestUtils.Builders.OrderBuilder", "Fixtures.Clock");
 
         var failure = FailureOf(new Rules(app).TestCode_Should_LieInAFolderNamedByItsPurpose);
 
-        failure.ShouldContain($"{DomainTests}.Features.Shards.TestUtils.Builders.ShardBuilder → lies in Features/Shards/TestUtils");
+        failure.ShouldContain($"{DomainTests}.Features.Orders.TestUtils.Builders.OrderBuilder → lies in Features/Orders/TestUtils");
         failure.ShouldNotContain("Fixtures");
     }
 
@@ -221,8 +221,8 @@ public sealed class ConventionalTestLayoutTestsTests
     [Fact]
     public void AListedClass_ShouldBeLeftOut()
     {
-        const string testClass = "Features.Shards.ShardAssemblyLayoutsTests";
-        var app = Shards().WithTests(DomainTests, testClass, "Features.Shards.Entities.ShardTests");
+        const string testClass = "Features.Orders.OrderAssemblyLayoutsTests";
+        var app = Orders().WithTests(DomainTests, testClass, "Features.Orders.Entities.OrderTests");
         var rules = new Rules(app, app.TypeOf($"{DomainTests}.{testClass}"));
 
         FailureOf(rules.UnitTests_Should_LieInTheFolderOfTheClassTheyTest).ShouldNotContain(testClass);
@@ -231,9 +231,9 @@ public sealed class ConventionalTestLayoutTestsTests
     [Fact]
     public void AListedClass_ShouldBeNamed_WhenItKeepsTheRule()
     {
-        var app = Shards().WithTests(DomainTests, "Features.Shards.ShardTests", "Features.Shards.Entities.ShardRankTests");
-        var kept = app.TypeOf($"{DomainTests}.Features.Shards.ShardTests");
-        var broken = app.TypeOf($"{DomainTests}.Features.Shards.Entities.ShardRankTests");
+        var app = Orders().WithTests(DomainTests, "Features.Orders.OrderTests", "Features.Orders.Entities.OrderPriceTests");
+        var kept = app.TypeOf($"{DomainTests}.Features.Orders.OrderTests");
+        var broken = app.TypeOf($"{DomainTests}.Features.Orders.Entities.OrderPriceTests");
 
         var failure = FailureOf(new Rules(app, kept, broken).LeftOut_Should_NameOnlyClassesThatBreakTheRule);
 
@@ -248,24 +248,24 @@ public sealed class ConventionalTestLayoutTestsTests
         Should.NotThrow(new RulesOfThisAssembly().UnitTests_Should_LieInTheFolderOfTheClassTheyTest);
     }
 
-    private static SampleApp Shards()
+    private static SampleApp Orders()
         => new SampleApp().WithProject(
             Domain,
-            "PayoutClock",
-            "Features.Shards.Shard",
-            "Features.Shards.Entities.ShardMember",
-            "Features.Shards.Services.IPayoutRules");
+            "PriceClock",
+            "Features.Orders.Order",
+            "Features.Orders.Entities.OrderLine",
+            "Features.Orders.Services.IPriceRules");
 
     private static SampleApp Requests()
         => new SampleApp()
             .WithProject(
                 Application,
                 "ApplicationServiceRegistration",
-                "Features.Shards.CreateShard.CreateShardCommand",
-                "Features.Shards.CreateShard.CreateShardCommandHandler",
-                "Features.Shards.GetShard.GetShardQuery")
-            .WithProject(Persistence, "Repositories.GetShardRepository")
-            .WithProject(Presentation, "Endpoints.Shards.CreateShardEndpoint");
+                "Features.Orders.CreateOrder.CreateOrderCommand",
+                "Features.Orders.CreateOrder.CreateOrderCommandHandler",
+                "Features.Orders.GetOrder.GetOrderQuery")
+            .WithProject(Persistence, "Repositories.GetOrderRepository")
+            .WithProject(Presentation, "Endpoints.Orders.CreateOrderEndpoint");
 
     private static string FailureOf(Action rule)
         => Should.Throw<ShouldAssertException>(rule).Message;

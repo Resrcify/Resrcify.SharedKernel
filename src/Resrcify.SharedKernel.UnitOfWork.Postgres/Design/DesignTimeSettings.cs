@@ -11,7 +11,7 @@ internal static class DesignTimeSettings
     private const string PersistenceSuffix = ".Persistence";
 
     /// <summary>
-    /// The Web project next to a Persistence project: <c>Titan.Shard.Persistence</c> → <c>Titan.Shard.Web</c>;
+    /// The Web project next to a Persistence project: <c>Shop.Orders.Persistence</c> → <c>Shop.Orders.Web</c>;
     /// <see langword="null"/> for an assembly not named <c>*.Persistence</c>.
     /// </summary>
     public static string? WebProjectFor(string? assemblyName)

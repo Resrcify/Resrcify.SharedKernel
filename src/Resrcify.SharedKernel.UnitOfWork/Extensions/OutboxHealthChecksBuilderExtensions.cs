@@ -31,7 +31,7 @@ public static class OutboxHealthChecksBuilderExtensions
     /// </para>
     /// </summary>
     /// <param name="tags">The check's tags: <see cref="HealthTags.Ready"/> when <see langword="null"/>; <c>[]</c> for none.</param>
-    /// <example><c>services.AddHealthChecks().AddOutbox&lt;ShardDbContext&gt;();</c></example>
+    /// <example><c>services.AddHealthChecks().AddOutbox&lt;OrdersDbContext&gt;();</c></example>
     public static IHealthChecksBuilder AddOutbox<TDbContext>(
         this IHealthChecksBuilder builder,
         TimeSpan? maxWaitingAge = null,

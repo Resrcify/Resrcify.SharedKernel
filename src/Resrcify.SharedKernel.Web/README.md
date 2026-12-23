@@ -182,7 +182,7 @@ works as the method group does. The `Task<Result>` form (no value) hands over th
 answers one function per case:
 
 ```csharp
-return await sender.Send(new RenameShardCommand(id, name), cancellationToken)   // Task<Outcome<ShardDto, NameTaken>>
+return await sender.Send(new RenameProductCommand(id, name), cancellationToken)   // Task<Outcome<ProductDto, NameTaken>>
     .Match(
         Results.Ok,
         HttpResultExtensions.ToProblemDetails,    // the typed error: 409 when NameTaken is a Conflict
@@ -207,28 +207,28 @@ Any request answered with a `Result` works, a type of your own implementing `IRe
 delegate returning anything else fails when the endpoint is mapped, not when it is called.
 
 ```csharp
-app.MapPostRequest(ApiEndpoints.Shards.AddShardMember,
-        (Guid shardId, long allyCode, AddShardMemberBody body) => new AddShardMemberCommand(shardId, allyCode, body.Emoji))
-    .WithName("Shards.AddShardMember")
-    .WithTags(ApiEndpoints.Shards.Tag)
+app.MapPostRequest(ApiEndpoints.Orders.AddOrderLine,
+        (Guid orderId, long productNumber, AddOrderLineBody body) => new AddOrderLineCommand(orderId, productNumber, body.Quantity))
+    .WithName("Orders.AddOrderLine")
+    .WithTags(ApiEndpoints.Orders.Tag)
     .WithApiVersionSet(ApiVersioning.VersionSet)
     .HasApiVersion(new ApiVersion(1, 0));
 
-app.MapGetRequest(ApiEndpoints.Shards.GetShard, (Guid shardId) => new GetShardByIdQuery(shardId));
-app.MapPostRequest(ApiEndpoints.Shards.Search, (SearchBody body) => new SearchShardsQuery(body.Name));   // a query by POST
-app.MapGetRequest(ApiEndpoints.Shards.GetAll, () => new GetAllActiveShardsQuery());
+app.MapGetRequest(ApiEndpoints.Orders.GetOrder, (Guid orderId) => new GetOrderByIdQuery(orderId));
+app.MapPostRequest(ApiEndpoints.Orders.Search, (SearchBody body) => new SearchOrdersQuery(body.Customer));   // a query by POST
+app.MapGetRequest(ApiEndpoints.Orders.GetAll, () => new GetAllOpenOrdersQuery());
 ```
 
 **Other answers.** `onSuccess` replaces 200/204: a delegate taking the value (or nothing) and returning an `IResult`. A
 `TypedResults` type describes itself for OpenAPI:
 
 ```csharp
-app.MapPostRequest(ApiEndpoints.Shards.Create, (CreateShardBody body) => new CreateShardCommand(body.Name),
-    onSuccess: (ShardDto shard) => TypedResults.Created($"/shards/{shard.Id}", shard));          // 201
+app.MapPostRequest(ApiEndpoints.Orders.Create, (CreateOrderBody body) => new CreateOrderCommand(body.Customer),
+    onSuccess: (OrderDto order) => TypedResults.Created($"/orders/{order.Id}", order));          // 201
 app.MapPostRequest(ApiEndpoints.Jobs.Run, (string job) => new RunJobCommand(job),
     onSuccess: () => TypedResults.Accepted("/jobs"));                                           // 202
-app.MapGetRequest(ApiEndpoints.Shards.GetShard, (Guid shardId) => new GetShardByIdQuery(shardId),
-    onSuccess: (GetShardByIdResponse response) => TypedResults.Ok(response.Shard));              // part of the result
+app.MapGetRequest(ApiEndpoints.Orders.GetOrder, (Guid orderId) => new GetOrderByIdQuery(orderId),
+    onSuccess: (GetOrderByIdResponse response) => TypedResults.Ok(response.Order));              // part of the result
 ```
 
 `onFailure` replaces problem details for one endpoint; for the whole app, configure `RequestEndpointOptions`:
@@ -247,23 +247,23 @@ command the scheduled job sends, so the run goes through the same pipeline (its 
 
 ```csharp
 [JsonConverter(typeof(JsonStringEnumConverter<JobType>))]
-public enum JobType { UpdateGuilds, Payouts, PurgeOld, CountGuilds }
+public enum JobType { UpdatePrices, Invoices, PurgeOld, CountProducts }
 
 public sealed record RunJobRequest(JobType Job, DateTime? At = null);
 
 app.MapJobRuns<RunJobRequest, JobType>("api/Jobs/run", request => request.Job, jobs => jobs
-        .Add<UpdateGuildsCommand>(JobType.UpdateGuilds)
-        .Add(JobType.Payouts, request => new ProcessPayoutsCommand(request.At))       // from the body
+        .Add<UpdatePricesCommand>(JobType.UpdatePrices)
+        .Add(JobType.Invoices, request => new SendInvoicesCommand(request.At))         // from the body
         .Add(JobType.PurgeOld, (_, services) => new PurgeOlderThanCommand(
             services.GetRequiredService<TimeProvider>().GetUtcNow()))                // from the request's services
-        .Add<CountGuildsCommand, Result<int>>(JobType.CountGuilds))
+        .Add<CountProductsCommand, Result<int>>(JobType.CountProducts))
     .WithName("Jobs.RunJob")
     .WithApiVersionSet(ApiVersioning.VersionSet)
     .HasApiVersion(new ApiVersion(1, 0))
     .RequireAuthorization(policy => policy.RequireRole("Admin"));
 ```
 
-The body is the service's request (`{ "job": "UpdateGuilds" }`). A command that succeeded answers 204, one that failed
+The body is the service's request (`{ "job": "UpdatePrices" }`). A command that succeeded answers 204, one that failed
 its problem details (`RequestEndpointOptions.OnFailure`). A name that isn't one of the enum's fails the body's binding,
 400 as on any endpoint; a number the enum doesn't define answers 404 `Jobs.UnknownJob`. The endpoint declares nothing of
 its own for OpenAPI: its document is that of a hand-written `MapPost` with the same body (the service's request and enum
@@ -288,16 +288,16 @@ Over HTTP, the endpoint passes the client's `Idempotency-Key` header to the requ
 first result: the same 200/201/204, marked `Idempotency-Replayed: true` by the request endpoints.
 
 ```csharp
-public sealed record CreateShardCommand(string Name) : ICommand<ShardDto>, IIdempotentRequest
+public sealed record CreateOrderCommand(string Customer) : ICommand<OrderDto>, IIdempotentRequest
 {
     public string? IdempotencyKey { get; init; }
     public string? IdempotencyScope { get; init; }   // whose keys: the user's ID
 }
 
-app.MapPostRequest(ApiEndpoints.Shards.Create,
-    (CreateShardBody body, [FromHeader(Name = IdempotencyHeaders.Key)] string? key, ClaimsPrincipal user) =>
-        new CreateShardCommand(body.Name) { IdempotencyKey = key, IdempotencyScope = user.GetUserId().Value.ToString() },
-    onSuccess: (ShardDto shard) => TypedResults.Created($"/shards/{shard.Id}", shard));
+app.MapPostRequest(ApiEndpoints.Orders.Create,
+    (CreateOrderBody body, [FromHeader(Name = IdempotencyHeaders.Key)] string? key, ClaimsPrincipal user) =>
+        new CreateOrderCommand(body.Customer) { IdempotencyKey = key, IdempotencyScope = user.GetUserId().Value.ToString() },
+    onSuccess: (OrderDto order) => TypedResults.Created($"/orders/{order.Id}", order));
 ```
 
 A repeat while the first is still handled is answered 409, a key used for a different request 422, and a blank or too
@@ -309,8 +309,8 @@ after sending. A key the endpoint must have is a validation rule on the request 
 `HttpResponseMessageExtensions.ToResultAsync` reads a response from another service:
 
 ```csharp
-using var response = await httpClient.GetAsync($"players/{id}", cancellationToken);
-Result<PlayerDto> player = await response.ToResultAsync<PlayerDto>(cancellationToken: cancellationToken);
+using var response = await httpClient.GetAsync($"customers/{id}", cancellationToken);
+Result<CustomerDto> customer = await response.ToResultAsync<CustomerDto>(cancellationToken: cancellationToken);
 ```
 
 - A success body is deserialized; a 204 or a `null` body gives `Http.EmptyContent`, a body that isn't JSON gives
@@ -326,7 +326,7 @@ to start from; a converter it inserts first wins over the enum converter:
 ```csharp
 var json = HttpResponseMessageExtensions.CreateJsonOptions();
 json.Converters.Insert(0, new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower));   // this upstream's enum names
-var player = await response.ToResultAsync<PlayerDto>(json, cancellationToken);
+var customer = await response.ToResultAsync<CustomerDto>(json, cancellationToken);
 ```
 
 The two directions live in two classes: `HttpResultExtensions` (`ToProblemDetails`, `Match`: a result to an HTTP
@@ -379,7 +379,7 @@ connection), a timeout or a handler's own cancellation, an HTTP call without an 
 its `Retry-After`. Any other exception stays the 500 above.
 
 A request ASP.NET Core couldn't bind (its `BadHttpRequestException`: a required query, route, header or body value left
-out, a value that doesn't parse, such as `/shards/abc` for a `Guid id`, a body that isn't valid JSON) isn't a fault of
+out, a value that doesn't parse, such as `/orders/abc` for a `Guid id`, a body that isn't valid JSON) isn't a fault of
 the service: it is answered with the exception's status (400, or 413, 415 ...) and problem details whose `errors` hold
 one `Validation` error coded with the parameter's name (`ErrorCodes.Request.Binding`, `Request`, when
 the exception names none), logged at `Debug`:
@@ -394,7 +394,7 @@ the problem's `detail` holds ASP.NET Core's own message. Minimal APIs throw the 
 `RouteHandlerOptions.ThrowOnBadRequest` is on, which ASP.NET Core does in Development only (elsewhere an empty 400),
 so `AddResultProblemDetails()` turns it on in every environment. To keep ASP.NET Core's default, set
 `options.ProblemDetailsForBindingFailures = false` (a `BadHttpRequestException` that reaches the handler is still
-answered as above). A service's own handler for it (Oracle's `BadRequestExceptionHandler`) and its
+answered as above). A service's own handler for it (a `BadRequestExceptionHandler`) and its
 `ThrowOnBadRequest = true` can go.
 
 It replaces `builder.Services.AddProblemDetails()` (it registers it); keep `app.UseExceptionHandler()`, or
@@ -417,9 +417,9 @@ with the parameter's name, its message `The value of parameter "<name>" is not v
 
 ```csharp
 builder.Services.AddHealthChecks()
-    .AddPostgres<ShardDbContext>()          // UnitOfWork.Postgres: ready by default
+    .AddPostgres<OrdersDbContext>()          // UnitOfWork.Postgres: ready by default
     .AddMessageBus()                        // MessageBus: ready by default
-    .AddOutbox<ShardDbContext>()            // UnitOfWork: ready by default (Degraded on a backlog)
+    .AddOutbox<OrdersDbContext>()            // UnitOfWork: ready by default (Degraded on a backlog)
     .AddQuartzJobs()                        // UnitOfWork: live by default
     .AddCheck<UpstreamHealthCheck>("upstream", tags: [HealthTags.Ready]);
 // ...
@@ -441,7 +441,7 @@ JSON: `status`, `duration`, and per check (`checks`) its `status`, `description`
 exception's message) and `tags`. The paths can be changed (`app.MapHealthEndpoints(paths => paths.LivePath = ...)`),
 and the returned builder adds conventions to all three. It needs no `AspNetCore.HealthChecks.UI.Client`.
 
-Before (each service):
+Before:
 
 ```csharp
 app.MapHealthChecks("health", new HealthCheckOptions { ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse }).AllowAnonymous();
@@ -503,7 +503,7 @@ content: never open these to everyone.
 
 ```csharp
 services
-    .AddHttpClient<ISwgohApiClient, SwgohApiClient>(client => client.BaseAddress = new Uri(url))
+    .AddHttpClient<ICatalogueClient, CatalogueClient>(client => client.BaseAddress = new Uri(url))
     .AddResultResilience(resilience => resilience.AlsoRetry.Add(StatusCodes.Status404NotFound));
 ```
 
@@ -550,10 +550,10 @@ The options are the client's named `ResultResilienceOptions` (named after the cl
 in code, from a configuration section, or both, and never reads `IConfiguration` itself:
 
 ```csharp
-// appsettings.json: "SwgohApiService": { "Resilience": { "AttemptTimeout": "00:01:00", "TotalTimeout": "00:01:35",
+// appsettings.json: "CatalogueService": { "Resilience": { "AttemptTimeout": "00:01:00", "TotalTimeout": "00:01:35",
 //   "CircuitBreaker": false, "Retries": { "MaxAttempts": 4, "FirstDelay": "00:00:01", "MaxDelay": "00:00:04", "Jitter": true } } }
-services.AddHttpClient<ISwgohApiClient, SwgohApiClient>()
-    .AddResultResilience("SwgohApiService:Resilience", resilience =>
+services.AddHttpClient<ICatalogueClient, CatalogueClient>()
+    .AddResultResilience("CatalogueService:Resilience", resilience =>
         resilience.RetryOnly = ResultResilienceOptions.SafeToRetryStatuses);
 ```
 
@@ -566,14 +566,11 @@ an `AttemptTimeout` longer than `TotalTimeout` (or one that isn't positive), a n
 failure ratio outside 0–1, no `Retries`, or a `RetryOnly` combined with `AlsoRetry` / `NeverRetry` or holding a status
 outside 400–599. A container used without a host gets that exception when it first builds the pipeline.
 
-Before (Sentinel's `SwgohApiResilienceOptions`): a class of its own with the same properties and production's values,
-a `Validate` method keeping `TotalTimeout` under HttpClient's 100 s, `AddOptions<...>().BindConfiguration(...).ValidateOnStart()`,
-and `configuration.GetSection(...).Get<...>()` to copy each value into `AddResultResilience`. After: production's
-values in the `configure` action, the tests' overrides under the same section (`Retries:FirstDelay` /
-`Retries:MaxDelay` for `RetryDelay` / `MaxRetryDelay`), and the one call:
+So the service needs no options class of its own to copy from: production's values go in the `configure` action, a
+test's overrides under the section (`Retries:FirstDelay`, `Retries:MaxDelay`), and one call holds both:
 
 ```csharp
-client.AddResultResilience("SwgohApiService:Resilience", resilience =>
+client.AddResultResilience("CatalogueService:Resilience", resilience =>
 {
     resilience.Retries = new RetrySchedule(4, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(4), Jitter: true);
     resilience.AttemptTimeout = TimeSpan.FromSeconds(60);
@@ -591,7 +588,7 @@ the service's place, so `ToResultAsync` reads it as a failure like any other, wi
 |---|---|---|
 | a timeout (`TimeoutRejectedException`) | 504, problem details | `ResultResilienceErrors.Timeout` (`Http.ResilienceTimeout`, `Timeout`) |
 | an open circuit (`BrokenCircuitException`) | 502, problem details | `ResultResilienceErrors.CircuitOpen` (`Http.CircuitOpen`, `ExternalFailure`) |
-| no answer (`HttpRequestException` without a status: refused, reset, a name that doesn't resolve) | 502, problem details | `ResultResilienceErrors.Unreachable(authority, cause)` (`Http.Unreachable`, `ExternalFailure`), e.g. `The service at swgohapi:8080 could not be reached: Connection refused (swgohapi:8080)` |
+| no answer (`HttpRequestException` without a status: refused, reset, a name that doesn't resolve) | 502, problem details | `ResultResilienceErrors.Unreachable(authority, cause)` (`Http.Unreachable`, `ExternalFailure`), e.g. `The service at catalogue:8080 could not be reached: Connection refused (catalogue:8080)` |
 
 The made-up response carries the header `Resrcify-Resilience: timeout` / `circuit-open` / `unreachable` (a response
 from the service called never does) and the request; `EnsureSuccessStatusCode` throws `HttpRequestException` for it, as
@@ -605,7 +602,7 @@ body of an answer it got (a connection reset halfway through a buffered response
 (`ExecutionRejectedException`: a timeout, a broken or isolated circuit, the rate limiter), when they are thrown, are
 transient to the outbox, the mediator's logging and the message bus. The other packages never name Polly's types.
 
-Before (Shard and Tournament):
+Before:
 
 ```csharp
 .AddPolicyHandler(HttpPolicyExtensions
@@ -821,7 +818,7 @@ longer total timeout raises it).
 
 ### API versioning and the OpenAPI documents
 
-The versioning every service sets up, in one call, and the version set its endpoints use
+API versioning in one call, and the version set a service's endpoints use
 (`Resrcify.SharedKernel.Web.Versioning`):
 
 ```csharp
@@ -835,7 +832,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 
 // An endpoint
-app.MapGet(Routes.Shards.Get, handler)
+app.MapGet(Routes.Orders.Get, handler)
     .WithApiVersionSet(ApiVersioning.VersionSet)
     .HasApiVersion(new ApiVersion(1, 0));
 ```
@@ -860,11 +857,11 @@ left to build: a `Program` that calls it needn't change, and a new one leaves it
 ### The CORS policy
 
 ```csharp
-services.AddServiceCors("ShardCors");   // Presentation's registration
-app.UseCors("ShardCors");               // Program.cs
+services.AddServiceCors("ShopCors");   // Presentation's registration
+app.UseCors("ShopCors");               // Program.cs
 ```
 
-A named policy allowing any origin, header and method, without credentials: the one every service defined. CORS isn't
+A named policy allowing any origin, header and method, without credentials. CORS isn't
 the authorization boundary: bearer tokens, which a browser never attaches on its own, guard every non-anonymous route,
 and `AllowAnyOrigin` excludes `AllowCredentials`, so no cookie or credentialed cross-site request rides it. A service
 that restricts its origins registers a policy of its own.
@@ -924,14 +921,14 @@ in another; place its mediator behaviors between the standard ones; and add its 
 an opt-in hook; an app that uses none of them behaves as with 5.1.0.
 
 ```csharp
-internal sealed class GameCallsModule(Action<AuthorizationPolicyBuilder>? policy = null)
+internal sealed class SupplierCallsModule(Action<AuthorizationPolicyBuilder>? policy = null)
     : IWebAppModule, IMediatorPipelineModule, ITelemetryModule
 {
-    public string Name => "GameCalls";
-    public IReadOnlyList<string> Namespaces { get; } = ["Shop.GameCalls"];
+    public string Name => "SupplierCalls";
+    public IReadOnlyList<string> Namespaces { get; } = ["Shop.SupplierCalls"];
 
     public void Register(IHostApplicationBuilder builder)
-        => builder.Services.AddModuleEndpoints(this, typeof(GameCallsModule).Assembly);   // its IEndpoints only
+        => builder.Services.AddModuleEndpoints(this, typeof(SupplierCallsModule).Assembly);   // its IEndpoints only
 
     public void ConfigurePipeline(ModulePipeline pipeline)                // Mediator: placed by name
         => pipeline
@@ -939,7 +936,7 @@ internal sealed class GameCallsModule(Action<AuthorizationPolicyBuilder>? policy
             .InsertAfter(StandardBehavior.Validation, typeof(GuestAuthPipelineBehavior<,>));
 
     public void ConfigureTelemetry(ServiceTelemetryOptions telemetry)     // Observability: its meter
-        => telemetry.Meters.Add(GameCallsMetrics.MeterName);
+        => telemetry.Meters.Add(SupplierCallsMetrics.MeterName);
 
     public void Map(IEndpointRouteBuilder endpoints)
     {
@@ -956,9 +953,9 @@ internal sealed class GameCallsModule(Action<AuthorizationPolicyBuilder>? policy
 }
 
 // Program.cs
-var modules = builder.AddModules(new GameCallsModule(admins), new UsersModule());
+var modules = builder.AddModules(new SupplierCallsModule(admins), new UsersModule());
 builder.Services.AddMediator(cfg => cfg
-    .RegisterServicesFromAssemblies(modules.Owns, typeof(GameCallsModule).Assembly)
+    .RegisterServicesFromAssemblies(modules.Owns, typeof(SupplierCallsModule).Assembly)
     .AddModuleStandardBehaviors(modules));                                 // Logging, Validation + what the modules use
 builder.Services.AddServiceTelemetry("shop", builder.Configuration);       // asks each ITelemetryModule, after AddModules
 ```

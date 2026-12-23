@@ -13,9 +13,6 @@ It replaces MassTransit with:
 - **Publish/subscribe** (integration events): `IEventBus.PublishAsync` in one service, an
   `IIntegrationEventHandler<TEvent>` in each service that wants it.
 
-Moving a service from MassTransit: the migration guide in the Resrcify.SwgohApi repository
-(`docs/migrating-from-masstransit.md`).
-
 It keeps **no state and adds no tables**. Durability comes from the service's existing **outbox**. The
 event commits with the aggregate that raised it, and the outbox marks it processed only after the replies
 have been gathered and applied. If anything fails, the outbox retries the whole event. These events run in
@@ -92,20 +89,20 @@ A message goes by its **class name** on the wire, without the namespace or assem
 requester's and the responder's classes (or the publisher's and the subscribers') only need the same name, and can
 live in different namespaces and packages. A request's queue is named after its request class, on both sides.
 
-When one side's class has another name, bind it to the other side's: `AddMessage<GuildPayload>(nameof(GetGuildRequest))`
-(`nameof` keeps it compiler-checked). For a breaking change, add a class with a new name (`ShardRankChangedV2`) and
+When one side's class has another name, bind it to the other side's: `AddMessage<ProductPayload>(nameof(GetProductRequest))`
+(`nameof` keeps it compiler-checked). For a breaking change, add a class with a new name (`OrderStatusChangedV2`) and
 run both while the other side moves. If two message types this service receives share a name, the first message fails
 with an error that names both.
 
-**Prefix event classes with their owner** (`ShardRankChanged`, `DiscordDeliveryFailed`). A request goes to its
+**Prefix event classes with their owner** (`OrderStatusChanged`, `MailDeliveryFailed`). A request goes to its
 owner's queue, but an event's name is global on the broker: two services publishing events of the same name would
 reach every subscriber of either. Each event carries its publisher's service name (its input queue, or
-`WithServiceName("shard")`), and a subscriber that sees one event name arrive from two services logs a warning and
+`WithServiceName("orders")`), and a subscriber that sees one event name arrive from two services logs a warning and
 counts it in `messagebus.events.name_clashes`.
 
 ## Requesting: scatter-gather
 
-In the **requesting** service (e.g. ShardManagement). It says what it asks for; it has no say over how fast it is
+In the **requesting** service (e.g. an order service). It says what it asks for; it has no say over how fast it is
 answered.
 
 ```csharp
@@ -114,15 +111,15 @@ answered.
 // using Resrcify.SharedKernel.MessageBus.Configuration;  (RabbitMqConnection, MessageBusBuilder)
 services.AddMessageBus(bus => bus
     .UseRabbitMqFromConfiguration()   // the MessageBus section: Host, Port, Username, Password
-    .WithServiceName("shardmanagement")
-    .AddRequest<PlayerArenaProfileRequest, PlayerArenaProfileResponse>()   // sent to the PlayerArenaProfileRequest queue
+    .WithServiceName("orders")
+    .AddRequest<ProductPriceRequest, ProductPriceResponse>()   // sent to the ProductPriceRequest queue
     .AddScatterGather());
 ```
 
 ### Connecting
 
-`UseRabbitMqFromConfiguration()` reads the `MessageBus` section every service already has, so a service needs no
-options class of its own for it:
+`UseRabbitMqFromConfiguration()` reads the `MessageBus` section, so a service needs no options class of its
+own for it:
 
 | Key | Environment variable | |
 |---|---|---|
@@ -133,11 +130,11 @@ options class of its own for it:
 | `MessageBus:VirtualHost` | `MessageBus__VirtualHost` | `/` by default |
 | `MessageBus:UseTls` | `MessageBus__UseTls` | `false` by default (`amqps://`) |
 
-These are the keys the services' appsettings and Kubernetes manifests set and `ServiceHostFixture` writes. The section
-is validated when the host starts, like `AddPostgresDbContext`'s `Database` section: a missing or wrong key stops the
-start, naming it (`MessageBus:Host is required.`). It isn't checked once nothing connects with it (the test harness, or
-`UseInMemory()` afterwards). The settings are `RabbitMqOptions`, registered as the default `IOptions<RabbitMqOptions>`:
-a service that opens a connection of its own reads them there (`options.Value.ToConnection()`). Another section:
+`ServiceHostFixture` (IntegrationTesting) writes the same keys. The section is validated when the host starts, like
+`AddPostgresDbContext`'s `Database` section: a missing or wrong key stops the start, naming it
+(`MessageBus:Host is required.`). It isn't checked once nothing connects with it (the test harness, or `UseInMemory()`
+afterwards). The settings are `RabbitMqOptions`, registered as the default `IOptions<RabbitMqOptions>`: a service that
+opens a connection of its own reads them there (`options.Value.ToConnection()`). Another section:
 `UseRabbitMqFromConfiguration("Bus")`.
 
 To run on RabbitMQ where the service is configured for it and in memory where it isn't (a local run without a broker),
@@ -158,7 +155,7 @@ connection-factory settings go in the configuration strategy, in both `Configure
 `AddScatterGather` opens a reply queue private to this service instance, so with several instances each one receives
 only its own replies. It is named after the service, `<service>.scatter.replies.<machine>-<guid>` (the service is the
 `WithServiceName` name, else the input queue; `scatter.replies.<machine>-<guid>` with neither), so a service without an
-input queue (Tournament, Oracle) is still recognisable in the management UI. It is durable and not exclusive (RabbitMQ
+input queue is still recognisable in the management UI. It is durable and not exclusive (RabbitMQ
 4.3 refuses a transient non-exclusive queue; an exclusive one would go with every reconnect), so on a virtual host whose
 default queue type is quorum it is a quorum queue; the broker deletes it 30 minutes after its instance stops using it
 (`x-expires`). Handlers need no registration:
@@ -169,35 +166,35 @@ outside the mediator's assemblies can be added with `AddScatterGather(extraAssem
 The aggregate raises an ordinary domain event. Make it `IDedupable` to keep one in flight per key:
 
 ```csharp
-public sealed record ShardRankSyncRequested(Guid Id, Guid ShardId) : DomainEvent(Id), IDedupable
+public sealed record OrderPricesRequested(Guid Id, Guid OrderId) : DomainEvent(Id), IDedupable
 {
-    public string DedupKey => ShardId.ToString("N");
+    public string DedupKey => OrderId.ToString("N");
 }
 ```
 
 The handler builds the requests, then applies the gathered replies. Don't save in it; the outbox commits.
 
 ```csharp
-internal sealed class SyncShardRanksHandler(IShardRepository shards)
-    : IScatterGatherHandler<ShardRankSyncRequested, PlayerArenaProfileRequest, PlayerArenaProfileResponse>
+internal sealed class PriceOrderHandler(IOrderRepository orders)
+    : IScatterGatherHandler<OrderPricesRequested, ProductPriceRequest, ProductPriceResponse>
 {
     public TimeSpan Timeout => TimeSpan.FromSeconds(50);
 
-    public async Task<IReadOnlyDictionary<string, PlayerArenaProfileRequest>> ScatterAsync(
-        ShardRankSyncRequested notification, CancellationToken cancellationToken)
+    public async Task<IReadOnlyDictionary<string, ProductPriceRequest>> ScatterAsync(
+        OrderPricesRequested notification, CancellationToken cancellationToken)
     {
-        var shard = await shards.GetShardWithMembers(notification.ShardId, cancellationToken);
-        return shard!.ShardMembers.ToDictionary(m => m.Id.ToString("N"), m => new PlayerArenaProfileRequest { ... });
+        var order = await orders.GetOrderWithLines(notification.OrderId, cancellationToken);
+        return order!.Lines.ToDictionary(line => line.Id.ToString("N"), line => new ProductPriceRequest { ... });
     }
 
     public async Task GatherAsync(
-        ShardRankSyncRequested notification, IGathered<PlayerArenaProfileResponse> replies, CancellationToken cancellationToken)
+        OrderPricesRequested notification, IGathered<ProductPriceResponse> replies, CancellationToken cancellationToken)
     {
         // replies.Results (by key), replies.Failures (each item's errors), replies.UnansweredKeys,
         // replies.SettledKeys (a definite answer: a result, or a failure that is the request's fault),
-        // or one item as a Result<PlayerArenaProfileResponse>: replies[key]
-        var shard = await shards.GetShardWithMembers(notification.ShardId, cancellationToken);
-        shard!.SyncShard(...);   // all or nothing: only when every member is in replies.SettledKeys
+        // or one item as a Result<ProductPriceResponse>: replies[key]
+        var order = await orders.GetOrderWithLines(notification.OrderId, cancellationToken);
+        order!.SetPrices(...);   // all or nothing: only when every line is in replies.SettledKeys
     }
 }
 ```
@@ -218,17 +215,17 @@ scatter and gather instead. It is sent like any request (`ISender.Send`), so pip
 bus asks, gathers, and hands the replies to the handler. `AddScatterGather` finds these handlers the same way.
 
 ```csharp
-internal sealed class GetGuildRanksQueryHandler
-    : IScatterGatherRequestHandler<GetGuildRanksQuery, PlayerArenaProfileRequest, PlayerArenaProfileResponse, Result<GuildRanks>>
+internal sealed class GetBasketPricesQueryHandler
+    : IScatterGatherRequestHandler<GetBasketPricesQuery, ProductPriceRequest, ProductPriceResponse, Result<BasketPrices>>
 {
     public TimeSpan Timeout => TimeSpan.FromSeconds(10);
 
-    public Task<IReadOnlyDictionary<string, PlayerArenaProfileRequest>> ScatterAsync(
-        GetGuildRanksQuery request, CancellationToken cancellationToken)
+    public Task<IReadOnlyDictionary<string, ProductPriceRequest>> ScatterAsync(
+        GetBasketPricesQuery request, CancellationToken cancellationToken)
         => ...;   // one request per key
 
-    public Task<Result<GuildRanks>> HandleAsync(
-        GetGuildRanksQuery request, IGathered<PlayerArenaProfileResponse> replies, CancellationToken cancellationToken)
+    public Task<Result<BasketPrices>> HandleAsync(
+        GetBasketPricesQuery request, IGathered<ProductPriceResponse> replies, CancellationToken cancellationToken)
         => ...;   // everything that came back, or what came before the timeout
 }
 ```
@@ -245,10 +242,10 @@ Code that isn't a scatter-gather handler (a query handler, a job) can ask throug
 `AddScatterGather` registers. It replaces MassTransit's `IRequestClient<T>`:
 
 ```csharp
-internal sealed class GuildProfileService(IScatterGatherClient client)
+internal sealed class ProductService(IScatterGatherClient client)
 {
-    public Task<Result<GetGuildResponse>> GetAsync(GetGuildRequest request, CancellationToken cancellationToken)
-        => client.RequestAsync<GetGuildRequest, GetGuildResponse>(request, TimeSpan.FromSeconds(30), cancellationToken);
+    public Task<Result<GetProductResponse>> GetAsync(GetProductRequest request, CancellationToken cancellationToken)
+        => client.RequestAsync<GetProductRequest, GetProductResponse>(request, TimeSpan.FromSeconds(30), cancellationToken);
 }
 ```
 
@@ -289,23 +286,23 @@ timeout (`timeoutForChunk`, given the chunk's number of items), and yields each 
   - no requests means no chunks;
   - a `chunkSize` below 1, or a negative budget, throws at the call.
 
-Collect everything, as a gather of guild profiles does with a budget:
+Collect everything, as a gather of products does with a budget:
 
 ```csharp
-var answered = new Dictionary<string, GetGuildResponse>(StringComparer.Ordinal);
+var answered = new Dictionary<string, GetProductResponse>(StringComparer.Ordinal);
 var counts = GatheredCounts.None;
-await foreach (var chunk in client.GatherInChunksAsync<GetGuildRequest, GetGuildResponse>(
+await foreach (var chunk in client.GatherInChunksAsync<GetProductRequest, GetProductResponse>(
     requests,
     chunkSize: 200,
-    timeoutForChunk: items => timeouts.For<GetGuildRequest>(items),
+    timeoutForChunk: items => timeouts.For<GetProductRequest>(items),
     budget: TimeSpan.FromMinutes(5),
     cancellationToken))
 {
     switch (chunk.Status)
     {
         case GatheredChunkStatus.Gathered:
-            foreach (var (guildId, guild) in chunk.Gathered!.Results)
-                answered[guildId] = guild;
+            foreach (var (productId, product) in chunk.Gathered!.Results)
+                answered[productId] = product;
             counts += chunk.Counts;
             LogChunkGathered(chunk.Index + 1, chunk.Count, chunk.Counts.Answered, chunk.Keys.Count, chunk.Timeout);
             break;
@@ -320,22 +317,22 @@ await foreach (var chunk in client.GatherInChunksAsync<GetGuildRequest, GetGuild
 ```
 
 Or process each chunk as it comes, so at most two chunks' answers are held (the one being stored and the next, gathered
-meanwhile), as storing the tracked players' profiles does (each chunk in a scope of its own):
+meanwhile), as storing what each supplier has in stock does (each chunk in a scope of its own):
 
 ```csharp
-await foreach (var chunk in client.GatherInChunksAsync<PlayerProfileRequest, PlayerProfileResponse>(
+await foreach (var chunk in client.GatherInChunksAsync<StockRequest, StockResponse>(
     requests,
     chunkSize: 10,
-    timeoutForChunk: items => timeouts.For<PlayerProfileRequest>(items),
+    timeoutForChunk: items => timeouts.For<StockRequest>(items),
     cancellationToken: cancellationToken))
 {
     counts += chunk.Counts;
     if (!chunk.IsGathered)
-        continue;   // a failed chunk is logged; the next run asks for its players again
+        continue;   // a failed chunk is logged; the next run asks for its items again
 
     await using var scope = scopes.CreateAsyncScope();
     await scope.ServiceProvider
-        .GetRequiredService<TrackedPlayersChunk>()
+        .GetRequiredService<StockChunk>()
         .StoreAsync(chunk.Gathered.Results.Values, cancellationToken);
 }
 ```
@@ -358,7 +355,7 @@ gets each item as one:
 | Never answers | The item is in `UnansweredKeys`; `replies[key]` is `ScatterGather.Unanswered` (`ErrorType.Timeout`). |
 
 A failure is an answer: it settles the item without waiting for the timeout. Type its errors for what they mean:
-"no result" (e.g. the player doesn't exist) is `NotFound`, answered at once; an upstream that is down stays a
+"no result" (e.g. the product doesn't exist) is `NotFound`, answered at once; an upstream that is down stays a
 `Failure`, so it is tried again. Change the rule per queue with `queue.AnswerFailure = errors => ...`.
 
 A requester that must not mistake an outage for "no result" uses `replies.SettledKeys`: the items with a definite
@@ -375,21 +372,21 @@ A responder's `HandleAsync` gets a cancellation token. Pass it on (e.g. to the H
 
 ## Responding: rate-limited queues
 
-In the **providing** service (e.g. SwgohApi). The provider owns the queue and its limits: it knows what its
+In the **providing** service (e.g. a catalogue). The provider owns the queue and its limits: it knows what its
 upstream allows, and every requester shares the same queue, so the limit holds however many services ask.
 
 ```csharp
-services.AddHealthChecks().AddCheck<GalaxyOfHeroesServiceHealthCheck>("galaxy-of-heroes-api", tags: ["ready", "game"]);
+services.AddHealthChecks().AddCheck<SupplierHealthCheck>("supplier-api", tags: ["ready", "supplier"]);
 services.AddMessageBus(bus => bus
     .UseRabbitMq(...)
-    // Consumes the PlayerArenaProfileRequest queue. Gate it on a tag only the upstream's check carries.
-    .AddRateLimitedQueue<PlayerArenaProfileRequest, PlayerArenaProfileResponse, PlayerArenaProfileHandler>(
-        queue => { queue.PerSecond = 90; queue.Burst = 5; queue.HealthCheckTag = "game"; }));
+    // Consumes the ProductPriceRequest queue. Gate it on a tag only the upstream's check carries.
+    .AddRateLimitedQueue<ProductPriceRequest, ProductPriceResponse, ProductPriceHandler>(
+        queue => { queue.PerSecond = 90; queue.Burst = 5; queue.HealthCheckTag = "supplier"; }));
 
-internal sealed class PlayerArenaProfileHandler(ISender sender)
-    : IRequestResponder<PlayerArenaProfileRequest, PlayerArenaProfileResponse>
+internal sealed class ProductPriceHandler(ISender sender)
+    : IRequestResponder<ProductPriceRequest, ProductPriceResponse>
 {
-    public async Task<Result<PlayerArenaProfileResponse>> HandleAsync(PlayerArenaProfileRequest request, CancellationToken ct)
+    public async Task<Result<ProductPriceResponse>> HandleAsync(ProductPriceRequest request, CancellationToken ct)
         => ...;   // NotFound/Validation/...: answered at once; any other failure: tried again, then answered
 }
 ```
@@ -408,9 +405,9 @@ Most responders only turn the request into a mediator request and send it. That 
 ```csharp
 services.AddMessageBus(bus => bus
     .UseRabbitMq(...)
-    .AddRateLimitedQueue<GetGuildRequest, GetGuildResponse>(
-        request => new GetGuild(request.GuildId),          // an IRequest<Result<GetGuildResponse>>
-        queue => { queue.PerSecond = 18; queue.HealthCheckTag = "game"; }));
+    .AddRateLimitedQueue<GetProductRequest, GetProductResponse>(
+        request => new GetProduct(request.ProductId),          // an IRequest<Result<GetProductResponse>>
+        queue => { queue.PerSecond = 18; queue.HealthCheckTag = "supplier"; }));
 ```
 
 The mediator's handler (with its pipeline behaviors) answers, and its result is treated like a responder's (see
@@ -425,34 +422,34 @@ registered, so a service configures them like any options: from its own typed op
 the container. No `IConfiguration`, no `GetSection`:
 
 ```csharp
-// appsettings.json: "GalaxyOfHeroes": { "Queues": { "HealthCheckTag": "game", "Guild": { "Prefetch": 4 }, ... } }
-services.AddOptions<GameQueues>()
-    .BindConfiguration("GalaxyOfHeroes:Queues", binder => binder.ErrorOnUnknownConfiguration = true)   // a misspelt key fails
+// appsettings.json: "Supplier": { "Queues": { "HealthCheckTag": "supplier", "Product": { "Prefetch": 4 }, ... } }
+services.AddOptions<SupplierQueues>()
+    .BindConfiguration("Supplier:Queues", binder => binder.ErrorOnUnknownConfiguration = true)   // a misspelt key fails
     .ValidateOnStart();
-services.AddSingleton<GameBudgets>();   // from IOptions<GameRateLimits>: one SharedRateLimiterStrategy per budget
+services.AddSingleton<SupplierBudgets>();   // from IOptions<SupplierRateLimits>: one SharedRateLimiterStrategy per budget
 
 services.AddMessageBus(bus => bus
     .UseRabbitMqFromConfiguration()
-    .AddRateLimitedQueue<GetGuildRequest, GetGuildResponse>(request => new GetGuild(request))
-    .AddRateLimitedQueue<LeaderboardRequest, LeaderboardResponse>(request => new GetLeaderboard(request)));
+    .AddRateLimitedQueue<GetProductRequest, GetProductResponse>(request => new GetProduct(request))
+    .AddRateLimitedQueue<PriceListRequest, PriceListResponse>(request => new GetPriceList(request)));
 
 // After AddMessageBus: these run after the registrations' defaults, so they win.
-services.AddOptions<RateLimitedQueueOptions>(RateLimitedQueueOptions.NameFor<GetGuildRequest>())
-    .Configure<IOptions<GameQueues>, GameBudgets>((queue, queues, budgets) =>
+services.AddOptions<RateLimitedQueueOptions>(RateLimitedQueueOptions.NameFor<GetProductRequest>())
+    .Configure<IOptions<SupplierQueues>, SupplierBudgets>((queue, queues, budgets) =>
     {
         queue.RateLimiter = budgets.Authenticated;   // the same instance on every queue of the budget: one limiter
-        queue.Prefetch = queues.Value.Guild.Prefetch;
+        queue.Prefetch = queues.Value.Product.Prefetch;
         queue.HealthCheckTag = queues.Value.HealthCheckTag;
     });
-services.AddOptions<RateLimitedQueueOptions>(RateLimitedQueueOptions.NameFor<LeaderboardRequest>())
-    .Configure<IOptions<GameQueues>, GameBudgets>((queue, queues, budgets) =>
+services.AddOptions<RateLimitedQueueOptions>(RateLimitedQueueOptions.NameFor<PriceListRequest>())
+    .Configure<IOptions<SupplierQueues>, SupplierBudgets>((queue, queues, budgets) =>
     {
         queue.RateLimiter = budgets.Authenticated;
-        queue.Prefetch = queues.Value.Leaderboard.Prefetch;
+        queue.Prefetch = queues.Value.PriceList.Prefetch;
         queue.HealthCheckTag = queues.Value.HealthCheckTag;
     });
 
-internal sealed class GameBudgets(IOptions<GameRateLimits> limits)
+internal sealed class SupplierBudgets(IOptions<SupplierRateLimits> limits)
 {
     public SharedRateLimiterStrategy Authenticated { get; } =
         SharedRateLimiterStrategy.TokenBucket(limits.Value.Authenticated.PerSecond, limits.Value.Authenticated.Burst);
@@ -464,7 +461,7 @@ internal sealed class GameBudgets(IOptions<GameRateLimits> limits)
   (`Configure`, `Configure<TDep>`, `BindConfiguration`) runs after it and wins; what it registers **before** runs first,
   and `configure` wins over it; a `PostConfigure` always runs last. The options are read once, when the host starts.
 - **A shared budget is one instance.** Queues share a `SharedRateLimiterStrategy` by being given the same instance:
-  hold it in a singleton (as `GameBudgets` above) and give every queue of the budget that instance. A transient
+  hold it in a singleton (as `SupplierBudgets` above) and give every queue of the budget that instance. A transient
   registration, or a strategy made per queue, gives each queue a budget of its own.
 - **A bucket on the container's clock.** `TokenBucketRateLimiterStrategy` and `SharedRateLimiterStrategy.TokenBucket`
   refill on .NET's own timer unless given a `TimeProvider`: `new TokenBucketRateLimiterStrategy(time)` and
@@ -480,7 +477,7 @@ internal sealed class GameBudgets(IOptions<GameRateLimits> limits)
   `Burst` not negative, `Prefetch` unset or at least 1, a positive `HealthCheckInterval`, a non-empty `HealthCheckTag`
   when set, a `RateLimiter` and an `AnswerFailure`, and `Retries`' waits within what `Task.Delay` takes (49.7 days). A
   bad value fails the start with an `OptionsValidationException` naming the queue and the key:
-  `The rate-limited queue GetGuildRequest's PerSecond must be at least 1; it is 0.`
+  `The rate-limited queue GetProductRequest's PerSecond must be at least 1; it is 0.`
 
 ## Publish/subscribe: integration events
 
@@ -493,10 +490,10 @@ the outbox runs it: the change and its domain event commit together, and the pub
 ```csharp
 services.AddMessageBus(bus => bus.UseRabbitMq(...));   // nothing to register for publishing
 
-internal sealed class RankChangedEventHandler(IEventBus eventBus) : IDomainEventHandler<RankChangedEvent>
+internal sealed class StatusChangedEventHandler(IEventBus eventBus) : IDomainEventHandler<StatusChangedEvent>
 {
-    public Task Handle(RankChangedEvent notification, CancellationToken cancellationToken)
-        => eventBus.PublishAsync(new RankChangedEventMessage(...), cancellationToken);
+    public Task Handle(StatusChangedEvent notification, CancellationToken cancellationToken)
+        => eventBus.PublishAsync(new StatusChangedEventMessage(...), cancellationToken);
 }
 ```
 
@@ -513,17 +510,17 @@ another module consumes them like any service would.
 ```csharp
 services.AddMessageBus(bus => bus
     .UseRabbitMq(...)
-    .WithInputQueue("discordmanagement")
+    .WithInputQueue("mail")
     .AddEventHandlers()   // subscribes to every event with an IIntegrationEventHandler
-    // Optional: one at a time per shard, like MassTransit's UsePartitioner(16, e => e.ShardId).
-    // In publish order per shard; the service's input queue then has a single active consumer (one instance
+    // Optional: one at a time per order, like MassTransit's UsePartitioner(16, e => e.OrderId).
+    // In publish order within an order; the service's input queue then has a single active consumer (one instance
     // consumes, the others stand by). See HandleInPartitions for retries and the error queue.
-    .ConfigureSubscription<PayoutRotatedEventMessage>(options => options.HandleInPartitions(e => e.ShardId)));
+    .ConfigureSubscription<OrderPaidEventMessage>(options => options.HandleInPartitions(e => e.OrderId)));
 
-internal sealed class RankChangedEventMessageHandler(ISender sender) : IIntegrationEventHandler<RankChangedEventMessage>
+internal sealed class StatusChangedEventMessageHandler(ISender sender) : IIntegrationEventHandler<StatusChangedEventMessage>
 {
-    public Task<Result> HandleAsync(RankChangedEventMessage integrationEvent, CancellationToken cancellationToken)
-        => sender.Send(new NotifyRankChangedCommand(...), cancellationToken);
+    public Task<Result> HandleAsync(StatusChangedEventMessage integrationEvent, CancellationToken cancellationToken)
+        => sender.Send(new NotifyStatusChangedCommand(...), cancellationToken);
 }
 ```
 
@@ -532,10 +529,10 @@ written:
 
 ```csharp
 services.AddMessageBus(bus => bus
-    .WithInputQueue("discordmanagement")
-    .ForwardEvent<RankChangedEventMessage>(message => new RankChangedEvent(message))          // a notification
-    .ForwardEvent<ShardDeliveryDisabledEventMessage>(message => new DisableDeliveryCommand(message.ShardId))   // a command
-    .ForwardEvent<RankMovedEventMessage, Result<int>>(message => new CountRanksCommand(message.ShardId)));     // a command answering a value
+    .WithInputQueue("mail")
+    .ForwardEvent<StatusChangedEventMessage>(message => new StatusChangedEvent(message))          // a notification
+    .ForwardEvent<OrderCancelledEventMessage>(message => new StopShipmentCommand(message.OrderId))   // a command
+    .ForwardEvent<OrderChangedEventMessage, Result<int>>(message => new CountLinesCommand(message.OrderId)));     // a command answering a value
 ```
 
 A command answering a value (an `ICommand<T>`) names its result type, as above: only whether it succeeded is the
@@ -582,7 +579,7 @@ var listed = await errorQueue.ListAsync(max: 100);          // Result<ErrorQueue
 // each FailedMessage: MessageId, MessageType (wire name), SourceQueue, Error (the handler and its errors),
 // SentOnUtc, Headers, Text (a JSON body as text, unzipped) and Body
 await errorQueue.RetryAsync(listed.Value.Messages[0].MessageId);   // moves it back
-await errorQueue.RetryAllAsync("ShardRankChanged");                // every one of a type (or every one: null)
+await errorQueue.RetryAllAsync("OrderStatusChanged");              // every one of a type (or every one: null)
 await errorQueue.DeleteAsync(messageId);
 await errorQueue.DeleteAllAsync();
 ```
@@ -614,7 +611,7 @@ message back to the queue it failed on once its wait is over, a few times, each 
 ```csharp
 services.AddMessageBus(bus => bus
     .UseRabbitMqFromConfiguration()
-    .WithInputQueue("discordmanagement")
+    .WithInputQueue("mail")
     .AddEventHandlers()
     .WithErrorQueueRedelivery());   // or .WithErrorQueueRedelivery(redelivery => redelivery.Waits = [TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(10)])
 ```
@@ -631,11 +628,11 @@ positive `LookInterval`, `MessagesPerLook` at least 1 (`The error queue redelive
 it is 0.`). A service without an input queue has no error queue, so it does nothing there.
 
 - **Given up.** A message that fails again after its last redelivery stays in the error queue: logged once at Warning
-  (`Error queue discordmanagement.error: message … (RankChanged) from discordmanagement given up after 4 redeliveries;
+  (`Error queue mail.error: message … (StatusChanged) from mail given up after 4 redeliveries;
   it stays in the error queue`) and counted in `messagebus.messages.given_up`, next to `messagebus.messages.dead_lettered`
   (which counts each failure, redeliveries' included). It is then the error queue's as before: shown, deleted or moved
   back with `IErrorQueue` and the admin endpoints. Each redelivery is logged at Information (`… moved message … back to
-  discordmanagement, redelivery 2 of 4`) and counted in `messagebus.messages.redelivered`. A message that doesn't say
+  mail, redelivery 2 of 4`) and counted in `messagebus.messages.redelivered`. A message that doesn't say
   which queue it failed on is never moved (logged once).
 - **The schedule is in the message's headers**, so it survives restarts and holds across instances:
   `resrcify-redelivery-count` (how many times the redelivery moved it back), `resrcify-redelivered-on` (when it last
@@ -670,13 +667,13 @@ the cluster's one address (in Kubernetes, its Service), not at a list of nodes.
 `UseInMemory()` runs every bus of the service in memory: scatter-gather, rate-limited queues and publish/subscribe
 all work within the process. Use it for local runs without a broker and in tests; messages don't survive a restart.
 
-To choose between the two from the host's configuration, the rule the services share:
+To choose between the two from the host's configuration:
 
 ```csharp
 // Infrastructure, with the host's IConfiguration and IHostEnvironment (builder.Configuration, builder.Environment).
 services.AddMessageBus(bus => bus
     .UseTransportFromConfiguration(configuration, environment)
-    .WithServiceName("sandbox"));
+    .WithServiceName("orders"));
 ```
 
 | `MessageBus` section | Environment | Transport |
@@ -713,8 +710,8 @@ property, a changed nested class). One line in a test does:
 
 ```csharp
 [Fact]
-public void SentinelArenaUnitsChanged_ShouldReadAsDiscordsCopy()
-    => MessageContract.Differences<Sentinel.SentinelArenaUnitsChanged, Discord.SentinelArenaUnitsChanged>(Sample)
+public void StockLevelsChanged_ShouldReadAsTheSubscribersCopy()
+    => MessageContract.Differences<Warehouse.StockLevelsChanged, Mail.StockLevelsChanged>(Sample)
         .ShouldBeEmpty();
 ```
 
@@ -724,7 +721,7 @@ value in every property, nested ones and lists included.
 
 Where the sender's class isn't at hand (another repository), check the real message as it arrived instead: in a test
 handler on the receiving side, read the body of the message being handled and pass it with this side's class,
-`MessageContract.Differences<Discord.SentinelArenaUnitsChanged>(json)` (or `Differences(type, json)`). An end-to-end
+`MessageContract.Differences<Mail.StockLevelsChanged>(json)` (or `Differences(type, json)`). An end-to-end
 test that runs the real sender then fails on a renamed or missing property, whether or not it asserts that field.
 
 ## Large messages: compression
@@ -737,7 +734,7 @@ The format is Rebus' own `EnableCompression` (the body gzipped, header `rbs2-con
 rule), so a service on plain Rebus compression reads what this bus sends and the other way round. It is faster:
 it compresses at `CompressionLevel.Fastest` (Rebus: `Optimal`), and unzips into a buffer sized from the gzip trailer
 instead of a growing stream (falling back to growing when the trailer can't be believed). The compressed body is
-larger. For a 755 KB roster message (`MessageCompressionBenchmarks` in the PerformanceTests): zipping takes 1.8 ms
+larger. For a 755 KB message (`MessageCompressionBenchmarks` in the PerformanceTests): zipping takes 1.8 ms
 instead of 7.2 ms, unzipping 0.86 ms and 0.74 MB allocated instead of 0.82 ms and 2.7 MB, and the body is 313 KB
 instead of 189 KB. A forwarded or dead-lettered message stays compressed.
 
@@ -765,7 +762,7 @@ internal sealed class RetryAndConfirmsStrategy : IBusConfigurationStrategy
 services.AddMessageBus(bus => bus
     .UseRabbitMq(...)
     .UseConfigurationStrategy(new RetryAndConfirmsStrategy())   // or a factory: provider => ...
-    .AddRateLimitedQueue<GuildRequest, GuildResponse, GuildHandler>(
+    .AddRateLimitedQueue<ProductRequest, ProductResponse, ProductHandler>(
         queue => queue.RateLimiter = new SlidingWindowStrategy()));
 ```
 
@@ -780,7 +777,7 @@ services.AddHealthChecks().AddMessageBus();   // tagged HealthTags.Ready (Abstra
 
 It watches the bus' own connection to RabbitMQ, so it **replaces a RabbitMQ check of the service's**: delete
 `AddRabbitMQ(...)` (and the `AspNetCore.HealthChecks.Rabbitmq` package), and the `IConnection` built by hand for it
-(`services.AddSingleton<IConnection>(sp => factory.CreateConnectionAsync(...))`). Before (Sentinel, Shard, SwgohApi):
+(`services.AddSingleton<IConnection>(sp => factory.CreateConnectionAsync(...))`). Before:
 
 ```csharp
 services.AddSingleton<IConnection>(sp => new ConnectionFactory { ... }.CreateConnectionAsync("health").GetAwaiter().GetResult());

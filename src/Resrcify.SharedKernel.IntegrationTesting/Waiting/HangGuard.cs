@@ -13,10 +13,10 @@ namespace Resrcify.SharedKernel.IntegrationTesting.Waiting;
 /// takes, saying what it waited for, instead of hanging the run.
 /// </summary>
 /// <remarks>
-/// The limit is a hang detector, not a timing assertion: a passing run never reaches it, so a long one costs nothing but
-/// the time a broken run takes to fail. Ten minutes covers the slowest correct waits the services have (a cold image
-/// pull on a CI runner, a game-data download through a stand-in) with room to spare; a suite that wants a broken run to
-/// fail sooner passes its own <c>limit</c>.
+/// The limit is a hang detector, not a timing assertion: a passing run never reaches it, so a long one costs nothing
+/// but the time a broken run takes to fail. Ten minutes covers the slowest correct waits (a cold image pull on a CI
+/// runner, a large download through a stand-in) with room to spare; a suite that wants a broken run to fail sooner
+/// passes its own <c>limit</c>.
 /// </remarks>
 public static class HangGuard
 {

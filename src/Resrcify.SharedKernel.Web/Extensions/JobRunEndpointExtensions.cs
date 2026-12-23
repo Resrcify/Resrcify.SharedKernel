@@ -21,7 +21,7 @@ public static class JobRunEndpointExtensions
 {
     /// <summary>
     /// Maps <c>POST <paramref name="pattern"/></c> with a <typeparamref name="TRequest"/> body naming a
-    /// <typeparamref name="TJob"/> (<c>{ "job": "UpdateGuilds" }</c>): it sends that job's command through the mediator
+    /// <typeparamref name="TJob"/> (<c>{ "job": "UpdatePrices" }</c>): it sends that job's command through the mediator
     /// and answers 204 when it succeeded, problem details when it failed (<see cref="RequestEndpointOptions.OnFailure"/>).
     /// A name that isn't one of the enum's fails the body's binding (400, as on any endpoint); a number the enum doesn't
     /// define answers 404 <see cref="ErrorCodes.Jobs.UnknownJob"/>.
@@ -40,8 +40,8 @@ public static class JobRunEndpointExtensions
     /// <example>
     /// <code>
     /// app.MapJobRuns&lt;RunJobRequest, JobType&gt;("api/Jobs/run", request =&gt; request.Job, jobs =&gt; jobs
-    ///         .Add&lt;UpdateGuildsCommand&gt;(JobType.UpdateGuilds)
-    ///         .Add(JobType.Payouts, request =&gt; new ProcessPayoutCyclesCommand(request.At)))
+    ///         .Add&lt;UpdatePricesCommand&gt;(JobType.UpdatePrices)
+    ///         .Add(JobType.Invoices, request =&gt; new SendInvoicesCommand(request.At)))
     ///     .WithName("Jobs.RunJob")
     ///     .WithApiVersionSet(ApiVersioning.VersionSet)
     ///     .HasApiVersion(new ApiVersion(1, 0));

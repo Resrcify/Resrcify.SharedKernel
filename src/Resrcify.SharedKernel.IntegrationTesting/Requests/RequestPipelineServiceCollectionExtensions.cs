@@ -28,7 +28,7 @@ public static class RequestPipelineServiceCollectionExtensions
     ///     =&gt; services.RecordHandledRequests(Handled);
     ///
     /// // In a test: the event's command finished, so its effect (or the lack of one) can be read.
-    /// await host.Handled.WaitForAsync&lt;RenameGuildCommand&gt;(command =&gt; command.GuildId == guildId);
+    /// await host.Handled.WaitForAsync&lt;RenameProductCommand&gt;(command =&gt; command.ProductId == productId);
     /// </code>
     /// </example>
     public static IServiceCollection RecordHandledRequests(
@@ -51,7 +51,7 @@ public static class RequestPipelineServiceCollectionExtensions
     /// </summary>
     /// <example>
     /// <code>
-    /// services.ThrowFor&lt;GetLeaguesQuery&gt;(new TimeoutException("The database didn't answer."));
+    /// services.ThrowFor&lt;GetPricesQuery&gt;(new TimeoutException("The database didn't answer."));
     /// </code>
     /// </example>
     public static IServiceCollection ThrowFor<TRequest>(

@@ -21,8 +21,8 @@ namespace Resrcify.SharedKernel.IntegrationTesting.Jobs;
 /// <code>
 /// protected override void ConfigureTestServices(IServiceCollection services)
 ///     =&gt; services
-///         .PauseCommandJob&lt;UpdateGuildsCommand&gt;()
-///         .PauseJob&lt;ProcessOutboxMessagesJob&lt;ShardDbContext&gt;&gt;();
+///         .PauseCommandJob&lt;UpdatePricesCommand&gt;()
+///         .PauseJob&lt;ProcessOutboxMessagesJob&lt;OrdersDbContext&gt;&gt;();
 /// </code>
 /// </example>
 public static class PausedJobsServiceCollectionExtensions

@@ -19,7 +19,7 @@ using Resrcify.SharedKernel.UnitOfWork.Primitives;
 
 namespace Resrcify.SharedKernel.UnitOfWork.Postgres.Extensions;
 
-/// <summary>Sets a DbContext up on PostgreSQL the way every service does, in one call.</summary>
+/// <summary>Sets a DbContext up on PostgreSQL in one call.</summary>
 public static class PostgresServiceCollectionExtensions
 {
     /// <summary>
@@ -36,7 +36,7 @@ public static class PostgresServiceCollectionExtensions
     /// </summary>
     /// <example>
     /// <code>
-    /// services.AddPostgresDbContext&lt;ShardDbContext&gt;(configuration, db => db
+    /// services.AddPostgresDbContext&lt;OrdersDbContext&gt;(configuration, db => db
     ///     .WithOutbox(outbox => outbox.OnConflictDoNothing = true)
     ///     .WithOutboxWakeUp()
     ///     .RetryOnFailure());

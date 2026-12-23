@@ -175,7 +175,7 @@ scope doesn't save half of it; the mediator's unit-of-work behavior sends every 
 
 The constraint violations (all but the unique one) name what was broken in the message, when the driver reports it:
 `A value the database requires is missing (table "Members", column "Nickname").`, `The data refers to data that
-doesn't exist, or other data still refers to it (constraint "FK_Members_Shards_ShardId", table "Members").`. The names
+doesn't exist, or other data still refers to it (constraint "FK_Lines_Orders_OrderId", table "Lines").`. The names
 are read from `Exception.Data` (`ConstraintName`, `TableName`, `ColumnName`), where Npgsql's `PostgresException` puts
 them; never a value (PostgreSQL's detail, which holds the row's data, isn't read). PostgreSQL names no column for
 `22001`. So match on `Code`, not on the whole error. A `Validation` answers 400 and a `Conflict` 409 through the Web
@@ -194,29 +194,29 @@ command's result. On PostgreSQL, `HasPostgresRowVersion()` (the Postgres package
 
 ### Value object conversions
 
-A single-value value object (an id, a name, an ally code) used to need a conversion on every property of its type:
+A single-value value object (an id, a name, a phone number) used to need a conversion on every property of its type:
 
 ```csharp
-builder.Property(x => x.PlayerId)
-    .HasConversion(x => x.Value, v => PlayerId.Create(v).Value)
-    .HasMaxLength(PlayerId.MaxLength);
+builder.Property(x => x.CustomerId)
+    .HasConversion(x => x.Value, v => CustomerId.Create(v).Value)
+    .HasMaxLength(CustomerId.MaxLength);
 ```
 
 Opt the type in by implementing `ISingleValueObject<TSelf, TValue>` (Abstractions): a value object with the usual
-`Value` and `public static Result<PlayerId> Create(string value)` needs nothing else. Then add the convention once, in
+`Value` and `public static Result<CustomerId> Create(string value)` needs nothing else. Then add the convention once, in
 the context, and drop the `HasConversion` calls (keep the rest of each line):
 
 ```csharp
-public sealed class PlayerId
-    : SingleValueObject<PlayerId, string>,   // or ValueObject: the convention maps both
-    ISingleValueObject<PlayerId, string>
+public sealed class CustomerId
+    : SingleValueObject<CustomerId, string>,   // or ValueObject: the convention maps both
+    ISingleValueObject<CustomerId, string>
 { ... }   // unchanged
 
 protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
-    => configurationBuilder.AddSingleValueObjectConversions(typeof(PlayerId).Assembly);
+    => configurationBuilder.AddSingleValueObjectConversions(typeof(CustomerId).Assembly);
 
-builder.Property(x => x.PlayerId)
-    .HasMaxLength(PlayerId.MaxLength);   // a property with nothing else to say needs no line at all
+builder.Property(x => x.CustomerId)
+    .HasMaxLength(CustomerId.MaxLength);   // a property with nothing else to say needs no line at all
 ```
 
 A module's context (an app hosting modules) converts its own value objects only, with a filter
@@ -532,13 +532,13 @@ either fails the start with the database's own error, as before.
 ```csharp
 services.AddQuartz(quartz => quartz
     .AddJobHeartbeats()
-    .AddIntervalJob<UpdateAllShardMembersJob>(TimeSpan.FromHours(6), startAfter: TimeSpan.FromMinutes(2))
-    .AddIntervalCommandJob<RequestShardMemberRankSyncCommand>(TimeSpan.FromMinutes(1)));
+    .AddIntervalJob<UpdateAllPricesJob>(TimeSpan.FromHours(6), startAfter: TimeSpan.FromMinutes(2))
+    .AddIntervalCommandJob<RequestStockSyncCommand>(TimeSpan.FromMinutes(1)));
 ```
 
 `AddIntervalJob<TJob>(interval, startAfter = 30 s)` registers the job under its type name
 (`IntervalJobSetup.JobKeyFor<TJob>()`; a generic job's type arguments follow a dash, as in
-`ProcessOutboxMessagesJob-ShardDbContext`) with a trigger repeating every `interval`, first `startAfter` after the
+`ProcessOutboxMessagesJob-OrdersDbContext`) with a trigger repeating every `interval`, first `startAfter` after the
 scheduler is built, on the container's `TimeProvider`. Runs never overlap (the job is registered as `DisallowConcurrentExecution`; mark the class too,
 so it says so where it is written). It replaces a `*JobSetup` class per job.
 
@@ -551,7 +551,7 @@ jobs, wherever they are registered.
 ```csharp
 services.AddQuartz(quartz => quartz
     .AddJobHeartbeats()
-    .AddCronJob<UpdateShardsWithRotatingPayoutsJob>("0 0/15 * * * ?")          // every 15 minutes
+    .AddCronJob<SendDueRemindersJob>("0 0/15 * * * ?")          // every 15 minutes
     .AddCronCommandJob<ProcessUnitChangesCommand>("0 0 16 * * ?")                // 16:00 UTC every day
     .AddCronJob<SendDailyDigestJob>("0 0 8 * * ?", TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm")));
 ```
@@ -585,9 +585,9 @@ helper, throws `InvalidOperationException` at registration.
 
 ```csharp
 services.AddQuartz(quartz => quartz
-    .AddCronCommandJob<ProcessPayoutCyclesCommand>(
+    .AddCronCommandJob<SendInvoicesCommand>(
         "0 0/15 * * * ?",
-        provider => new ProcessPayoutCyclesCommand(provider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime)));
+        provider => new SendInvoicesCommand(provider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime)));
 ```
 
 Every command job:
@@ -597,9 +597,7 @@ Every command job:
   `Information` (an endpoint's and the mediator's expected answers still do); the trigger keeps its schedule;
 - lets a cancellation (shutdown, an interrupt) through;
 - logs any other exception at `Error` and throws it as a `JobExecutionException` (what Quartz expects from a job):
-  listeners and Quartz's telemetry see the failed run, and the trigger keeps its schedule (no refire). The services'
-  jobs either swallowed the exception after logging it (Quartz never knew) or let it out raw (Quartz logged it as an
-  unhandled error).
+  listeners and Quartz's telemetry see the failed run, and the trigger keeps its schedule (no refire). 
 
 A job that does something with the command's answer (reports a count, records a stamp) overrides
 `OnSucceededAsync(context, response, cancellationToken)`, called with the response of a command that succeeded, and
@@ -638,21 +636,21 @@ is handled as one from the send. Quartz builds the job in a scope of its own per
 
 ```csharp
 [DisallowConcurrentExecution]
-internal sealed class AddPlayersJob(
+internal sealed class CloseMonthJob(
     ISender sender,
-    ILogger<AddPlayersJob> logger,
-    ITournamentRepository tournaments)
-    : AsyncCommandJob<AddPlayersCommand>(sender, logger)
+    ILogger<CloseMonthJob> logger,
+    ILedgerRepository ledgers)
+    : AsyncCommandJob<CloseMonthCommand>(sender, logger)
 {
-    protected override async ValueTask<AddPlayersCommand?> CreateCommandAsync(
+    protected override async ValueTask<CloseMonthCommand?> CreateCommandAsync(
         IJobExecutionContext context,
         CancellationToken cancellationToken)
-        => await tournaments.GetLatestTournament(cancellationToken) is { } tournament
-            ? new AddPlayersCommand(tournament.Id)
+        => await ledgers.GetLatestLedger(cancellationToken) is { } ledger
+            ? new CloseMonthCommand(ledger.Id)
             : null;   // nothing to do this run
 }
 
-services.AddQuartz(quartz => quartz.AddIntervalJob<AddPlayersJob>(TimeSpan.FromMinutes(1)));
+services.AddQuartz(quartz => quartz.AddIntervalJob<CloseMonthJob>(TimeSpan.FromMinutes(1)));
 ```
 
 ### Job heartbeats and liveness
@@ -666,12 +664,12 @@ services.AddHealthChecks().AddQuartzJobs();   // tagged HealthTags.Live (Abstrac
 code in the jobs. `AddQuartzJobs(maxSilence?, name = "quartz-jobs", failureStatus = Unhealthy, tags?)` fails when a
 scheduled job hasn't fired or finished for longer than `maxSilence(interval)` (by default three intervals plus two
 minutes: a 1-minute job 5 minutes, a 15-minute job 47). A job's interval is read from its triggers (simple and cron
-alike); a paused, finished or one-off trigger isn't checked, and a job not due yet isn't stalled. A job that fires
-and fails keeps beating, so an upstream outage doesn't restart the pod. It is meant for `/health/live`: a scheduler
-that stopped firing (Shard's rank updates froze for ~29 h) is fixed by a restart. A run counts as silence until it
-ends, so give long-running jobs room (`maxSilence: interval => interval * 3 + TimeSpan.FromMinutes(30)`). Time is the
-registered `TimeProvider`. Without `AddJobHeartbeats()` the host fails to start, with a message saying so (a container
-used without a host gets a check that reports it).
+alike); a paused, finished or one-off trigger isn't checked, and a job not due yet isn't stalled. A job that fires and
+fails keeps beating, so an upstream outage doesn't restart the pod. It is meant for `/health/live`: a scheduler that
+stopped firing is fixed by a restart. A run counts as silence until it ends, so give long-running jobs room
+(`maxSilence: interval => interval * 3 + TimeSpan.FromMinutes(30)`). Time is the registered `TimeProvider`. Without
+`AddJobHeartbeats()` the host fails to start, with a message saying so (a container used without a host gets a check
+that reports it).
 
 **Which jobs it watches.** Every scheduled job but the outbox's (`OutboxJobs.IsOutboxJob`: the processing and cleanup
 jobs of every context). An outbox stalls on its broker or its database, which a restart doesn't fix: watched on
@@ -696,11 +694,11 @@ services.AddHealthChecks().AddQuartzJobs(jobs => jobs.WatchOutboxJobs = true);
 
 ### Monitoring the outbox
 
-Add the meter and the health check; the dashboard and alerts are in `Resrcify.Kubernetes/prod/messagebus-*.yaml`:
+Add the meter and the health check:
 
 ```csharp
 builder.Services.AddOpenTelemetry().WithMetrics(metrics => metrics.AddMeter(OutboxDiagnostics.MeterName));
-builder.Services.AddHealthChecks().AddOutbox<ShardDbContext>();   // tagged HealthTags.Ready unless given tags
+builder.Services.AddHealthChecks().AddOutbox<OrdersDbContext>();   // tagged HealthTags.Ready unless given tags
 ```
 
 | Metric | Type | Tags | What |

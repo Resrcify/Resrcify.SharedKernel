@@ -11,12 +11,12 @@ using Serilog.Formatting.Compact;
 namespace Resrcify.SharedKernel.IntegrationTesting.Logging;
 
 /// <summary>
-/// Each line the host logs through Serilog as production's console prints its message: the event (an <c>ILogger</c>
-/// line reaches Serilog through <c>AddServiceTelemetry</c>'s provider) formatted by the formatter the services'
-/// <c>appsettings.Production.json</c> configures (<see cref="RenderedCompactJsonFormatter"/>), its rendered message
-/// (<c>@m</c>). Serilog quotes a string property there (<c>failed "0"</c>) unless the template says otherwise
-/// (<c>{Name:l}</c>), which the logging abstraction's rendering (<c>Logs</c>) never shows. A sink registered in the
-/// container, which the host's Serilog reads (<c>ReadFrom.Services</c>).
+/// Each line the host logs through Serilog as a production console with Serilog's compact JSON prints its message:
+/// the event (an <c>ILogger</c> line reaches Serilog through <c>AddServiceTelemetry</c>'s provider) formatted by
+/// <see cref="RenderedCompactJsonFormatter"/>, its rendered message (<c>@m</c>). Serilog quotes a string property
+/// there (<c>failed "0"</c>) unless the template says otherwise (<c>{Name:l}</c>), which the logging abstraction's
+/// rendering (<c>Logs</c>) never shows. A sink registered in the container, which the host's Serilog reads
+/// (<c>ReadFrom.Services</c>).
 /// </summary>
 public sealed class ProductionRenderedLogs
     : ILogEventSink

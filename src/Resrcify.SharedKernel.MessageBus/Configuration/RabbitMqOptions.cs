@@ -1,10 +1,9 @@
 namespace Resrcify.SharedKernel.MessageBus.Configuration;
 
 /// <summary>
-/// Where the message bus connects, as configured: the <c>MessageBus</c> section every service already has (<c>Host</c>,
-/// <c>Port</c>, <c>Username</c>, <c>Password</c>; in Kubernetes <c>MessageBus__Host</c> and so on), so a service switches
-/// to <see cref="MessageBusBuilder.UseRabbitMqFromConfiguration"/> without a configuration change. Validated when the host
-/// starts.
+/// Where the message bus connects, as configured: the <c>MessageBus</c> section (<c>Host</c>, <c>Port</c>,
+/// <c>Username</c>, <c>Password</c>; as environment variables <c>MessageBus__Host</c> and so on), which
+/// <see cref="MessageBusBuilder.UseRabbitMqFromConfiguration"/> reads. Validated when the host starts.
 /// </summary>
 /// <remarks>
 /// Registered as the default <c>IOptions&lt;RabbitMqOptions&gt;</c>, so a service can read it too (e.g. for a connection of
@@ -13,7 +12,7 @@ namespace Resrcify.SharedKernel.MessageBus.Configuration;
 /// </remarks>
 public sealed class RabbitMqOptions
 {
-    /// <summary>The section the services keep their message bus settings in.</summary>
+    /// <summary>The section's name, unless another is given.</summary>
     public const string SectionName = "MessageBus";
 
     /// <summary>The broker's host name or address. Required.</summary>

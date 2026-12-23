@@ -1,7 +1,7 @@
 # Resrcify.SharedKernel.WebApiExample
 
 `Resrcify.SharedKernel.WebApiExample` is the canonical SharedKernel 4.3 service: a small company/contact API wired the
-way every Titan service is, built and tested with SharedKernel's own solution (so a breaking change shows here first).
+way the packages are meant to be used, built and tested with SharedKernel's own solution (so a breaking change shows here first).
 
 ## Table of Contents
 

@@ -12,7 +12,7 @@ namespace Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Samples;
 
 /// <summary>
 /// An app made for one test: assemblies of its projects and of their tests, with only the names the test layout rules
-/// read. A type is written by its name below its project (<c>Features.Shards.Shard</c>); one ending with <c>Command</c>
+/// read. A type is written by its name below its project (<c>Features.Orders.Order</c>); one ending with <c>Command</c>
 /// or <c>Query</c> is a mediator request, and one starting with <c>I</c> and a capital an interface. A name after
 /// <c>global::</c> is the type's full name, in a namespace that isn't its project's.
 /// </summary>

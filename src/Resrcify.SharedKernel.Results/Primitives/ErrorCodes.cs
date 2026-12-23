@@ -126,7 +126,7 @@ public static class ErrorCodes
 
         /// <summary>
         /// A rate-limited queue's responder threw (not a <c>TransientFailureException</c>):
-        /// <c>&lt;request type&gt;.ResponderFailed</c>, e.g. <c>PlayerQuestion.ResponderFailed</c>.
+        /// <c>&lt;request type&gt;.ResponderFailed</c>, e.g. <c>PriceQuestion.ResponderFailed</c>.
         /// </summary>
         /// <param name="requestType">The request's type name.</param>
         public static string ResponderFailed(string requestType)

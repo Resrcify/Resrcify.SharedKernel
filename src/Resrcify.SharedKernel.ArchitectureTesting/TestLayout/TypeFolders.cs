@@ -46,7 +46,7 @@ internal static class TypeFolders
     /// <summary>
     /// The folder a test of <paramref name="type"/> lies in: the type's own, and for a type of a project below
     /// <paramref name="testedProject"/> that project's part of the name first (<c>Testing/Hosts</c> for a type in
-    /// <c>Hosts</c> of <c>Titan.Bus.Testing</c>, tested with <c>Titan.Bus</c>).
+    /// <c>Hosts</c> of <c>Shop.Bus.Testing</c>, tested with <c>Shop.Bus</c>).
     /// </summary>
     public static string FolderForATestOf(
         Type type,

@@ -32,12 +32,12 @@ protected override void OnModelCreating(ModelBuilder modelBuilder)
 // Infrastructure: the sagas on the bus, stored in that DbContext.
 services.AddMessageBus(bus => bus
     .UseRabbitMqFromConfiguration()
-    .WithInputQueue("tournamentmanagement")          // replies and timeouts come back here
-    .AddRequest<LeaderboardRequest, LeaderboardResponse>()
-    .AddSagas<TournamentDbContext>(sagas => sagas
+    .WithInputQueue("shipping")          // replies and timeouts come back here
+    .AddRequest<PriceListRequest, PriceListResponse>()
+    .AddSagas<ShippingDbContext>(sagas => sagas
         .AddSaga<EventSyncSaga, EventSync, EventSyncState>()
-        .AddReplyHandler<LeaderboardResponse, RosterReplyHandler>("roster")));
-services.AddHealthChecks().AddSagas<TournamentDbContext>();
+        .AddReplyHandler<InvoiceResponse, InvoiceReplyHandler>("invoice")));
+services.AddHealthChecks().AddSagas<ShippingDbContext>();
 ```
 
 **In an app hosting modules** (5.1.0, the Web package's `AddModules`): a saga no listed module owns is not registered

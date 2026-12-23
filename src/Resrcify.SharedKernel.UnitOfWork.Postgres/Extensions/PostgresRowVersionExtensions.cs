@@ -25,7 +25,7 @@ public static class PostgresRowVersionExtensions
     /// Makes <c>xmin</c> the entity's concurrency token through a shadow property (named <paramref name="propertyName"/>),
     /// so the entity class doesn't change.
     /// </summary>
-    /// <example><c>builder.HasPostgresRowVersion();</c> in an <c>IEntityTypeConfiguration&lt;Shard&gt;</c>.</example>
+    /// <example><c>builder.HasPostgresRowVersion();</c> in an <c>IEntityTypeConfiguration&lt;Order&gt;</c>.</example>
     public static PropertyBuilder<uint> HasPostgresRowVersion<TEntity>(
         this EntityTypeBuilder<TEntity> builder,
         string propertyName = Column)
@@ -37,7 +37,7 @@ public static class PostgresRowVersionExtensions
     }
 
     /// <summary>Makes <c>xmin</c> the entity's concurrency token through <paramref name="property"/> (a <see cref="uint"/>).</summary>
-    /// <example><c>builder.HasPostgresRowVersion(shard =&gt; shard.Version);</c></example>
+    /// <example><c>builder.HasPostgresRowVersion(order =&gt; order.Version);</c></example>
     public static PropertyBuilder<uint> HasPostgresRowVersion<TEntity>(
         this EntityTypeBuilder<TEntity> builder,
         Expression<Func<TEntity, uint>> property)

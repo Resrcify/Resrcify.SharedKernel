@@ -39,9 +39,9 @@ public static class MessageBusServiceCollectionExtensions
     /// <code>
     /// services.AddMessageBus(bus => bus
     ///     .UseRabbitMqFromConfiguration()   // the MessageBus section; or UseRabbitMq(new RabbitMqConnection(...))
-    ///     .WithInputQueue("shardmanagement")
-    ///     .AddMessage&lt;PlayerArenaProfileRequest&gt;("swgohapi.player-arena-profile.request.v1", sendTo: "swgohapi.player-arena-profile")
-    ///     .AddMessage&lt;PlayerArenaProfileResponse&gt;("swgohapi.player-arena-profile.response.v1")
+    ///     .WithInputQueue("orders")
+    ///     .AddMessage&lt;ProductPriceRequest&gt;("catalogue.product-price.request.v1", sendTo: "catalogue.product-price")
+    ///     .AddMessage&lt;ProductPriceResponse&gt;("catalogue.product-price.response.v1")
     ///     .AddScatterGather());
     /// </code>
     /// </example>

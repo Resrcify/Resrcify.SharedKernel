@@ -24,7 +24,7 @@ namespace Resrcify.SharedKernel.IntegrationTesting.Jobs;
 /// <example>
 /// <code>
 /// var runs = await JobRuns.ListenToAsync(host.Services);
-/// await runs.RunCommandJobAsync&lt;UpdateGuildsCommand&gt;();
+/// await runs.RunCommandJobAsync&lt;UpdatePricesCommand&gt;();
 /// </code>
 /// </example>
 public sealed class JobRuns

@@ -22,7 +22,7 @@ namespace Resrcify.SharedKernel.MessageBus.RateLimitedQueues;
 /// <see cref="TimeProvider"/> (the container's), the strategy gives the same bucket on that clock instead
 /// (<see cref="ClockTokenBucketRateLimiter"/>), so a test can drive the rate with <c>FakeTimeProvider</c>:
 /// <code>
-/// services.AddOptions&lt;RateLimitedQueueOptions&gt;(RateLimitedQueueOptions.NameFor&lt;GuildRequest&gt;())
+/// services.AddOptions&lt;RateLimitedQueueOptions&gt;(RateLimitedQueueOptions.NameFor&lt;ProductRequest&gt;())
 ///     .Configure&lt;TimeProvider&gt;((options, time) =&gt; options.RateLimiter = new TokenBucketRateLimiterStrategy(time));
 /// </code>
 /// </para>

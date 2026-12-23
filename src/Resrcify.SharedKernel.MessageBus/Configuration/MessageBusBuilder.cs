@@ -52,18 +52,18 @@ public sealed class MessageBusBuilder
     /// <summary>
     /// Connects to RabbitMQ as the <paramref name="sectionName"/> section of the host's configuration says
     /// (<see cref="RabbitMqOptions"/>: <c>Host</c>, <c>Port</c>, <c>Username</c>, <c>Password</c>, optionally
-    /// <c>VirtualHost</c> and <c>UseTls</c>), the section <c>ServiceHostFixture</c> writes and the services' Kubernetes
-    /// manifests set (<c>MessageBus__Host</c>, …). The section is validated when the host starts, naming each key that is
-    /// missing or wrong (<c>MessageBus:Host is required.</c>), unless the bus no longer connects with it (switched to
-    /// memory, e.g. by the test harness, or given another connection afterwards). The options are the default
-    /// <c>IOptions&lt;RabbitMqOptions&gt;</c>, for the service to read too.
+    /// <c>VirtualHost</c> and <c>UseTls</c>), the section <c>ServiceHostFixture</c> writes and a deployment sets as
+    /// environment variables (<c>MessageBus__Host</c>, …). The section is validated when the host starts, naming each
+    /// key that is missing or wrong (<c>MessageBus:Host is required.</c>), unless the bus no longer connects with it
+    /// (switched to memory, e.g. by the test harness, or given another connection afterwards). The options are the
+    /// default <c>IOptions&lt;RabbitMqOptions&gt;</c>, for the service to read too.
     /// </summary>
     /// <remarks>
     /// The configuration is the container's <c>IConfiguration</c>, which every host registers; a bare
     /// <see cref="IServiceCollection"/> needs one registered.
     /// </remarks>
     /// <param name="sectionName">The section to read; <c>MessageBus</c> by default.</param>
-    /// <example><c>services.AddMessageBus(bus =&gt; bus.UseRabbitMqFromConfiguration().WithInputQueue("shardmanagement"))</c></example>
+    /// <example><c>services.AddMessageBus(bus =&gt; bus.UseRabbitMqFromConfiguration().WithInputQueue("orders"))</c></example>
     public MessageBusBuilder UseRabbitMqFromConfiguration(string sectionName = RabbitMqOptions.SectionName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sectionName);
@@ -78,7 +78,7 @@ public sealed class MessageBusBuilder
     }
 
     /// <summary>
-    /// Chooses the transport from the host's configuration and environment, the rule the services share:
+    /// Chooses the transport from the host's configuration and environment:
     /// <list type="bullet">
     /// <item>a <c>MessageBus</c> section (any key under it): RabbitMQ, in every environment
     /// (<see cref="UseRabbitMqFromConfiguration"/>: the section validated when the host starts);</item>
@@ -95,7 +95,7 @@ public sealed class MessageBusBuilder
     /// </summary>
     /// <param name="configuration">The host's configuration, to see whether it has a <c>MessageBus</c> section.</param>
     /// <param name="environment">The host's environment: Production never runs in memory.</param>
-    /// <example><c>services.AddMessageBus(bus =&gt; bus.UseTransportFromConfiguration(configuration, environment).WithServiceName("sandbox"))</c></example>
+    /// <example><c>services.AddMessageBus(bus =&gt; bus.UseTransportFromConfiguration(configuration, environment).WithServiceName("orders"))</c></example>
     public MessageBusBuilder UseTransportFromConfiguration(
         IConfiguration configuration,
         IHostEnvironment environment)
@@ -230,7 +230,7 @@ public sealed class MessageBusBuilder
     /// </remarks>
     /// <example>
     /// <code>
-    /// bus.WithInputQueue("discordmanagement")
+    /// bus.WithInputQueue("mail")
     ///    .WithErrorQueueRedelivery(redelivery =&gt; redelivery.Waits = [TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(10)]);
     /// </code>
     /// </example>
@@ -261,7 +261,7 @@ public sealed class MessageBusBuilder
     /// </summary>
     /// <param name="wireName">
     /// Only when this side's class has another name than the other side's, e.g.
-    /// <c>AddMessage&lt;GuildPayload&gt;(nameof(GetGuildRequest))</c>, or for a new version of a message.
+    /// <c>AddMessage&lt;ProductPayload&gt;(nameof(GetProductRequest))</c>, or for a new version of a message.
     /// </param>
     /// <param name="sendTo">The queue this type is sent to, for commands.</param>
     public MessageBusBuilder AddMessage<TMessage>(string? wireName = null, string? sendTo = null)
@@ -313,7 +313,7 @@ public sealed class MessageBusBuilder
     /// Subscribes to <typeparamref name="TEvent"/> and hands each one to the mediator as a notification, for the
     /// service's <c>INotificationHandler</c>s: an event handler that only does that needn't be written.
     /// </summary>
-    /// <example><c>bus.ForwardEvent&lt;RankChangedEventMessage&gt;(message =&gt; new RankChangedEvent(message))</c></example>
+    /// <example><c>bus.ForwardEvent&lt;StatusChangedEventMessage&gt;(message =&gt; new StatusChangedEvent(message))</c></example>
     public MessageBusBuilder ForwardEvent<TEvent>(Func<TEvent, INotification> toNotification)
         where TEvent : class
     {
@@ -328,7 +328,7 @@ public sealed class MessageBusBuilder
     /// result is the event's: a failure that is the event's fault is logged and not retried, any other is retried in
     /// place and then moved to the error queue (see <see cref="IIntegrationEventHandler{TEvent}"/>).
     /// </summary>
-    /// <example><c>bus.ForwardEvent&lt;ShardDeliveryDisabledEventMessage&gt;(message =&gt; new DisableDeliveryCommand(message.ShardId))</c></example>
+    /// <example><c>bus.ForwardEvent&lt;OrderCancelledEventMessage&gt;(message =&gt; new StopShipmentCommand(message.OrderId))</c></example>
     public MessageBusBuilder ForwardEvent<TEvent>(Func<TEvent, IRequest<Result>> toCommand)
         where TEvent : class
     {
@@ -339,7 +339,7 @@ public sealed class MessageBusBuilder
     }
 
     /// <summary>As <see cref="ForwardEvent{TEvent}(Func{TEvent, IRequest{Result}})"/>, for a command answering a value (an <c>ICommand&lt;T&gt;</c>): only whether it succeeded is the event's.</summary>
-    /// <example><c>bus.ForwardEvent&lt;RankMoved, Result&lt;int&gt;&gt;(moved =&gt; new CountRankCommand(moved.Player))</c></example>
+    /// <example><c>bus.ForwardEvent&lt;OrderChanged, Result&lt;int&gt;&gt;(changed =&gt; new CountLinesCommand(changed.OrderId))</c></example>
     public MessageBusBuilder ForwardEvent<TEvent, TResponse>(Func<TEvent, IRequest<TResponse>> toCommand)
         where TEvent : class
         where TResponse : IResultState<TResponse>
@@ -400,7 +400,7 @@ public sealed class MessageBusBuilder
 
     /// <summary>
     /// How this service handles <typeparamref name="TEvent"/>, e.g. one at a time per key:
-    /// <c>ConfigureSubscription&lt;PayoutRotated&gt;(options =&gt; options.HandleInPartitions(e =&gt; e.ShardId))</c>.
+    /// <c>ConfigureSubscription&lt;OrderPaid&gt;(options =&gt; options.HandleInPartitions(e =&gt; e.OrderId))</c>.
     /// </summary>
     public MessageBusBuilder ConfigureSubscription<TEvent>(Action<SubscriptionOptions<TEvent>> configure)
         where TEvent : class
@@ -503,18 +503,18 @@ public sealed class MessageBusBuilder
     /// negative, <c>Prefetch</c> unset or at least 1, a positive <c>HealthCheckInterval</c>, a non-empty
     /// <c>HealthCheckTag</c> when set, a <c>RateLimiter</c> and an <c>AnswerFailure</c>, and <c>Retries</c>' waits within
     /// what <c>Task.Delay</c> takes. A bad value fails the start, naming the queue and the key
-    /// (<c>The rate-limited queue GuildRequest's PerSecond must be at least 1; it is 0.</c>).
+    /// (<c>The rate-limited queue ProductRequest's PerSecond must be at least 1; it is 0.</c>).
     /// </para>
     /// </remarks>
     /// <example>
     /// <code>
     /// services.AddMessageBus(bus =&gt; bus
-    ///     .AddRateLimitedQueue&lt;GetGuildRequest, GetGuildResponse&gt;(request =&gt; new GetGuild(request)));
-    /// services.AddOptions&lt;RateLimitedQueueOptions&gt;(RateLimitedQueueOptions.NameFor&lt;GetGuildRequest&gt;())
-    ///     .Configure&lt;IOptions&lt;GameQueues&gt;, GameBudgets&gt;((queue, queues, budgets) =&gt;
+    ///     .AddRateLimitedQueue&lt;GetProductRequest, GetProductResponse&gt;(request =&gt; new GetProduct(request)));
+    /// services.AddOptions&lt;RateLimitedQueueOptions&gt;(RateLimitedQueueOptions.NameFor&lt;GetProductRequest&gt;())
+    ///     .Configure&lt;IOptions&lt;SupplierQueues&gt;, SupplierBudgets&gt;((queue, queues, budgets) =&gt;
     ///     {
     ///         queue.RateLimiter = budgets.Authenticated;   // one singleton budget, shared by every queue that takes it
-    ///         queue.Prefetch = queues.Value.Guild.Prefetch;
+    ///         queue.Prefetch = queues.Value.Product.Prefetch;
     ///     });
     /// </code>
     /// </example>

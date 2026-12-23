@@ -24,7 +24,7 @@ namespace Resrcify.SharedKernel.MessageBus.PublishSubscribe;
 /// and its content (<see cref="IOutboxMessageContext.NextStableId"/>): a retried outbox message publishes it again
 /// under the same ID, so subscribers that skip duplicates (<c>SkipDuplicateEvents</c>) handle it once. A redelivery
 /// keeps its ID anyway. An event whose content is computed while handling (a time from the clock) differs on a retry,
-/// and so gets a new ID: give it <see cref="IDedupable"/> (its subject, e.g. the shard id), and its ID comes from that
+/// and so gets a new ID: give it <see cref="IDedupable"/> (its subject, e.g. the order id), and its ID comes from that
 /// key instead of its content.
 /// </para>
 /// <para>The topic is the event's own wire name (its runtime type's), however the caller declared it.</para>

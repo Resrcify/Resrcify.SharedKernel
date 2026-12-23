@@ -24,7 +24,7 @@ public interface IDedupable
 {
     /// <summary>
     /// Stable key identifying the "subject" of this event for dedup purposes.
-    /// Typically the aggregate id (e.g. shard id). The writer prefixes it with the
+    /// Typically the aggregate id (e.g. order id). The writer prefixes it with the
     /// event's full type name to scope dedup per-type.
     /// </summary>
     string DedupKey { get; }

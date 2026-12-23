@@ -22,7 +22,7 @@ namespace Resrcify.SharedKernel.Mediator.Modules;
 /// </remarks>
 /// <example>
 /// <code>
-/// internal sealed class GameCallsModule : IWebAppModule, IMediatorPipelineModule
+/// internal sealed class SupplierCallsModule : IWebAppModule, IMediatorPipelineModule
 /// {
 ///     public void ConfigurePipeline(ModulePipeline pipeline)
 ///         =&gt; pipeline
@@ -31,9 +31,9 @@ namespace Resrcify.SharedKernel.Mediator.Modules;
 ///     ...
 /// }
 ///
-/// var modules = builder.AddModules(new GameCallsModule(), ...);
+/// var modules = builder.AddModules(new SupplierCallsModule(), ...);
 /// builder.Services.AddMediator(cfg =&gt; cfg
-///     .RegisterServicesFromAssemblies(modules.Owns, typeof(GameCallsModule).Assembly)
+///     .RegisterServicesFromAssemblies(modules.Owns, typeof(SupplierCallsModule).Assembly)
 ///     .AddModuleStandardBehaviors(modules));
 /// </code>
 /// </example>

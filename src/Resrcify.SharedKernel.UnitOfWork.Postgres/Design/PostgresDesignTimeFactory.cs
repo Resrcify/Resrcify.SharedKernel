@@ -12,12 +12,12 @@ namespace Resrcify.SharedKernel.UnitOfWork.Postgres.Design;
 /// the service runs with: the Web project's <c>appsettings.json</c> and <c>appsettings.{environment}.json</c>, then
 /// environment variables (<c>Database__Host</c>), then the arguments after <c>--</c>
 /// (<c>dotnet ef database update -- --Database:Host=localhost</c>). A service needs one line:
-/// <code>internal sealed class ShardDbContextFactory : PostgresDesignTimeFactory&lt;ShardDbContext&gt;;</code>
+/// <code>internal sealed class OrdersDbContextFactory : PostgresDesignTimeFactory&lt;OrdersDbContext&gt;;</code>
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
-/// <item>The Web project is found from the Persistence project's name (<c>Titan.Shard.Persistence</c> →
-/// <c>Titan.Shard.Web</c>), looking up from <c>dotnet ef</c>'s working directory and the build output, as a sibling
+/// <item>The Web project is found from the Persistence project's name (<c>Shop.Orders.Persistence</c> →
+/// <c>Shop.Orders.Web</c>), looking up from <c>dotnet ef</c>'s working directory and the build output, as a sibling
 /// folder or under <c>src/</c>. Override <see cref="SettingsDirectory"/> to point elsewhere.</item>
 /// <item>The environment is <c>ASPNETCORE_ENVIRONMENT</c>, else <c>DOTNET_ENVIRONMENT</c>, else <c>Development</c>.</item>
 /// <item>Missing values get placeholders (<c>localhost</c>, the context's name, <c>postgres</c>), so

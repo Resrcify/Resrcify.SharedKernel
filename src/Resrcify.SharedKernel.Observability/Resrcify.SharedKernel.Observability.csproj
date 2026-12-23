@@ -28,7 +28,7 @@
   </ItemGroup>
 
   <!-- Only ever published as a prerelease, which a stable package can't depend on (NU5104): the service references it
-       itself (every service does already). AddServiceTelemetry says so at start-up when it is missing. -->
+       itself. AddServiceTelemetry says so at start-up when it is missing. -->
   <ItemGroup>
     <PackageReference Include="OpenTelemetry.Exporter.Prometheus.AspNetCore">
       <PrivateAssets>all</PrivateAssets>

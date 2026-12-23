@@ -17,8 +17,8 @@ architecture-test project and xUnit v3 runs its tests there; no rules to write. 
 | `ConventionalTestLayoutTests` | The app's test projects follow the structure of the projects they test: a test lies in the folder of what it tests and carries its name ([below](#test-projects-follow-what-they-test)). |
 | `ConventionalEndpointAccessTests` | Every endpoint of the app names the permission it needs, or is open and on the test's list ([below](#every-endpoint-says-who-may-call-it)). |
 
-The service's layer assemblies are found by name: a test project called `Titan.Shard.ArchitectureTests` uses every
-referenced assembly named `Titan.Shard.<Layer>`. A layer the service doesn't have is skipped.
+The service's layer assemblies are found by name: a test project called `Shop.Orders.ArchitectureTests` uses every
+referenced assembly named `Shop.Orders.<Layer>`. A layer the service doesn't have is skipped.
 
 ## Install
 
@@ -92,7 +92,7 @@ base classes' included, of either type, of anything that is one (the mediator it
 or of one wrapped (`Lazy<ISender>`, `Func<IMediator>`, an array). The failure names each, by layer:
 
 ```text
-Infrastructure: Titan.Shard.Infrastructure.Sync.SyncShardCommandHandler → constructor parameter 'sender' (ISender)
+Infrastructure: Shop.Orders.Infrastructure.Sync.SyncOrderCommandHandler → constructor parameter 'sender' (ISender)
 ```
 
 A request handler is a type implementing `ICommandHandler<>`, `ICommandHandler<,>`, `IQueryHandler<,>`,
@@ -102,7 +102,7 @@ A request handler is a type implementing `ICommandHandler<>`, `ICommandHandler<,
 Why: a request sent from inside a handler hides a workflow in the pipeline. The inner request runs the behaviors again
 inside the outer one (logging, validation, a second unit of work and transaction, caching), its failure has to be
 mapped back by hand, and the use case is no longer readable in one place. Only the entry points send: endpoints,
-Quartz command jobs, bus consumers, UI handlers (a Discord command, an autocomplete). A handler that needs another use
+Quartz command jobs, bus consumers, UI handlers (a chat command's, an autocomplete's). A handler that needs another use
 case's work does it through that work's abstractions (a repository, a domain service, a client), or the entry point
 sends both requests.
 
@@ -133,7 +133,7 @@ Two more facts of `ConventionalApplicationTests`, over the same layer assemblies
   that both inject. Integration event handlers and pipeline behaviors aren't request handlers, so they aren't checked.
 
   ```text
-  Application: Titan.Oracle.Application.Features.Oracles.UpdateOracle.UpdateOracleCommandHandler → constructor parameter 'guilds' (ICommandHandler<UpdateGuildsCommand>)
+  Application: Shop.Catalogue.Application.Features.Offers.UpdateOffer.UpdateOfferCommandHandler → constructor parameter 'prices' (ICommandHandler<UpdatePricesCommand>)
   ```
 
 - **`FeatureSteps_Should_BeInternalSealed_AndNotDependOnSenderMediatorOrHandlers`**: every non-abstract class
@@ -142,7 +142,7 @@ Two more facts of `ConventionalApplicationTests`, over the same layer assemblies
   request handler. `IPublisher` is allowed, as for handlers.
 
   ```text
-  Application: Titan.Oracle.Application.Features.Guilds.UpdateGuilds.GuildsUpdate → is not sealed
+  Application: Shop.Catalogue.Application.Features.Prices.UpdatePrices.PricesUpdate → is not sealed
   ```
 
 ## Nothing else in the pipeline sends
@@ -154,12 +154,12 @@ with the sender rule's detection (a constructor parameter, field or property of 
 
 - **`Validators_Should_NotDependOnSenderOrMediator`**: every non-abstract FluentValidation validator (a class
   implementing `IValidator<T>`, an `AbstractValidator<T>` included). FluentValidation is matched by its full type name,
-  so this package takes no dependency on it. An existence check ("the guild exists", "the player is registered") is a
+  so this package takes no dependency on it. An existence check ("the product exists", "the customer is registered") is a
   use case's work: it belongs in the handler or a feature step (`IFeatureStep`), not the validator, which checks the
   request's own shape.
 
   ```text
-  Application: Titan.Discord.Application.Features.Guilds.LinkGuild.LinkGuildCommandValidator → constructor parameter 'sender' (ISender)
+  Application: Shop.Mail.Application.Features.Lists.JoinList.JoinListCommandValidator → constructor parameter 'sender' (ISender)
   ```
 
 - **`Behaviors_Should_NotDependOnSenderOrMediator`**: every non-abstract pipeline behavior of the service
@@ -173,7 +173,7 @@ with the sender rule's detection (a constructor parameter, field or property of 
 `IConfigurationRoot`, `ConfigurationManager`), in any layer assembly:
 
 ```text
-Infrastructure: Titan.Shard.Infrastructure.SwgohApiClient → constructor parameter 'configuration' (IConfiguration)
+Infrastructure: Shop.Orders.Infrastructure.CatalogueClient → constructor parameter 'configuration' (IConfiguration)
 ```
 
 A service reads configuration where it registers (`Program`, the `Add*` registration extensions) and binds it to

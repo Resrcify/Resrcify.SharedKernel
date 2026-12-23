@@ -393,7 +393,7 @@ internal sealed partial class IntegrationEventDispatcher<TEvent>(
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "Two services publish an event called {Event}: {First} and {Second}. Prefix event class names with their owner (e.g. ShardRankChanged)")]
+        Message = "Two services publish an event called {Event}: {First} and {Second}. Prefix event class names with their owner (e.g. OrderStatusChanged)")]
     private partial void LogNameClash(string @event, string first, string second);
 
     /// <summary>The cache key that marks this message handled by this service, or <see langword="null"/> when not skipping duplicates.</summary>

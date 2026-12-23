@@ -32,11 +32,11 @@ public static class SagaMessageBusBuilderExtensions
     /// <code>
     /// services.AddMessageBus(bus => bus
     ///     .UseRabbitMqFromConfiguration()
-    ///     .WithInputQueue("tournamentmanagement")
-    ///     .AddRequest&lt;LeaderboardRequest, LeaderboardResponse&gt;()
-    ///     .AddSagas&lt;TournamentDbContext&gt;(sagas => sagas
+    ///     .WithInputQueue("shipping")
+    ///     .AddRequest&lt;PriceListRequest, PriceListResponse&gt;()
+    ///     .AddSagas&lt;ShippingDbContext&gt;(sagas => sagas
     ///         .AddSaga&lt;EventSyncSaga, EventSync, EventSyncState&gt;()
-    ///         .AddReplyHandler&lt;LeaderboardResponse, RosterReplyHandler&gt;("roster")));
+    ///         .AddReplyHandler&lt;InvoiceResponse, InvoiceReplyHandler&gt;("invoice")));
     /// </code>
     /// </example>
     public static MessageBusBuilder AddSagas<TDbContext>(

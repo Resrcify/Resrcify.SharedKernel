@@ -17,8 +17,8 @@ public static class MessageBusTestHarnessServiceCollectionExtensions
     /// <code>
     /// // In a WebApplicationFactory: builder.ConfigureTestServices(services =&gt; services.AddMessageBusTestHarness(network));
     /// var harness = factory.Services.GetRequiredService&lt;MessageBusTestHarness&gt;();
-    /// await client.PostAsJsonAsync("/shards", request);
-    /// var published = await harness.Published.WaitForAsync&lt;ShardCreated&gt;(e =&gt; e.Name == "Main");
+    /// await client.PostAsJsonAsync("/orders", request);
+    /// var published = await harness.Published.WaitForAsync&lt;OrderCreated&gt;(e =&gt; e.Customer == "Ada");
     /// </code>
     /// </example>
     public static IServiceCollection AddMessageBusTestHarness(

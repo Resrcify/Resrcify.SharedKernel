@@ -8,7 +8,7 @@ namespace Resrcify.SharedKernel.ArchitectureTesting.TestLayout;
 
 /// <summary>
 /// Finds what a test class tests by its name: the type with the longest name the test's own starts with, whole words
-/// only (<c>ShardMemberRankTests</c> tests <c>ShardMember</c>, not <c>Shard</c>).
+/// only (<c>OrderLineDiscountTests</c> tests <c>OrderLine</c>, not <c>Order</c>).
 /// </summary>
 internal sealed class TestSubjects
 {
@@ -32,9 +32,9 @@ internal sealed class TestSubjects
         => LongestStartIn(_types, subject).Types;
 
     /// <summary>
-    /// The same for the mediator's requests, by their name (<c>CreateShardCommand</c>) or their use case's
-    /// (<c>CreateShard</c>). None when the subject is a class that only starts like a request: a test of
-    /// <c>ShardStateRepository</c> doesn't send <c>ShardStateQuery</c>.
+    /// The same for the mediator's requests, by their name (<c>CreateOrderCommand</c>) or their use case's
+    /// (<c>CreateOrder</c>). None when the subject is a class that only starts like a request: a test of
+    /// <c>OrderStateRepository</c> doesn't send <c>OrderStateQuery</c>.
     /// </summary>
     public IReadOnlyList<Type> RequestsOf(string subject)
     {

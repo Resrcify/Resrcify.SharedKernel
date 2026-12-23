@@ -74,7 +74,7 @@ public static class ResultResilienceHttpClientBuilderExtensions
     /// <summary>
     /// <see cref="AddResultResilience(IHttpClientBuilder, Action{ResultResilienceOptions}?)"/>, with the options set by
     /// <paramref name="configure"/> (the service's own defaults), then bound from the configuration section at
-    /// <paramref name="configSectionPath"/> (e.g. <c>"SwgohApiService:Resilience"</c>, with <c>AttemptTimeout</c>,
+    /// <paramref name="configSectionPath"/> (e.g. <c>"CatalogueService:Resilience"</c>, with <c>AttemptTimeout</c>,
     /// <c>TotalTimeout</c>, <c>Retries:MaxAttempts</c> / <c>FirstDelay</c> / <c>MaxDelay</c> / <c>Jitter</c>,
     /// <c>CircuitBreaker</c> ...), which wins for every value it holds; a value it leaves out keeps the code's (or the
     /// default). Read when the options are first read and validated when the host starts. The configuration is the
@@ -86,8 +86,8 @@ public static class ResultResilienceHttpClientBuilderExtensions
     /// </remarks>
     /// <example>
     /// <code>
-    /// services.AddHttpClient&lt;ISwgohApiClient, SwgohApiClient&gt;()
-    ///     .AddResultResilience("SwgohApiService:Resilience", resilience =&gt;
+    /// services.AddHttpClient&lt;ICatalogueClient, CatalogueClient&gt;()
+    ///     .AddResultResilience("CatalogueService:Resilience", resilience =&gt;
     ///         resilience.RetryOnly = ResultResilienceOptions.SafeToRetryStatuses);
     /// </code>
     /// </example>

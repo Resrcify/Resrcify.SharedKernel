@@ -1685,7 +1685,7 @@ Bug fixes only: no API changes, and nothing for a service to change.
   event's topic), recording them in `Received` (a `MessageRecording`); disposing it unsubscribes.
 - **Adopting the test helpers, per service** (`tests/*IntegrationTests`):
   - **Shard**: delete `Fixtures/PostgresFixture.cs` (it pinned `postgres:16`) and `Fixtures/RabbitMqFixture.cs`
-    (`CreatePostgres() => new() { Database = "ShardDb", Username = "ShardUser", Password = "K33pTr4ck" }`,
+    (`CreatePostgres() => new() { Database = "ShardDb", Username = "ShardUser", Password = "..." }`,
     `CreateRabbitMq() => new() { Username = "messageUser", Password = "supersecretC0de" }`, or no credentials at all);
     `Harness/HarnessShardHostFixture.cs` keeps `ConfigureSettings` and `CreatePostgres` and replaces its `BusNetwork`
     and `ConfigureTestServices` with `protected override bool UsesMessageBusTestHarness => true;`; delete

@@ -40,7 +40,7 @@ internal sealed class AppAssemblies
 
     /// <summary>
     /// The assemblies of the app <paramref name="testAssembly"/> belongs to that lie beside it in its output folder:
-    /// for <c>Titan.Shard.ArchitectureTests</c>, <c>Titan.Shard</c> and every <c>Titan.Shard.*</c>.
+    /// for <c>Shop.Orders.ArchitectureTests</c>, <c>Shop.Orders</c> and every <c>Shop.Orders.*</c>.
     /// </summary>
     public static AppAssemblies Of(Assembly testAssembly)
         => new(LayerAssemblyResolver.ResolveApp(testAssembly));

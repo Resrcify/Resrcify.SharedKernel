@@ -27,9 +27,9 @@ namespace Resrcify.SharedKernel.MessageBus.Testing;
 /// <code>
 /// await using var events = await PublishedEventListener.StartAsync(
 ///     fixture.RabbitMq!.Connection,
-///     listen =&gt; listen.Listen&lt;ShardCreated&gt;());
-/// await client.PostAsJsonAsync("/shards", new CreateShardRequest("Main"));
-/// var created = await events.Received.WaitForAsync&lt;ShardCreated&gt;(e =&gt; e.Name == "Main");
+///     listen =&gt; listen.Listen&lt;OrderCreated&gt;());
+/// await client.PostAsJsonAsync("/orders", new CreateOrderRequest("Ada"));
+/// var created = await events.Received.WaitForAsync&lt;OrderCreated&gt;(e =&gt; e.Customer == "Ada");
 /// </code>
 /// </example>
 public sealed class PublishedEventListener
@@ -62,7 +62,7 @@ public sealed class PublishedEventListener
     /// <paramref name="listen"/> names. Returns once the listener's queue is bound to each of them.
     /// </summary>
     /// <param name="broker">The broker, as the test process reaches it (e.g. <c>RabbitMqContainerFixture.Connection</c>).</param>
-    /// <param name="listen">The events to listen to: <c>listen =&gt; listen.Listen&lt;ShardCreated&gt;()</c>.</param>
+    /// <param name="listen">The events to listen to: <c>listen =&gt; listen.Listen&lt;OrderCreated&gt;()</c>.</param>
     /// <param name="cancellationToken">Cancels the start.</param>
     /// <exception cref="ArgumentException"><paramref name="listen"/> names no event.</exception>
     public static async Task<PublishedEventListener> StartAsync(

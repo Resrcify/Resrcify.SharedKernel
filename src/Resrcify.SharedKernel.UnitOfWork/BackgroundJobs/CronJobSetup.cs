@@ -16,7 +16,7 @@ namespace Resrcify.SharedKernel.UnitOfWork.BackgroundJobs;
 /// <code>
 /// services.AddQuartz(quartz => quartz
 ///     .AddJobHeartbeats()
-///     .AddCronJob&lt;UpdateShardsWithRotatingPayoutsJob&gt;("0 0/15 * * * ?")
+///     .AddCronJob&lt;SendDueRemindersJob&gt;("0 0/15 * * * ?")
 ///     .AddCronCommandJob&lt;ProcessUnitChangesCommand&gt;("0 0 16 * * ?"));
 /// </code>
 /// </example>

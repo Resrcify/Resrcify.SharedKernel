@@ -13,7 +13,7 @@ public static class ErrorTypeExtensions
     /// </summary>
     /// <remarks>
     /// The message bus retries by it, the mediator's logging picks its level by it, and a requester uses it to tell a
-    /// definite answer (e.g. "no such player") from a responder that kept failing until its last try (e.g. its
+    /// definite answer (e.g. "no such product") from a responder that kept failing until its last try (e.g. its
     /// upstream was down). A plain <see cref="ErrorType.Failure"/> counts as transient: it may be a bug, but retrying
     /// it is the safe default.
     /// </remarks>

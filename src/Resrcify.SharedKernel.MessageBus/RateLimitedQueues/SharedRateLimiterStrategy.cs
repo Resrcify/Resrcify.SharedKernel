@@ -26,14 +26,14 @@ namespace Resrcify.SharedKernel.MessageBus.RateLimitedQueues;
 /// </remarks>
 /// <example>
 /// <code>
-/// services.AddSingleton(provider =&gt; new GameBudgets(provider.GetRequiredService&lt;IOptions&lt;GameRateLimits&gt;&gt;().Value));
+/// services.AddSingleton(provider =&gt; new SupplierBudgets(provider.GetRequiredService&lt;IOptions&lt;SupplierRateLimits&gt;&gt;().Value));
 /// services.AddMessageBus(bus =&gt; bus
-///     .AddRateLimitedQueue&lt;GuildRequest, GuildResponse, GuildHandler&gt;()
-///     .AddRateLimitedQueue&lt;LeaderboardRequest, LeaderboardResponse, LeaderboardHandler&gt;());
-/// foreach (var queue in new[] { RateLimitedQueueOptions.NameFor&lt;GuildRequest&gt;(), RateLimitedQueueOptions.NameFor&lt;LeaderboardRequest&gt;() })
-///     services.AddOptions&lt;RateLimitedQueueOptions&gt;(queue).Configure&lt;GameBudgets&gt;((options, budgets) =&gt; options.RateLimiter = budgets.Authenticated);
+///     .AddRateLimitedQueue&lt;ProductRequest, ProductResponse, ProductHandler&gt;()
+///     .AddRateLimitedQueue&lt;PriceListRequest, PriceListResponse, PriceListHandler&gt;());
+/// foreach (var queue in new[] { RateLimitedQueueOptions.NameFor&lt;ProductRequest&gt;(), RateLimitedQueueOptions.NameFor&lt;PriceListRequest&gt;() })
+///     services.AddOptions&lt;RateLimitedQueueOptions&gt;(queue).Configure&lt;SupplierBudgets&gt;((options, budgets) =&gt; options.RateLimiter = budgets.Authenticated);
 ///
-/// internal sealed class GameBudgets(GameRateLimits limits)
+/// internal sealed class SupplierBudgets(SupplierRateLimits limits)
 /// {
 ///     public SharedRateLimiterStrategy Authenticated { get; } = SharedRateLimiterStrategy.TokenBucket(limits.Authenticated.PerSecond, limits.Authenticated.Burst);
 /// }
