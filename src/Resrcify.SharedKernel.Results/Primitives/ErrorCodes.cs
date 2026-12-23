@@ -192,7 +192,7 @@ public static class ErrorCodes
     public static class ServiceAccount
     {
         /// <summary>
-        /// Identity gave the service account no token, so the call wasn't sent: a 503, its error an
+        /// The sign-in service gave the service account no token, so the call wasn't sent: a 503, its error an
         /// <see cref="ErrorType.ExternalFailure"/>.
         /// </summary>
         public const string SignInFailed = "ServiceAccount.SignInFailed";

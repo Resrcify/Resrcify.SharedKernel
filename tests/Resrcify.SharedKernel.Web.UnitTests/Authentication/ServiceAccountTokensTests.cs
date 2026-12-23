@@ -3,7 +3,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -11,7 +10,6 @@ using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
-using Resrcify.SharedKernel.Results.Primitives;
 using Resrcify.SharedKernel.Web.Authentication;
 using Resrcify.SharedKernel.Web.UnitTests.Hosting;
 using Shouldly;
@@ -27,125 +25,259 @@ public sealed class ServiceAccountTokensTests
 {
     private const string Secret = "s3cr3t-value";
 
-    private static readonly Uri TokenUrl = new("http://identity-service:22000/api/connect/token");
+    private const int Hour = 3600;
+
+    private static readonly Uri TokenUrl = new("https://login.example.com/oauth/token");
 
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 9, 12, 0, 0, TimeSpan.Zero));
 
     private readonly FakeLogger<ServiceAccountTokens> _logger = new();
 
     [Fact]
-    public async Task GetAsync_ShouldAskIdentity_WithTheJsonClientCredentialsGrant()
+    public async Task AToken_ShouldBeKept_ForTheFirstHalfOfItsLife()
     {
-        using var identity = new RecordingHandler(call => Token($"token-{call}", expiresIn: 3600));
-        using var tokens = Tokens(identity);
+        using var signIn = Issuing(expiresIn: Hour);
+        using var tokens = Tokens(signIn);
 
-        var token = await tokens.GetAsync(CancellationToken.None);
+        var first = await GetAsync(tokens);
+        _time.Advance(TimeSpan.FromSeconds(Hour / 2) - TimeSpan.FromTicks(1));
+        var kept = await GetAsync(tokens);
 
-        token.Value.ShouldBe("token-1");
-        var sent = identity.Requests.Single();
-        sent.Uri.ShouldBe(TokenUrl);
-        using var body = JsonDocument.Parse(sent.Body!);
-        body.RootElement.GetProperty("grant_type").GetString().ShouldBe("client_credentials");
-        body.RootElement.GetProperty("principal").GetString().ShouldBe("resrcify.discord");
-        body.RootElement.GetProperty("credential").GetString().ShouldBe(Secret);
+        first.ShouldBe("token-1");
+        kept.ShouldBe("token-1");
+        signIn.Calls.ShouldBe(1);
     }
 
     [Fact]
-    public async Task AToken_ShouldBeKept_UntilRenewBeforeExpiryBeforeItExpires()
+    public async Task ATokenPastHalfOfItsLife_ShouldBeRenewed_WhileTheCallsGoOnWithIt()
     {
-        using var identity = new RecordingHandler(call => Token($"token-{call}", expiresIn: 3600));
-        using var tokens = Tokens(identity);
-        var cancellationToken = CancellationToken.None;
+        var renewal = new TaskCompletionSource<HttpResponseMessage>();
+        using var signIn = new RecordingHandler(call => call == 1
+            ? Task.FromResult(Token("token-1", Hour))
+            : renewal.Task);
+        using var tokens = Tokens(signIn);
+        await GetAsync(tokens);
 
-        var first = await tokens.GetAsync(cancellationToken);
-        _time.Advance(TimeSpan.FromSeconds(3600 - 60) - TimeSpan.FromTicks(1));
-        var kept = await tokens.GetAsync(cancellationToken);
+        _time.Advance(TimeSpan.FromSeconds(Hour / 2));
+        var meanwhile = await GetAsync(tokens);
+        var again = await GetAsync(tokens);
+        using var renewed = Token("token-2", Hour);
+        renewal.SetResult(renewed);
+        await tokens.LatestRequest;
+
+        meanwhile.ShouldBe("token-1");
+        again.ShouldBe("token-1");
+        (await GetAsync(tokens)).ShouldBe("token-2");
+        signIn.Calls.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task ATokenAboutToExpire_ShouldNotBeSent_WhenANewOneCanBeHad()
+    {
+        using var signIn = Issuing(expiresIn: Hour);
+        using var tokens = Tokens(signIn);
+        await GetAsync(tokens);
+
+        _time.Advance(TimeSpan.FromSeconds(Hour - 60));
+
+        (await GetAsync(tokens)).ShouldBe("token-2");
+    }
+
+    [Fact]
+    public async Task AToken_ShouldBeUsedToItsEnd_WhileTheSignInServiceIsDown()
+    {
+        using var signIn = new RecordingHandler(call => call == 1
+            ? Token("token-1", Hour)
+            : new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+        using var tokens = Tokens(signIn);
+        await GetAsync(tokens);
+
+        _time.Advance(TimeSpan.FromSeconds(Hour) - TimeSpan.FromTicks(1));
+        var last = await GetAsync(tokens);
         _time.Advance(TimeSpan.FromTicks(1));
-        var renewed = await tokens.GetAsync(cancellationToken);
+        var none = await GetAsync(tokens);
 
-        first.Value.ShouldBe("token-1");
-        kept.Value.ShouldBe("token-1");
-        renewed.Value.ShouldBe("token-2");
-        identity.Calls.ShouldBe(2);
+        last.ShouldBe("token-1");
+        none.ShouldBeNull();
     }
 
     [Fact]
-    public async Task ATokenThatLivesNoLongerThanRenewBeforeExpiry_ShouldBeUsedOnce_NotKept()
+    public async Task AFailedRenewal_ShouldNotBeTriedAgain_ForHalfAMinute()
     {
-        using var identity = new RecordingHandler(call => Token($"token-{call}", expiresIn: 60));
-        using var tokens = Tokens(identity);
-        var cancellationToken = CancellationToken.None;
+        using var signIn = new RecordingHandler(call => call == 1
+            ? Token("token-1", Hour)
+            : new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+        using var tokens = Tokens(signIn);
+        await GetAsync(tokens);
 
-        (await tokens.GetAsync(cancellationToken)).Value.ShouldBe("token-1");
-        (await tokens.GetAsync(cancellationToken)).Value.ShouldBe("token-2");
+        _time.Advance(TimeSpan.FromSeconds(Hour / 2));
+        await GetAndSettleAsync(tokens);
+        _time.Advance(TimeSpan.FromSeconds(30) - TimeSpan.FromTicks(1));
+        await GetAndSettleAsync(tokens);
+        var paused = signIn.Calls;
+        _time.Advance(TimeSpan.FromTicks(1));
+        await GetAndSettleAsync(tokens);
+
+        paused.ShouldBe(2);
+        signIn.Calls.ShouldBe(3);
     }
 
     [Fact]
-    public async Task CallersThatNeedATokenAtOnce_ShouldWaitForOneRequest()
+    public async Task ATokenThatLivesNoLongerThanRenewBeforeExpiry_ShouldBeUsedOnce()
     {
-        var answer = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var identity = new RecordingHandler(_ => answer.Task);
-        using var tokens = Tokens(identity);
-        var cancellationToken = CancellationToken.None;
+        using var signIn = Issuing(expiresIn: 60);
+        using var tokens = Tokens(signIn);
 
-        var callers = Enumerable.Range(0, 5).Select(_ => tokens.GetAsync(cancellationToken)).ToArray();
-        using var issued = Token("token-1", expiresIn: 3600);
+        (await GetAsync(tokens)).ShouldBe("token-1");
+        (await GetAsync(tokens)).ShouldBe("token-2");
+    }
+
+    [Fact]
+    public async Task ATokenThatDoesNotSayHowLongItLives_ShouldBeUsedOnce()
+    {
+        using var signIn = new RecordingHandler(call => RecordingHandler.Json(
+            HttpStatusCode.OK,
+            $$"""{"access_token":"token-{{call}}","token_type":"Bearer"}"""));
+        using var tokens = Tokens(signIn);
+
+        (await GetAsync(tokens)).ShouldBe("token-1");
+        (await GetAsync(tokens)).ShouldBe("token-2");
+    }
+
+    [Fact]
+    public async Task CallersThatNeedATokenAtOnce_ShouldWaitForOneRequest_WhichNoneOfThemEnds()
+    {
+        var answer = new TaskCompletionSource<HttpResponseMessage>();
+        using var signIn = new RecordingHandler(_ => answer.Task);
+        using var tokens = Tokens(signIn);
+        using var givesUp = new CancellationTokenSource();
+
+        var impatient = tokens.GetAsync(givesUp.Token);
+        var callers = Enumerable.Range(0, 5).Select(_ => tokens.GetAsync(TestContext.Current.CancellationToken)).ToArray();
+        await givesUp.CancelAsync();
+        await Should.ThrowAsync<OperationCanceledException>(() => impatient);
+        using var issued = Token("token-1", Hour);
         answer.SetResult(issued);
-        var got = await Task.WhenAll(callers);
 
-        got.Select(token => token.Value).ShouldAllBe(token => token == "token-1");
-        identity.Calls.ShouldBe(1);
+        (await Task.WhenAll(callers)).ShouldAllBe(token => token == "token-1");
+        signIn.Calls.ShouldBe(1);
     }
 
     [Fact]
-    public async Task AFailedRequest_ShouldNotBeKept_AndBeLoggedWithoutTheSecret()
+    public async Task ARefusedToken_ShouldBeRenewedOnce_ThenNotBeforeHalfAMinuteLater()
     {
-        using var identity = new RecordingHandler(call => call == 1
-            ? RecordingHandler.Json(HttpStatusCode.Unauthorized, """{"title":"Unauthorized","status":401,"errors":[{"code":"Identity.InvalidCredentials","message":"No.","type":"Unauthorized"}]}""")
-            : Token("token-2", expiresIn: 3600));
-        using var tokens = Tokens(identity);
-        var cancellationToken = CancellationToken.None;
+        using var signIn = Issuing(expiresIn: Hour);
+        using var tokens = Tokens(signIn);
 
-        var failed = await tokens.GetAsync(cancellationToken);
-        var next = await tokens.GetAsync(cancellationToken);
+        // A service that refuses everything it is sent: a hundred calls, each refused.
+        for (var call = 0; call < 100; call++)
+            tokens.Refuse((await GetAsync(tokens)).ShouldNotBeNull());
+        var withinThePause = signIn.Calls;
+        _time.Advance(TimeSpan.FromSeconds(30));
+        var afterIt = await GetAsync(tokens);
 
-        failed.IsFailure.ShouldBeTrue();
-        failed.Errors.Single().Code.ShouldBe("Identity.InvalidCredentials");
-        next.Value.ShouldBe("token-2");
-        var logged = _logger.Collector.GetSnapshot().Single();
-        logged.Level.ShouldBe(LogLevel.Warning);
-        logged.Message.ShouldBe("Identity gave the service account resrcify.discord no token: Identity.InvalidCredentials");
-        logged.Message.ShouldNotContain(Secret);
+        withinThePause.ShouldBe(2);
+        afterIt.ShouldBe("token-3");
     }
 
     [Fact]
-    public async Task AnAnswerWithoutAnAccessToken_ShouldBeAFailure()
+    public async Task ARefusedToken_ShouldBeSentOn_WhenNoNewOneCanBeHad()
     {
-        using var identity = new RecordingHandler(_ => RecordingHandler.Json(HttpStatusCode.OK, """{"expires_in":3600}"""));
-        using var tokens = Tokens(identity);
+        using var signIn = new RecordingHandler(call => call == 1
+            ? Token("token-1", Hour)
+            : new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+        using var tokens = Tokens(signIn);
 
-        var token = await tokens.GetAsync(CancellationToken.None);
+        tokens.Refuse((await GetAsync(tokens)).ShouldNotBeNull());
 
-        token.Errors.Single().Code.ShouldBe(ErrorCodes.Http.EmptyContent);
-        token.Errors.Single().Type.ShouldBe(ErrorType.ExternalFailure);
+        (await GetAsync(tokens)).ShouldBe("token-1");
+        signIn.Calls.ShouldBe(2);
     }
 
     [Fact]
-    public async Task Forget_ShouldDropTheKeptToken_OnlyWhenItIsTheOneNamed()
+    public async Task ATokenRefusedAfterItWasRenewed_ShouldChangeNothing()
     {
-        using var identity = new RecordingHandler(call => Token($"token-{call}", expiresIn: 3600));
-        using var tokens = Tokens(identity);
-        var cancellationToken = CancellationToken.None;
+        using var signIn = Issuing(expiresIn: Hour);
+        using var tokens = Tokens(signIn);
+        await GetAsync(tokens);
 
-        await tokens.GetAsync(cancellationToken);
-        tokens.Forget("some-older-token");
-        var kept = await tokens.GetAsync(cancellationToken);
-        tokens.Forget("token-1");
-        var renewed = await tokens.GetAsync(cancellationToken);
+        tokens.Refuse("some-older-token");
 
-        kept.Value.ShouldBe("token-1");
-        renewed.Value.ShouldBe("token-2");
+        (await GetAsync(tokens)).ShouldBe("token-1");
     }
+
+    [Fact]
+    public async Task WithoutAToken_ACallThatNeedsOneShouldAskAgainAtOnce()
+    {
+        using var signIn = new RecordingHandler(call => call == 1
+            ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+            : Token("token-2", Hour));
+        using var tokens = Tokens(signIn);
+
+        (await GetAsync(tokens)).ShouldBeNull();
+        (await GetAsync(tokens)).ShouldBe("token-2");
+    }
+
+    [Fact]
+    public async Task WithoutAToken_ACallThatMayGoWithoutShouldNotWait_ForASignInServiceThatJustFailed()
+    {
+        var hangs = new TaskCompletionSource<HttpResponseMessage>();
+        using var signIn = new RecordingHandler(call => call == 1
+            ? Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable))
+            : hangs.Task);
+        using var tokens = Tokens(signIn, account => account.SendWithoutToken = true);
+
+        (await GetAsync(tokens)).ShouldBeNull();
+        (await GetAsync(tokens)).ShouldBeNull();
+        var paused = signIn.Calls;
+        _time.Advance(TimeSpan.FromSeconds(30));
+        (await GetAsync(tokens)).ShouldBeNull();
+        using var issued = Token("token-2", Hour);
+        hangs.SetResult(issued);
+        await tokens.LatestRequest;
+
+        paused.ShouldBe(1);
+        (await GetAsync(tokens)).ShouldBe("token-2");
+        signIn.Calls.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task ARefusedRequest_ShouldBeLoggedWithTheStandardsCode_NotWithWhatTheAnswerSays()
+    {
+        using var signIn = new RecordingHandler(_ => RecordingHandler.Json(
+            HttpStatusCode.Unauthorized,
+            $$"""{"error":"invalid_client","error_description":"{{Secret}} is wrong"}"""));
+        using var tokens = Tokens(signIn);
+
+        await GetAsync(tokens);
+
+        _logger.LatestRecord.Level.ShouldBe(LogLevel.Warning);
+        _logger.LatestRecord.Message.ShouldBe("The sign-in service gave the service account shop no token: 401 invalid_client");
+    }
+
+    [Fact]
+    public async Task ASignInServiceThatCannotBeReached_ShouldBeNoTokenAndNoException()
+    {
+        using var signIn = new RecordingHandler(_ => Task.FromException<HttpResponseMessage>(new HttpRequestException("Connection refused")));
+        using var tokens = Tokens(signIn);
+
+        (await GetAsync(tokens)).ShouldBeNull();
+
+        _logger.LatestRecord.Message.ShouldBe("The sign-in service couldn't be asked for the token of the service account shop");
+        _logger.LatestRecord.Exception.ShouldBeOfType<HttpRequestException>();
+    }
+
+    private static Task<string?> GetAsync(ServiceAccountTokens tokens)
+        => tokens.GetAsync(TestContext.Current.CancellationToken);
+
+    private static async Task GetAndSettleAsync(ServiceAccountTokens tokens)
+    {
+        await GetAsync(tokens);
+        await tokens.LatestRequest;
+    }
+
+    private static RecordingHandler Issuing(int expiresIn)
+        => new(call => Token($"token-{call}", expiresIn));
 
     private static HttpResponseMessage Token(
         string accessToken,
@@ -154,16 +286,19 @@ public sealed class ServiceAccountTokensTests
             HttpStatusCode.OK,
             $$"""{"access_token":"{{accessToken}}","token_type":"Bearer","expires_in":{{expiresIn}}}""");
 
-    private ServiceAccountTokens Tokens(RecordingHandler identity)
+    private ServiceAccountTokens Tokens(
+        RecordingHandler signIn,
+        Action<ServiceAccountOptions>? configure = null)
     {
         var clients = Substitute.For<IHttpClientFactory>();
-        clients.CreateClient(ServiceAccountOptions.TokenClientName).Returns(_ => new HttpClient(identity, disposeHandler: false));
-        var options = Options.Create(new ServiceAccountOptions
+        clients.CreateClient(ServiceAccountOptions.TokenClientName).Returns(_ => new HttpClient(signIn, disposeHandler: false));
+        var account = new ServiceAccountOptions
         {
             TokenUrl = TokenUrl,
-            ClientId = "resrcify.discord",
+            ClientId = "shop",
             ClientSecret = Secret,
-        });
-        return new ServiceAccountTokens(clients, options, _time, _logger);
+        };
+        configure?.Invoke(account);
+        return new ServiceAccountTokens(clients, Options.Create(account), _time, _logger);
     }
 }
