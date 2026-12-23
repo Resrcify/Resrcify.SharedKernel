@@ -13,7 +13,7 @@ namespace Resrcify.SharedKernel.Repository.UnitTests.Extensions;
     "Performance",
     "CA1515:Consider making public types internal",
     Justification = "xUnit analyzer requires test classes to remain public for discovery in this project")]
-public class ResultExtensionsTests : DbSetupBase
+public class QueryableExtensionsTests : DbSetupBase
 {
     [Fact]
     public async Task WhereIf_ShouldApplyPredicate_WhenConditionIsMet()

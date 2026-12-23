@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using Resrcify.SharedKernel.ArchitectureTesting.TestLayout;
 
 namespace Resrcify.SharedKernel.ArchitectureTesting.Layering;
 
@@ -28,6 +29,23 @@ public static class LayerAssemblyResolver
     public static IReadOnlyDictionary<string, Assembly> Resolve(Assembly testAssembly)
         => Cache.GetOrAdd(testAssembly, ResolveCore);
 
+    /// <summary>
+    /// The assemblies of the app <paramref name="testAssembly"/> belongs to, its test assemblies too: named like it up
+    /// to its last part (<c>Foo.Bar.ArchitectureTests</c>: <c>Foo.Bar</c> and every <c>Foo.Bar.*</c>).
+    /// </summary>
+    internal static IReadOnlyList<Assembly> ResolveApp(Assembly testAssembly)
+    {
+        var rootPrefix = GetRootNamespacePrefix(testAssembly);
+        EnsureReferencedLayersLoaded(testAssembly, rootPrefix);
+
+        return AppDomain.CurrentDomain
+            .GetAssemblies()
+            .Where(a => !a.IsDynamic && a.GetName().Name is { Length: > 0 } name
+                && (name == rootPrefix || name.StartsWith(rootPrefix + ".", StringComparison.Ordinal)))
+            .DistinctBy(a => a.GetName().Name, StringComparer.Ordinal)
+            .ToArray();
+    }
+
     private static IReadOnlyDictionary<string, Assembly> ResolveCore(Assembly testAssembly)
     {
         var rootPrefix = GetRootNamespacePrefix(testAssembly);
@@ -39,6 +57,7 @@ public static class LayerAssemblyResolver
             .GetAssemblies()
             .Where(a => !a.IsDynamic && !string.IsNullOrEmpty(a.GetName().Name))
             .Where(a => a.GetName().Name!.StartsWith(prefixWithDot, StringComparison.Ordinal))
+            .Where(a => !TestAssemblyNames.IsTestAssembly(a.GetName().Name!))
             .Where(a => !a.GetName().Name!.Contains("ArchitectureTests", StringComparison.Ordinal))
             .Where(a => !a.GetName().Name!.Contains("UnitTests", StringComparison.Ordinal))
             .Where(a => !a.GetName().Name!.Contains("IntegrationTests", StringComparison.Ordinal))
@@ -73,7 +92,7 @@ public static class LayerAssemblyResolver
         // 1. Statically-referenced assemblies (those the test code actually uses).
         foreach (var refName in testAssembly.GetReferencedAssemblies())
         {
-            if (refName.Name?.StartsWith(prefixWithDot, StringComparison.Ordinal) != true)
+            if (refName.Name != rootPrefix && refName.Name?.StartsWith(prefixWithDot, StringComparison.Ordinal) != true)
                 continue;
             if (loaded.Contains(refName.Name))
                 continue;
