@@ -224,7 +224,8 @@ A type no listed module owns (shared code, the host's own) isn't checked by the 
 
 `ConventionalTestLayoutTests` (7.1.0) reads the app's test assemblies (`<App>.*`, a name that ends in `Tests`) and the
 assemblies they test. Reference each test project from the architecture-test project; one that isn't referenced isn't
-checked. It reads the types only, so a type's folder is its namespace below its project's.
+checked. It reads the types only, so a type's folder is its namespace below its project's; a test of a class whose
+namespace isn't its project's (a message contract named as its publisher's) may lie in any folder but the root.
 
 - **`UnitTests_Should_LieInTheFolderOfTheClassTheyTest`**: a test class of a `*.UnitTests` (or `*.Tests`) project is
   named `<Class>Tests` or `<Class><Aspect>Tests` and lies in the same folder below its test project as the class below
@@ -234,8 +235,9 @@ checked. It reads the types only, so a type's folder is its namespace below its 
   after or one its code uses. A test of several classes together carries the name of the one it starts from.
 - **`OtherTests_Should_LieInTheFolderOfWhatTheyTest`**: a test class of any other test project that is named after a
   request or its use case (`CreateOrderCommandTests`, `CreateOrderTests`) lies in the request's folder,
-  `Features/<Aggregate>/<UseCase>`; the others lie in a folder named after their subject, and only a test of a class in
-  a project's root (`ProgramTests`) in the root.
+  `Features/<Aggregate>/<UseCase>` (one of a class that only starts like it, `CreateOrderRepositoryTests`, doesn't);
+  the others lie in a folder named after their subject, and only a test of a class in a project's root
+  (`ProgramTests`) in the root.
 - **`TestCode_Should_LieInAFolderNamedByItsPurpose`**: a type that isn't a test class lies neither in the root nor in
   a folder of `CatchAllFolders` (`Shared`, `Common`, `Helpers`, `Utils`, `Support`, ...); a folder the tested project
   has too is fine.

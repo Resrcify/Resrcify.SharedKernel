@@ -13,10 +13,13 @@ namespace Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Samples;
 /// <summary>
 /// An app made for one test: assemblies of its projects and of their tests, with only the names the test layout rules
 /// read. A type is written by its name below its project (<c>Features.Shards.Shard</c>); one ending with <c>Command</c>
-/// or <c>Query</c> is a mediator request, and one starting with <c>I</c> and a capital an interface.
+/// or <c>Query</c> is a mediator request, and one starting with <c>I</c> and a capital an interface. A name after
+/// <c>global::</c> is the type's full name, in a namespace that isn't its project's.
 /// </summary>
 internal sealed class SampleApp
 {
+    private const string Global = "global::";
+
     private static readonly ConstructorInfo Fact = typeof(FactAttribute).GetConstructors().Single();
 
     private readonly AssemblyLoadContext _context = new("sample app", isCollectible: true);
@@ -67,7 +70,7 @@ internal sealed class SampleApp
         var module = builder.DefineDynamicModule(project);
         foreach (var name in types)
         {
-            var type = define(module, $"{project}.{name}");
+            var type = define(module, name.StartsWith(Global, StringComparison.Ordinal) ? name[Global.Length..] : $"{project}.{name}");
             foreach (var used in uses)
                 type.DefineField(used, AnyTypeOf(used), FieldAttributes.Private);
             type.CreateType();

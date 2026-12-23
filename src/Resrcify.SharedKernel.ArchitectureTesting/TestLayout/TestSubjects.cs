@@ -29,11 +29,29 @@ internal sealed class TestSubjects
 
     /// <summary>The types with the longest name <paramref name="subject"/> starts with: several when features or projects share the name.</summary>
     public IReadOnlyList<Type> TypesOf(string subject)
-        => LongestStartIn(_types, subject);
+        => LongestStartIn(_types, subject).Types;
 
-    /// <summary>The same for the mediator's requests, by their name (<c>CreateShardCommand</c>) or their use case's (<c>CreateShard</c>).</summary>
+    /// <summary>
+    /// The same for the mediator's requests, by their name (<c>CreateShardCommand</c>) or their use case's
+    /// (<c>CreateShard</c>). None when the subject is a class that only starts like a request: a test of
+    /// <c>ShardStateRepository</c> doesn't send <c>ShardStateQuery</c>.
+    /// </summary>
     public IReadOnlyList<Type> RequestsOf(string subject)
-        => LongestStartIn(_requests, subject);
+    {
+        var (request, requests) = LongestStartIn(_requests, subject);
+        var (closest, types) = LongestStartIn(_types, subject);
+
+        return closest.Length > request.Length && !types.Any(type => IsAPartOfAUseCase(type, requests))
+            ? []
+            : requests;
+    }
+
+    /// <summary>The endpoint that sends a request, or what lies in the request's folder: its handler, its validator.</summary>
+    private static bool IsAPartOfAUseCase(
+        Type type,
+        Type[] requests)
+        => type.Name.EndsWith("Endpoint", StringComparison.Ordinal)
+            || requests.Any(request => request.Namespace == type.Namespace);
 
     private static ILookup<string, Type> ByName(
         IEnumerable<Type> types,
@@ -42,12 +60,12 @@ internal sealed class TestSubjects
             .SelectMany(type => namesOf(type).Select(name => (Name: name, Type: type)))
             .ToLookup(named => named.Name, named => named.Type, StringComparer.Ordinal);
 
-    private static Type[] LongestStartIn(
+    private static (string Start, Type[] Types) LongestStartIn(
         ILookup<string, Type> types,
         string subject)
         => WordStartsOf(subject)
-            .Select(start => types[start].ToArray())
-            .FirstOrDefault(found => found.Length > 0) ?? [];
+            .Select(start => (start, types[start].ToArray()))
+            .FirstOrDefault(found => found.Item2.Length > 0, (string.Empty, []));
 
     /// <summary>What <paramref name="subject"/> starts with, whole words only, the longest first.</summary>
     private static IEnumerable<string> WordStartsOf(string subject)

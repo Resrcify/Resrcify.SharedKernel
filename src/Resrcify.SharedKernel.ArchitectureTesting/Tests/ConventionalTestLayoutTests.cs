@@ -149,7 +149,9 @@ public abstract class ConventionalTestLayoutTests
     private static bool LiesWithOneOf(
         Type testClass,
         IReadOnlyList<Type> tested)
-        => tested.Any(type => FolderFor(testClass, type) == TypeFolders.FolderOf(testClass));
+        => tested.Any(type => TypeFolders.HasANamespaceOfItsOwn(type)
+            ? TypeFolders.FolderOf(testClass).Length > 0
+            : FolderFor(testClass, type) == TypeFolders.FolderOf(testClass));
 
     private static string BelongsWith(
         Type testClass,
@@ -157,7 +159,7 @@ public abstract class ConventionalTestLayoutTests
         string relation)
     {
         var places = tested
-            .Select(type => $"{relation} {type.FullName}, so it belongs in {PlaceOf(FolderFor(testClass, type))}")
+            .Select(type => $"{relation} {type.FullName}, so it belongs in {PlaceFor(testClass, type)}")
             .Distinct(StringComparer.Ordinal);
 
         return $"{testClass.FullName} → {string.Join(", or ", places)}";
@@ -170,10 +172,18 @@ public abstract class ConventionalTestLayoutTests
             ? TypeFolders.FolderForATestOf(tested, TestAssemblyNames.WithoutLastPart(TypeFolders.NameOf(testClass.Assembly)))
             : TypeFolders.FolderOf(tested);
 
-    private static string PlaceOf(string folder)
-        => folder.Length == 0
+    private static string PlaceFor(
+        Type testClass,
+        Type tested)
+    {
+        if (TypeFolders.HasANamespaceOfItsOwn(tested))
+            return "that class' folder (its namespace doesn't tell which)";
+
+        var folder = FolderFor(testClass, tested);
+        return folder.Length == 0
             ? "its project's root"
             : folder;
+    }
 
     private string? CodeViolationOf(Type type)
     {

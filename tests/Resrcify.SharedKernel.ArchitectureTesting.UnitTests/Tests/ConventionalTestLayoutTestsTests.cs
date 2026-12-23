@@ -18,6 +18,7 @@ public sealed class ConventionalTestLayoutTestsTests
 {
     private const string Domain = "Titan.Shard.Domain";
     private const string Application = "Titan.Shard.Application";
+    private const string Persistence = "Titan.Shard.Persistence";
     private const string Presentation = "Titan.Shard.Presentation";
     private const string DomainTests = "Titan.Shard.Domain.UnitTests";
     private const string ApplicationTests = "Titan.Shard.Application.UnitTests";
@@ -121,6 +122,7 @@ public sealed class ConventionalTestLayoutTestsTests
     [InlineData("Features.Shards.CreateShard.CreateShardEndpointTests", "its use case and an aspect")]
     [InlineData("Health.HealthEndpointsTests", "no request, in a folder of its subject")]
     [InlineData("ApplicationServiceRegistrationTests", "a class in its project's root")]
+    [InlineData("Repositories.GetShardRepositoryTests", "a class that only starts like a request")]
     public void OtherTestRule_ShouldPass_WhenTheTestLiesWithWhatItTests(
         string testClass,
         string what)
@@ -134,6 +136,7 @@ public sealed class ConventionalTestLayoutTestsTests
     [InlineData("CreateShardCommandTests")]
     [InlineData("CreateShardEndpointTests")]
     [InlineData("Endpoints.Shards.CreateShardEndpointTests")]
+    [InlineData("Handlers.CreateShardCommandHandlerTests")]
     public void OtherTestRule_ShouldNameTheRequestsFolder_WhenATestOfARequestLiesElsewhere(string testClass)
     {
         var app = Requests().WithTests(IntegrationTests, testClass);
@@ -165,6 +168,19 @@ public sealed class ConventionalTestLayoutTestsTests
 
         failure.ShouldContain("BusTestHostClockTests → tests Titan.Bus.Testing.Hosts.BusTestHost, so it belongs in Testing/Hosts");
         failure.ShouldNotContain("BusTestHostTests →");
+    }
+
+    [Fact]
+    public void UnitTestRule_ShouldTakeAnyFolder_WhenTheClassHasANamespaceThatIsntItsProjects()
+    {
+        var app = Shards()
+            .WithProject("Titan.Shard.Contracts", "global::Titan.Messages.PayoutRotated.PayoutRotatedMessage")
+            .WithTestsUsing(["Titan.Shard.Contracts"], DomainTests, "Features.Shards.PayoutRotated.PayoutRotatedMessageTests", "PayoutRotatedMessageJsonTests");
+
+        var failure = FailureOf(new Rules(app).UnitTests_Should_LieInTheFolderOfTheClassTheyTest);
+
+        failure.ShouldContain("PayoutRotatedMessageJsonTests → tests Titan.Messages.PayoutRotated.PayoutRotatedMessage, so it belongs in that class' folder");
+        failure.ShouldNotContain("PayoutRotatedMessageTests →");
     }
 
     [Fact]
@@ -246,7 +262,9 @@ public sealed class ConventionalTestLayoutTestsTests
                 Application,
                 "ApplicationServiceRegistration",
                 "Features.Shards.CreateShard.CreateShardCommand",
+                "Features.Shards.CreateShard.CreateShardCommandHandler",
                 "Features.Shards.GetShard.GetShardQuery")
+            .WithProject(Persistence, "Repositories.GetShardRepository")
             .WithProject(Presentation, "Endpoints.Shards.CreateShardEndpoint");
 
     private static string FailureOf(Action rule)

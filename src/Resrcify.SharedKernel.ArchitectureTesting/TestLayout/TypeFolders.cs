@@ -30,6 +30,20 @@ internal static class TypeFolders
     }
 
     /// <summary>
+    /// Whether the type's namespace isn't its project's, so it doesn't tell its folder: a message contract named as its
+    /// publisher's, the public client of a package.
+    /// </summary>
+    public static bool HasANamespaceOfItsOwn(Type type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+
+        var project = NameOf(type.Assembly);
+        return type.Namespace is { } inside
+            && inside != project
+            && !inside.StartsWith(project + ".", StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// The folder a test of <paramref name="type"/> lies in: the type's own, and for a type of a project below
     /// <paramref name="testedProject"/> that project's part of the name first (<c>Testing/Hosts</c> for a type in
     /// <c>Hosts</c> of <c>Titan.Bus.Testing</c>, tested with <c>Titan.Bus</c>).
