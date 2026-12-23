@@ -64,7 +64,7 @@ domain-driven design primitives, result handling, messaging behaviors, repositor
 - Version every project together: a release applies the same version tag/number to all projects in the solution — never version packages independently.
 - Prefer one unit-test project per source project.
 - Keep unit-test project names aligned to source modules, such as `Resrcify.SharedKernel.<Module>.UnitTests`.
-- Mirror source folder structure inside test projects where practical.
+- A test lies where what it tests lies: a unit test class in the folder and namespace of the class it tests, named `<Class>Tests` or `<Class><Aspect>Tests`; a test that sends one request in `Features/<Aggregate>/<UseCase>/`; any other in a folder named after its subject, and none in its project's root unless the class it tests is in one. What isn't a test lies in a folder named by its purpose (`Fixtures/`, `Builders/`, `Stubs/`), never `Shared`, `Common`, `Helpers`, `Utils` or `Support`. `tests/Resrcify.SharedKernel.ArchitectureTests` enforces it: add a reference there for a new test project.
 
 ## Validation
 
@@ -96,7 +96,7 @@ The fixtures default to the images production runs (`postgres:18`; `rabbitmq:4.3
 
 ### 4. Architecture test — `Resrcify.SharedKernel.ArchitectureTesting`
 
-Inherit `ConventionalLayerDependencyTests`, `ConventionalDomainTests`, `ConventionalApplicationTests`, `ConventionalPresentationTests` from a service's `*.ArchitectureTests` project. Layer assemblies are auto-discovered via naming convention. Validate that a change doesn't quietly violate the dependency direction or the naming conventions. See the migrated sample at `samples/Resrcify.SharedKernel.WebApiExample/tests/Resrcify.SharedKernel.WebApiExample.ArchitectureTests/`.
+Inherit `ConventionalLayerDependencyTests`, `ConventionalDomainTests`, `ConventionalApplicationTests`, `ConventionalPresentationTests`, `ConventionalTestLayoutTests` from a service's `*.ArchitectureTests` project. Layer assemblies are auto-discovered via naming convention. Validate that a change doesn't quietly violate the dependency direction or the naming conventions. See the migrated sample at `samples/Resrcify.SharedKernel.WebApiExample/tests/Resrcify.SharedKernel.WebApiExample.ArchitectureTests/`.
 
 ### 5. Manual docker-compose + `dotnet run`
 

@@ -14,6 +14,7 @@ architecture-test project and xUnit v3 runs its tests there; no rules to write. 
 | `ConventionalConfigurationTests` | In every layer, no type takes `IConfiguration` in a constructor: services get validated options (`IOptions<T>`); configuration is read at registration ([below](#configuration-is-read-at-registration)). |
 | `ConventionalPresentationTests` | Endpoints implement `IEndpoint`, are sealed, expose a single map method and go through the mediator; so do controllers. |
 | `ConventionalModuleTests` | In an app of modules: a module reaches another only through its public surface (`Contracts`), never another module's DbContext, and the app's container holds only its modules' handlers and consumers ([below](#modules-keep-to-their-boundaries)). |
+| `ConventionalTestLayoutTests` | The app's test projects follow the structure of the projects they test: a test lies in the folder of what it tests and carries its name ([below](#test-projects-follow-what-they-test)). |
 
 The service's layer assemblies are found by name: a test project called `Titan.Shard.ArchitectureTests` uses every
 referenced assembly named `Titan.Shard.<Layer>`. A layer the service doesn't have is skipped.
@@ -36,6 +37,7 @@ public sealed class DomainTests : ConventionalDomainTests;
 public sealed class ApplicationTests : ConventionalApplicationTests;
 public sealed class PresentationTests : ConventionalPresentationTests;
 public sealed class ConfigurationTests : ConventionalConfigurationTests;
+public sealed class TestLayoutTests : ConventionalTestLayoutTests;
 ```
 
 Every test is `virtual`; skip one the service deliberately breaks, with the reason:
@@ -217,6 +219,43 @@ Shop.Shipping.Application.ShipOrderCommandHandler → reaches module 'Orders' be
 ```
 
 A type no listed module owns (shared code, the host's own) isn't checked by the first two.
+
+## Test projects follow what they test
+
+`ConventionalTestLayoutTests` (7.1.0) reads the app's test assemblies (`<App>.*`, a name that ends in `Tests`) and the
+assemblies they test. Reference each test project from the architecture-test project; one that isn't referenced isn't
+checked. It reads the types only, so a type's folder is its namespace below its project's.
+
+- **`UnitTests_Should_LieInTheFolderOfTheClassTheyTest`**: a test class of a `*.UnitTests` (or `*.Tests`) project is
+  named `<Class>Tests` or `<Class><Aspect>Tests` and lies in the same folder below its test project as the class below
+  its own: `Shop.Domain/Features/Orders/Entities/Order.cs` is tested by
+  `Shop.Domain.UnitTests/Features/Orders/Entities/OrderTests.cs`. The class is the one with the longest name the test's
+  own name starts with (of whole words, an interface with or without its `I`), in the project the test project is named
+  after or one its code uses. A test of several classes together carries the name of the one it starts from.
+- **`OtherTests_Should_LieInTheFolderOfWhatTheyTest`**: a test class of any other test project that is named after a
+  request or its use case (`CreateOrderCommandTests`, `CreateOrderTests`) lies in the request's folder,
+  `Features/<Aggregate>/<UseCase>`; the others lie in a folder named after their subject, and only a test of a class in
+  a project's root (`ProgramTests`) in the root.
+- **`TestCode_Should_LieInAFolderNamedByItsPurpose`**: a type that isn't a test class lies neither in the root nor in
+  a folder of `CatchAllFolders` (`Shared`, `Common`, `Helpers`, `Utils`, `Support`, ...); a folder the tested project
+  has too is fine.
+
+```text
+Shop.Domain.UnitTests.OrderTests → tests Shop.Domain.Features.Orders.Entities.Order, so it belongs in Features/Orders/Entities
+```
+
+A class that has to keep a place or a name of its own is listed with the reason; `LeftOut_Should_NameOnlyClassesThatBreakTheRule`
+fails for one that no longer needs it:
+
+```csharp
+public sealed class TestLayoutTests : ConventionalTestLayoutTests
+{
+    protected override IReadOnlyDictionary<Type, string> LeftOut { get; } = new Dictionary<Type, string>
+    {
+        [typeof(ProtoContractTests)] = "It tests the .proto's contracts as a whole, no class of them.",
+    };
+}
+```
 
 ## Sample project
 

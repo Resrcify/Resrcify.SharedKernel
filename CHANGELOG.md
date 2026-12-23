@@ -3,6 +3,25 @@
 All notable changes to the Resrcify.SharedKernel packages. Versions follow [Semantic Versioning](https://semver.org/);
 every package in the repository is released together under one version.
 
+## 7.1.0 (unreleased)
+
+Additive: a 7.0.0 service builds and behaves the same on 7.1.0 without a change.
+
+### Added
+
+- **ArchitectureTesting**: `ConventionalTestLayoutTests`, the test projects follow the structure of the projects they
+  test. A unit test class lies in the folder of the class it tests and carries its name (`<Class>Tests`,
+  `<Class><Aspect>Tests`); an integration, component or system test named after a request or its use case lies in the
+  request's folder, and none in its project's root unless the class it tests does; what isn't a test lies in a folder
+  named by its purpose. An app switches it on with one class in its architecture-test project and a reference to each
+  of its test projects there. See the README's "Test projects follow what they test".
+
+### Changed
+
+- **ArchitectureTesting**: an assembly whose name ends in `Tests` (`<App>.SystemTests`, `<App>.EndToEndTests`) is never
+  taken for a layer. Only `UnitTests`, `IntegrationTests`, `ArchitectureTests` and `Tests` were left out, so an
+  architecture-test project that references the others would have checked them as layers of their own.
+
 ## 7.0.0 (2026-12-11)
 
 Breaking for tests only: ArchitectureTesting and IntegrationTesting are built on xUnit v3 (`xunit.v3` 4.0.4; xUnit 2.9.3
