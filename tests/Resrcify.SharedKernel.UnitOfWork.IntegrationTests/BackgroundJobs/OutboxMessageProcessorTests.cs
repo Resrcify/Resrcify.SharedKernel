@@ -179,8 +179,10 @@ public sealed class OutboxMessageProcessorTests(PostgresFixture pg)
                 string? eventName = null, outcome = null;
                 foreach (var tag in tags)
                 {
-                    if (tag.Key == "event") eventName = tag.Value as string;
-                    if (tag.Key == "outcome") outcome = tag.Value as string;
+                    if (tag.Key == "event")
+                        eventName = tag.Value as string;
+                    if (tag.Key == "outcome")
+                        outcome = tag.Value as string;
                 }
                 _counts.AddOrUpdate($"{eventName}/{outcome}", value, (_, total) => total + value);
             });

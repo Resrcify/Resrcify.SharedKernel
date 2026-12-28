@@ -2,7 +2,6 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,11 +15,11 @@ using Rebus.Messages;
 using Rebus.Retry;
 using Rebus.Routing.TypeBased;
 using Rebus.Transport;
-using Resrcify.SharedKernel.Abstractions.Resilience;
 using Resrcify.SharedKernel.Abstractions.MessageBus;
+using Resrcify.SharedKernel.Abstractions.Resilience;
 using Resrcify.SharedKernel.MessageBus.Abstractions;
-using Resrcify.SharedKernel.MessageBus.Configuration;
 using Resrcify.SharedKernel.MessageBus.Broker;
+using Resrcify.SharedKernel.MessageBus.Configuration;
 using Resrcify.SharedKernel.MessageBus.Diagnostics;
 using Resrcify.SharedKernel.Results.Primitives;
 
@@ -361,9 +360,9 @@ internal sealed partial class ScatterGatherTransport(
         ArgumentOutOfRangeException.ThrowIfGreaterThan(timeout, MaxTimeout);
     }
 
-#pragma warning disable CS1998 // An empty stream: nothing to await.
+#pragma warning disable CS1998, IDE0390 // An empty stream: nothing to await.
     private static async IAsyncEnumerable<IScatterReply<TResponse>> EmptyStream<TResponse>()
-#pragma warning restore CS1998
+#pragma warning restore CS1998, IDE0390
         where TResponse : class
     {
         yield break;

@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using Resrcify.SharedKernel.Abstractions.Health;
 using Quartz;
+using Resrcify.SharedKernel.Abstractions.Health;
 using Resrcify.SharedKernel.UnitOfWork.BackgroundJobs;
 using Resrcify.SharedKernel.UnitOfWork.Health;
 
@@ -41,7 +41,7 @@ public static class QuartzJobsHealthChecksBuilderExtensions
         HealthStatus? failureStatus = null,
         IEnumerable<string>? tags = null)
         => builder.AddQuartzJobs(
-            (QuartzJobsHealthCheckOptions jobs) => jobs.MaxSilence = maxSilence ?? DefaultMaxSilence,
+            jobs => jobs.MaxSilence = maxSilence ?? DefaultMaxSilence,
             name,
             failureStatus,
             tags);

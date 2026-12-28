@@ -1,15 +1,11 @@
-﻿using System;
+﻿using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Collections.Generic;
-using System.Linq;
 using System.Net;
 using System.Net.Http;
-using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Resrcify.SharedKernel.Results.Primitives;
 using Resrcify.SharedKernel.Web.Extensions;
@@ -475,12 +471,12 @@ public class HttpResponseMessageExtensionsTests
     }
 
     public static TheoryData<JsonSerializerOptions> CallerOptions()
-        => new()
-        {
+        =>
+        [
             new JsonSerializerOptions(),
             new JsonSerializerOptions(JsonSerializerDefaults.Web),
             new JsonSerializerOptions { Converters = { new JsonStringEnumConverter(allowIntegerValues: false) } },
-        };
+        ];
 
     private static HttpResponseMessage ProblemResponse(
         HttpStatusCode status,

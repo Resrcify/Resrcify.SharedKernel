@@ -14,7 +14,6 @@ using Resrcify.SharedKernel.Sagas.Diagnostics;
 using Resrcify.SharedKernel.Sagas.Outbox;
 using Resrcify.SharedKernel.Sagas.Runtime;
 using Resrcify.SharedKernel.Sagas.Storage;
-using Resrcify.SharedKernel.UnitOfWork.Outbox;
 
 namespace Resrcify.SharedKernel.Sagas.Extensions;
 

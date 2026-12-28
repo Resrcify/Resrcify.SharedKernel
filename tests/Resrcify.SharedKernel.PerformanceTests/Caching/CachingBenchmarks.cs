@@ -64,7 +64,7 @@ public class CachingBenchmarks
     private sealed class InMemoryDistributedCache : IDistributedCache
     {
         private readonly ConcurrentDictionary<string, byte[]> _store =
-            new ConcurrentDictionary<string, byte[]>(StringComparer.Ordinal);
+            new(StringComparer.Ordinal);
 
         public byte[]? Get(string key)
             => _store.TryGetValue(key, out var value)

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -9,8 +8,8 @@ using Quartz;
 using Resrcify.SharedKernel.Abstractions.Mediator;
 using Resrcify.SharedKernel.Abstractions.Modules;
 using Resrcify.SharedKernel.UnitOfWork.BackgroundJobs;
-using Resrcify.SharedKernel.UnitOfWork.UnitTests.Modules.Reports;
 using Resrcify.SharedKernel.UnitOfWork.UnitTests.Models;
+using Resrcify.SharedKernel.UnitOfWork.UnitTests.Modules.Reports;
 using Shouldly;
 using Xunit;
 

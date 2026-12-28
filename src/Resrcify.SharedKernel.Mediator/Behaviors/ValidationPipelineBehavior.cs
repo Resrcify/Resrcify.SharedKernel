@@ -1,11 +1,10 @@
-using FluentValidation;
-using Resrcify.SharedKernel.Abstractions.Mediator;
-using Resrcify.SharedKernel.Results.Primitives;
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using FluentValidation;
+using Resrcify.SharedKernel.Abstractions.Mediator;
+using Resrcify.SharedKernel.Results.Primitives;
 
 namespace Resrcify.SharedKernel.Mediator.Behaviors;
 

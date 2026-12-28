@@ -51,12 +51,12 @@ public sealed class UnitOfWorkTransactionAtomicityTests
             var ctx = scope.ServiceProvider.GetRequiredService<TestDbContext>();
             var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
-            var result = await uow.ExecuteInTransactionAsync<Result>(async _ =>
+            var result = await uow.ExecuteInTransactionAsync<Result>(_ =>
                 {
                     var aggregate = new TestAggregate(aggregateId, "success-path");
                     aggregate.ChangeName("renamed");
                     ctx.Aggregates.Add(aggregate);
-                    return Result.Success();
+                    return Task.FromResult(Result.Success());
                 }, cancellationToken: TestContext.Current.CancellationToken);
 
             result.IsSuccess.ShouldBeTrue();
@@ -87,12 +87,12 @@ public sealed class UnitOfWorkTransactionAtomicityTests
             var ctx = scope.ServiceProvider.GetRequiredService<TestDbContext>();
             var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
-            var result = await uow.ExecuteInTransactionAsync<Result>(async _ =>
+            var result = await uow.ExecuteInTransactionAsync<Result>(_ =>
                 {
                     var aggregate = new TestAggregate(aggregateId, "failure-path");
                     aggregate.ChangeName("renamed");
                     ctx.Aggregates.Add(aggregate);
-                    return Result.Failure(Error.Failure("test", "intentional failure"));
+                    return Task.FromResult(Result.Failure(Error.Failure("test", "intentional failure")));
                 }, cancellationToken: TestContext.Current.CancellationToken);
 
             result.IsFailure.ShouldBeTrue();

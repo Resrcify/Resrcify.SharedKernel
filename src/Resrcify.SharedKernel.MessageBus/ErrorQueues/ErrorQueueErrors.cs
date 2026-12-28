@@ -2,7 +2,7 @@ using Resrcify.SharedKernel.Results.Primitives;
 
 namespace Resrcify.SharedKernel.MessageBus.ErrorQueues;
 
-/// <summary>The errors the error queue (<see cref="Abstractions.MessageBus.IErrorQueue"/>) reports.</summary>
+/// <summary>The errors the error queue (<see cref="SharedKernel.Abstractions.MessageBus.IErrorQueue"/>) reports.</summary>
 public static class ErrorQueueErrors
 {
     /// <summary>The service has no input queue, so it subscribes to nothing and has no error queue.</summary>

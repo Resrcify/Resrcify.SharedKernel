@@ -8,7 +8,6 @@ using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using Quartz;
 using Resrcify.SharedKernel.Abstractions.DomainDrivenDesign;
-using Resrcify.SharedKernel.Abstractions.Mediator;
 using Resrcify.SharedKernel.Mediator.Extensions;
 using Resrcify.SharedKernel.UnitOfWork.BackgroundJobs;
 using Resrcify.SharedKernel.UnitOfWork.Extensions;

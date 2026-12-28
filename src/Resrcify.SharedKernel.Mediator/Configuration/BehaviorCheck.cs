@@ -21,7 +21,7 @@ namespace Resrcify.SharedKernel.Mediator.Configuration;
 /// <remarks>
 /// A behavior handles an interface when its request type parameter is constrained to it (or to an interface deriving
 /// from it), as the SharedKernel ones are, so a service's own caching behavior counts too. It must also run for the
-/// request's handler: a <see cref="Task"/> handler (<see cref="IRequestHandler{TRequest, TResponse}"/>) runs only the
+/// request's handler: a <c>Task</c> handler (<see cref="IRequestHandler{TRequest, TResponse}"/>) runs only the
 /// Task behaviors (<see cref="IPipelineBehavior{TRequest, TResponse}"/>, <see cref="IRequestPipelineBehavior{TRequest, TResponse}"/>),
 /// a ValueTask handler only the ValueTask ones. It looks at the behaviors added to the configuration and those
 /// registered in the container before <c>AddMediator</c>; one registered after can't be seen. <see cref="IBaseCommand"/>

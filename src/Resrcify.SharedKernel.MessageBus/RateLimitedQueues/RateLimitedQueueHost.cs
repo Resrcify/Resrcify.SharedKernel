@@ -5,7 +5,6 @@ using System.Threading;
 using System.Threading.RateLimiting;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Rebus.Activation;
@@ -19,11 +18,11 @@ using Resrcify.SharedKernel.Abstractions.MessageBus;
 using Resrcify.SharedKernel.Abstractions.Resilience;
 using Resrcify.SharedKernel.MessageBus.Abstractions;
 using Resrcify.SharedKernel.MessageBus.Broker;
-using Resrcify.SharedKernel.Results.Diagnostics;
-using Resrcify.SharedKernel.Results.Primitives;
-using Resrcify.SharedKernel.MessageBus.ScatterGather;
 using Resrcify.SharedKernel.MessageBus.Configuration;
 using Resrcify.SharedKernel.MessageBus.Diagnostics;
+using Resrcify.SharedKernel.MessageBus.ScatterGather;
+using Resrcify.SharedKernel.Results.Diagnostics;
+using Resrcify.SharedKernel.Results.Primitives;
 
 namespace Resrcify.SharedKernel.MessageBus.RateLimitedQueues;
 

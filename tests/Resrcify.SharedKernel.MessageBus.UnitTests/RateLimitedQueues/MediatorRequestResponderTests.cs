@@ -4,19 +4,17 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Rebus.Transport.InMem;
-using Resrcify.SharedKernel.Abstractions.Resilience;
 using Resrcify.SharedKernel.Abstractions.Mediator;
 using Resrcify.SharedKernel.Abstractions.MessageBus;
+using Resrcify.SharedKernel.Abstractions.Resilience;
 using Resrcify.SharedKernel.Mediator.Extensions;
-using Resrcify.SharedKernel.MessageBus.RateLimitedQueues;
 using Resrcify.SharedKernel.MessageBus.UnitTests.Hosting;
 using Resrcify.SharedKernel.MessageBus.UnitTests.Metrics;
+using Resrcify.SharedKernel.Results.Diagnostics;
 using Resrcify.SharedKernel.Results.Primitives;
 using Shouldly;
 using Xunit;
-using Resrcify.SharedKernel.Results.Diagnostics;
 
 namespace Resrcify.SharedKernel.MessageBus.UnitTests.RateLimitedQueues;
 

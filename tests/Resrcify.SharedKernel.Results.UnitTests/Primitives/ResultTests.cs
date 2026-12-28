@@ -188,7 +188,7 @@ public sealed class ResultTests
     public void Ensure_WithEmptyFunctions_ShouldReturnFailureResult()
     {
         int value = 42;
-        var result = Result.Ensure(value, Array.Empty<(Func<int, bool> predicate, Error error)>());
+        var result = Result.Ensure(value);
 
         result.IsFailure.ShouldBeTrue();
         result.Errors.ShouldContain(Error.EmptyInput);

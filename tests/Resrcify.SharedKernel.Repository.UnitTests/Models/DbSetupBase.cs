@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace Resrcify.SharedKernel.Repository.UnitTests.Models;
+
 [SuppressMessage(
     "Maintainability",
     "CA1515:Because an application's API isn't typically referenced from outside the assembly, types can be made internal",

@@ -7,7 +7,7 @@ namespace Resrcify.SharedKernel.UnitOfWork.IntegrationTests.Models;
 
 internal sealed class HandlerInvocationTracker
 {
-    public ConcurrentBag<TestNameChangedEvent> Received { get; } = new();
+    public ConcurrentBag<TestNameChangedEvent> Received { get; } = [];
 }
 
 internal sealed class TestNameChangedEventHandler(HandlerInvocationTracker tracker)

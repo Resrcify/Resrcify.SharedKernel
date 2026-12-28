@@ -18,7 +18,7 @@ public interface IGathered<TResponse>
 
     /// <summary>
     /// Items with a definite answer: a result, or a failure that is the request's fault (no error
-    /// <see cref="ErrorTypeExtensions.IsTransient"/>, e.g. "not found"). Not the items that never answered, nor
+    /// <see cref="ErrorTypeExtensions.IsTransient(ErrorType)"/>, e.g. "not found"). Not the items that never answered, nor
     /// those whose responder kept failing until its last try (e.g. its upstream was down): an all-or-nothing gather
     /// applies only when every item it asked for is here.
     /// </summary>

@@ -29,7 +29,7 @@ internal class SagaMessageHandler<TSaga, TData, TState, TMessage>(
     public async Task Handle(TMessage message)
     {
         var context = MessageContext.Current;
-        IReadOnlyDictionary<string, string> headers = context?.Headers ?? new Dictionary<string, string>(StringComparer.Ordinal);
+        IReadOnlyDictionary<string, string> headers = context?.Headers ?? [with(StringComparer.Ordinal)];
         var cancellationToken = context?.GetCancellationToken() ?? CancellationToken.None;
         var outcome = await SagaDispatcher.HandleAsync(
             saga,

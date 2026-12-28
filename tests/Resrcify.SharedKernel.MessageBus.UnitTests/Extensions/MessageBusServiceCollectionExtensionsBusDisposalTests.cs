@@ -14,7 +14,6 @@ using Rebus.Bus.Advanced;
 using Rebus.Config;
 using Rebus.Transport.InMem;
 using Resrcify.SharedKernel.MessageBus.Abstractions;
-using Resrcify.SharedKernel.MessageBus.Configuration;
 using Resrcify.SharedKernel.MessageBus.Lifetime;
 using Resrcify.SharedKernel.MessageBus.UnitTests.Hosting;
 using Resrcify.SharedKernel.MessageBus.UnitTests.Strategies;

@@ -61,7 +61,7 @@ public static class SagaDiagnostics
         description: "Saga requests whose deadline passed unanswered, by kind.");
 
     // The last measurement of every monitor (one per DbContext): sagas not finished by (saga, state), stuck by saga.
-    private static readonly Dictionary<string, Func<SagaCensus?>> Censuses = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, Func<SagaCensus?>> Censuses = [with(StringComparer.Ordinal)];
     private static readonly System.Threading.Lock CensusGate = new();
 
     static SagaDiagnostics()

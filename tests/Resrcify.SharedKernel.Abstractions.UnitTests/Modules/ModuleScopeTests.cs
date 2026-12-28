@@ -143,7 +143,7 @@ public sealed class ModuleScopeTests
     }
 
     private static NamespacedType TypeIn(string typeNamespace)
-        => new NamespacedType(typeNamespace);
+        => new(typeNamespace);
 
     private sealed class TestModule(
         string name,

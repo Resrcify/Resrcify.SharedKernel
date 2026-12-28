@@ -160,7 +160,7 @@ public sealed class SingleValueObjectConventionExtensionsStructTests
     {
         await using var context = new StructConventionDbContext(Sqlite<StructConventionDbContext>());
 
-        var ticket = await context.Tickets.FindAsync(new object?[] { SecondId }, TestContext.Current.CancellationToken);
+        var ticket = await context.Tickets.FindAsync([SecondId], TestContext.Current.CancellationToken);
 
         ticket.ShouldNotBeNull();
         ticket.Code.ShouldBe(StructCode.Create("C2").Value);

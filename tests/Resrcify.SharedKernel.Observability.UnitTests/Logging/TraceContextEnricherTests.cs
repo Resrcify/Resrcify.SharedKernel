@@ -1,7 +1,6 @@
 using System;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using Resrcify.SharedKernel.Observability.Logging;
 using Serilog.Core;
 using Serilog.Events;
@@ -73,7 +72,7 @@ public sealed class TraceContextEnricherTests
             LogEventLevel.Information,
             exception: null,
             new MessageTemplateParser().Parse("Something happened"),
-            Enumerable.Empty<LogEventProperty>(),
+            [],
             traceId ?? default,
             spanId ?? default);
 

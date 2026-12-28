@@ -4,7 +4,6 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
-using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Configs;
@@ -309,7 +308,7 @@ internal static class ClassFailureOf<TResult>
 
     private static Func<IReadOnlyList<Error>, TResult> Build()
         => typeof(TResult)
-            .GetMethod(nameof(ClassResult<int>.Failure), [typeof(IReadOnlyList<Error>)])!
+            .GetMethod(nameof(ClassResult<>.Failure), [typeof(IReadOnlyList<Error>)])!
             .CreateDelegate<Func<IReadOnlyList<Error>, TResult>>();
 }
 
@@ -348,7 +347,7 @@ public readonly struct StructResult<TValue> : IResultState<StructResult<TValue>>
 }
 
 /// <summary>A C# 15 <c>union</c> declaration: the compiler stores the case as an <see cref="object"/>.</summary>
-public union NativeResult<TValue>(TValue, Failure);
+public readonly union NativeResult<TValue>(TValue, Failure);
 
 /// <summary>Map and Bind over the native union, by its switch.</summary>
 public static class NativeResultExtensions

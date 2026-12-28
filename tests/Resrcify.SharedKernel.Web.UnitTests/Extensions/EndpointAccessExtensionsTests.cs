@@ -63,7 +63,7 @@ public sealed class EndpointAccessExtensionsTests
         await using var app = builder.Build();
         app.MapGet("/read", Answer).RequirePermission("books.read");
 
-        await Should.ThrowAsync<InvalidOperationException>(() => app.GetEndpointAccessAsync());
+        await Should.ThrowAsync<InvalidOperationException>(app.GetEndpointAccessAsync);
     }
 
     private static void Register(IServiceCollection services)

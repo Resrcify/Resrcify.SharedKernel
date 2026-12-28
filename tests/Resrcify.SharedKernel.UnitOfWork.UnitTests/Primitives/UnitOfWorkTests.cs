@@ -1,11 +1,11 @@
 using System;
-using System.Threading.Tasks;
 using System.Diagnostics.CodeAnalysis;
+using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using Xunit;
 using Resrcify.SharedKernel.Results.Primitives;
 using Resrcify.SharedKernel.UnitOfWork.UnitTests.Models;
 using Shouldly;
+using Xunit;
 
 namespace Resrcify.SharedKernel.UnitOfWork.UnitTests.Primitives;
 
@@ -90,7 +90,7 @@ public class UnitOfWorkTests : DbSetupBase
     public async Task ExecuteInTransactionAsync_ShouldRollBackEverything_WhenOperationThrows()
     {
         // Act — the operation persists a row and then fails.
-        var act = async () => await UnitOfWork.ExecuteInTransactionAsync(_ =>
+        async Task Act() => await UnitOfWork.ExecuteInTransactionAsync(_ =>
         {
             DbContext.Persons.Add(
                 new Person(SocialSecurityNumber.Create(200000002), "RolledBack"));
@@ -98,7 +98,7 @@ public class UnitOfWorkTests : DbSetupBase
         });
 
         // Assert — the exception surfaces and nothing the operation did was kept.
-        await Should.ThrowAsync<InvalidOperationException>(act);
+        await Should.ThrowAsync<InvalidOperationException>(Act);
 
         DbContext.ChangeTracker.Clear();
         var fetchedPerson = await DbContext.Persons.SingleOrDefaultAsync(cancellationToken: TestContext.Current.CancellationToken);

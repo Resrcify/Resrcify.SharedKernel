@@ -10,17 +10,17 @@ using Microsoft.Extensions.Options;
 using Rebus.Config;
 using Rebus.Handlers;
 using Rebus.Transport.InMem;
-using Resrcify.SharedKernel.Abstractions.Resilience;
 using Resrcify.SharedKernel.Abstractions.Caching;
 using Resrcify.SharedKernel.Abstractions.Mediator;
 using Resrcify.SharedKernel.Abstractions.MessageBus;
-using Resrcify.SharedKernel.Results.Primitives;
-using Resrcify.SharedKernel.MessageBus.PublishSubscribe;
-using Resrcify.SharedKernel.MessageBus.ScatterGather;
-using Resrcify.SharedKernel.MessageBus.RateLimitedQueues;
+using Resrcify.SharedKernel.Abstractions.Resilience;
 using Resrcify.SharedKernel.MessageBus.Abstractions;
 using Resrcify.SharedKernel.MessageBus.Diagnostics;
 using Resrcify.SharedKernel.MessageBus.ErrorQueues;
+using Resrcify.SharedKernel.MessageBus.PublishSubscribe;
+using Resrcify.SharedKernel.MessageBus.RateLimitedQueues;
+using Resrcify.SharedKernel.MessageBus.ScatterGather;
+using Resrcify.SharedKernel.Results.Primitives;
 
 namespace Resrcify.SharedKernel.MessageBus.Configuration;
 
@@ -67,14 +67,14 @@ public sealed class MessageBusBuilder
     public MessageBusBuilder UseRabbitMqFromConfiguration(string sectionName = RabbitMqOptions.SectionName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sectionName);
-        Func<IServiceProvider, RabbitMqConnection> connection =
-            provider => provider.GetRequiredService<IOptions<RabbitMqOptions>>().Value.ToConnection();
+        static RabbitMqConnection Connection(IServiceProvider provider)
+            => provider.GetRequiredService<IOptions<RabbitMqOptions>>().Value.ToConnection();
         Services
             .AddOptions<RabbitMqOptions>()
             .BindConfiguration(sectionName)
             .ValidateOnStart();
-        Services.AddSingleton<IValidateOptions<RabbitMqOptions>>(new RabbitMqOptionsValidator(Settings, connection, sectionName));
-        return UseRabbitMq(connection);
+        Services.AddSingleton<IValidateOptions<RabbitMqOptions>>(new RabbitMqOptionsValidator(Settings, Connection, sectionName));
+        return UseRabbitMq(Connection);
     }
 
     /// <summary>
@@ -362,7 +362,7 @@ public sealed class MessageBusBuilder
     /// <summary>
     /// Handles each integration event at most once per service, even when it arrives again: a redelivery, or a
     /// publisher's outbox retrying and publishing it again (it keeps its message ID). Handled message IDs are kept in
-    /// the service's <see cref="Abstractions.Caching.ICachingService"/> for <paramref name="rememberFor"/> (default: 3
+    /// the service's <see cref="SharedKernel.Abstractions.Caching.ICachingService"/> for <paramref name="rememberFor"/> (default: 3
     /// hours, well past an outbox retry or a redelivery, which come within minutes). Over an in-memory cache each
     /// instance remembers its own; over Redis, the whole service does.
     /// </summary>

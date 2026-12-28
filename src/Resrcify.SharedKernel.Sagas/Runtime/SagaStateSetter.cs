@@ -20,7 +20,7 @@ internal static class SagaStateSetter
     private static MethodInfo FindSetter(Type dataType, Type stateType)
     {
         for (var type = dataType; type is not null; type = type.BaseType)
-            if (type.GetProperty(nameof(ISagaData<DayOfWeek>.State)) is { } property
+            if (type.GetProperty(nameof(ISagaData<>.State)) is { } property
                 && property.PropertyType == stateType
                 && property.GetSetMethod(nonPublic: true) is { } setter)
                 return setter;

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Resrcify.SharedKernel.Abstractions.Sagas;
-using Resrcify.SharedKernel.Sagas.Data;
 
 namespace Resrcify.SharedKernel.Sagas.Definitions;
 

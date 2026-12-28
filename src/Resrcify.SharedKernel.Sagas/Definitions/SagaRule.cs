@@ -4,7 +4,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Resrcify.SharedKernel.Abstractions.Sagas;
-using Resrcify.SharedKernel.Sagas.Data;
 using Resrcify.SharedKernel.Sagas.Runtime;
 
 namespace Resrcify.SharedKernel.Sagas.Definitions;

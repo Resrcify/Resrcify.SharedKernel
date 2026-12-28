@@ -4,16 +4,15 @@ using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Net.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Quartz;
 using Resrcify.SharedKernel.Abstractions.DomainDrivenDesign;
-using Resrcify.SharedKernel.Abstractions.Mediator;
 using Resrcify.SharedKernel.Abstractions.Resilience;
 using Resrcify.SharedKernel.Results.Diagnostics;
 using Resrcify.SharedKernel.Results.Primitives;
@@ -265,25 +264,25 @@ public class ProcessOutboxMessagesJobTests
         await harness.SeedAsync(CreateMessage(new TestDomainEvent(Guid.NewGuid(), "outage")));
 
         var tries = new int[6];
-        var run = () => RunAsync(harness, maxTransientRetryCount: 3);
-        await run();                                                // 0 s: the first try fails
+        Task Run() => RunAsync(harness, maxTransientRetryCount: 3);
+        await Run();                                                // 0 s: the first try fails
         tries[0] = await TriesAsync(harness);
         (await harness.GetMessagesAsync()).Single().NextAttemptOnUtc.ShouldBe(Now.UtcDateTime.AddSeconds(5));
         clock.Advance(TimeSpan.FromSeconds(4));
-        await run();                                                // 4 s: not due
+        await Run();                                                // 4 s: not due
         tries[1] = await TriesAsync(harness);
         clock.Advance(TimeSpan.FromSeconds(1));
-        await run();                                                // 5 s: the second try fails
+        await Run();                                                // 5 s: the second try fails
         tries[2] = await TriesAsync(harness);
         (await harness.GetMessagesAsync()).Single().NextAttemptOnUtc.ShouldBe(Now.UtcDateTime.AddSeconds(15));
         clock.Advance(TimeSpan.FromSeconds(9));
-        await run();                                                // 14 s: not due
+        await Run();                                                // 14 s: not due
         tries[3] = await TriesAsync(harness);
         clock.Advance(TimeSpan.FromSeconds(1));
-        await run();                                                // 15 s: the third try fails, and it gives up
+        await Run();                                                // 15 s: the third try fails, and it gives up
         tries[4] = await TriesAsync(harness);
         clock.Advance(TimeSpan.FromHours(1));
-        await run();
+        await Run();
         tries[5] = await TriesAsync(harness);
 
         tries.ShouldBe([1, 1, 2, 2, 3, 3]);

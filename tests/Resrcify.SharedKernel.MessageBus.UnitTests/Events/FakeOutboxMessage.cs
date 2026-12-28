@@ -12,7 +12,7 @@ namespace Resrcify.SharedKernel.MessageBus.UnitTests.Events;
 /// </summary>
 internal sealed class FakeOutboxMessage : IOutboxMessageContext
 {
-    private readonly Dictionary<string, int> _issued = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _issued = [with(StringComparer.Ordinal)];
 
     public Guid? MessageId { get; private set; }
 

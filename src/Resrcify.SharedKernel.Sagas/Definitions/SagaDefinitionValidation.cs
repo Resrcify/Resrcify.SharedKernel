@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Resrcify.SharedKernel.Abstractions.Sagas;
-using Resrcify.SharedKernel.Sagas.Data;
 
 namespace Resrcify.SharedKernel.Sagas.Definitions;
 

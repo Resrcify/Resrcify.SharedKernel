@@ -39,8 +39,9 @@ public sealed class NeutralExamplesTests
         "tests/Resrcify.SharedKernel.ArchitectureTesting.UnitTests",
     ];
 
-    private static readonly HashSet<string> TextFiles = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> TextFiles =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         ".cs",
         ".csproj",
         ".json",
@@ -48,7 +49,7 @@ public sealed class NeutralExamplesTests
         ".props",
         ".targets",
         ".xml",
-    };
+    ];
 
     [Fact]
     public void ThePackages_ShouldNotNameAnApp()

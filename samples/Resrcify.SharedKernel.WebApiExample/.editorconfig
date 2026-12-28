@@ -290,3 +290,9 @@ dotnet_diagnostic.CA2327.severity = none
 
 # IDE0046: Convert to conditional expression
 dotnet_diagnostic.IDE0046.severity = none
+
+[**/Migrations/*.cs]
+
+# IDE0053, IDE0161: EF writes a migration, and it is never edited once applied
+dotnet_diagnostic.IDE0053.severity = none
+dotnet_diagnostic.IDE0161.severity = none

@@ -43,7 +43,7 @@ internal sealed class SagaEnvelope<TData, TState> : ISagaEnvelope
 
     public bool IsFinished { get; set; }
 
-    public Dictionary<string, SagaTimeoutTicket> Timeouts { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, SagaTimeoutTicket> Timeouts { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>The data's state (the state machine's).</summary>
     public TState State

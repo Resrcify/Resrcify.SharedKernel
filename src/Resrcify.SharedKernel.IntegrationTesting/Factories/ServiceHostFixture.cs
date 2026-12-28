@@ -11,7 +11,6 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
-using Npgsql;
 using Resrcify.SharedKernel.IntegrationTesting.Fixtures;
 using Resrcify.SharedKernel.IntegrationTesting.Logging;
 using Resrcify.SharedKernel.MessageBus.Testing;
@@ -107,7 +106,7 @@ public abstract class ServiceHostFixture<TProgram>
     /// <summary>RabbitMQ's host name on <see cref="Network"/>.</summary>
     public const string RabbitMqNetworkAlias = "rabbitmq";
 
-    private readonly Dictionary<string, string?> _settings = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string?> _settings = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly List<Func<Task>> _dependencies = [];
     private readonly Lock _dependenciesGate = new();
     private readonly CancellationTokenSource _lifetime = new();

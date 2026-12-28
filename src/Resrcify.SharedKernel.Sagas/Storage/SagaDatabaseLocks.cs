@@ -89,7 +89,7 @@ internal sealed class SagaDatabaseLocks
     {
         private DbConnection? _connection;
 
-        public HashSet<string> Keys { get; } = new(StringComparer.Ordinal);
+        public HashSet<string> Keys { get; } = [with(StringComparer.Ordinal)];
 
         public async Task OpenAsync(CancellationToken cancellationToken)
         {

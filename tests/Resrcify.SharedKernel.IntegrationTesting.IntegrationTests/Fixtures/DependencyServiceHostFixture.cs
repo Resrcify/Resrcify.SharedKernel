@@ -2,10 +2,8 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
-using Npgsql;
 using Resrcify.SharedKernel.IntegrationTesting.Factories;
 using Resrcify.SharedKernel.IntegrationTesting.Fixtures;
-using Testcontainers.PostgreSql;
 
 namespace Resrcify.SharedKernel.IntegrationTesting.IntegrationTests.Fixtures;
 

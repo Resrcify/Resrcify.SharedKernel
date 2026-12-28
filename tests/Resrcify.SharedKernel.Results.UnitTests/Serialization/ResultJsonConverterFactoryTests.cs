@@ -156,13 +156,13 @@ public sealed class ResultJsonConverterFactoryTests
     }
 
     public static TheoryData<JsonNamingPolicy> NamingPolicies()
-        => new()
-        {
+        =>
+        [
             JsonNamingPolicy.SnakeCaseLower,
             JsonNamingPolicy.SnakeCaseUpper,
             JsonNamingPolicy.KebabCaseLower,
             JsonNamingPolicy.CamelCase,
-        };
+        ];
 
     [Fact]
     public void Deserialize_ShouldThrowAJsonException_WhenAnErrorIsNull()

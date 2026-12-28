@@ -1,10 +1,10 @@
 using System;
-using Resrcify.SharedKernel.Abstractions.Repository;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Resrcify.SharedKernel.Abstractions.Repository;
 using Resrcify.SharedKernel.Repository.UnitTests.Models;
 using Shouldly;
 using Xunit;
@@ -403,7 +403,7 @@ public class RepositoryTests
         await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        var foundEntity = await dbContext.Persons.FindAsync(new object?[] { entity.Id }, TestContext.Current.CancellationToken);
+        var foundEntity = await dbContext.Persons.FindAsync([entity.Id], TestContext.Current.CancellationToken);
         foundEntity.ShouldBeNull();
     }
 

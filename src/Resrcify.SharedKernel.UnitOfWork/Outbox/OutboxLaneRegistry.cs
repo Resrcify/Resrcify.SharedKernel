@@ -26,7 +26,7 @@ internal sealed class OutboxLaneRegistry
             .GroupBy(laneEvent => laneEvent.Lane, StringComparer.Ordinal)
             .ToDictionary(
                 lane => lane.Key,
-                lane => (IReadOnlyList<string>)lane.Select(laneEvent => laneEvent.EventType.FullName!).Distinct().ToList(),
+                lane => (IReadOnlyList<string>)lane.Select(laneEvent => laneEvent.EventType.FullName).Distinct().ToList(),
                 StringComparer.Ordinal);
         LaneEventTypes = Lanes.Values.SelectMany(types => types).Distinct().ToList();
     }

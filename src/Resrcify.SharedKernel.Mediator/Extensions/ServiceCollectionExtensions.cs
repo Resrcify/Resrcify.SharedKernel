@@ -21,7 +21,7 @@ public static class ServiceCollectionExtensions
 {
     /// <summary>
     /// Registers the mediator: the handlers of the assemblies <paramref name="configure"/> names
-    /// (<see cref="MediatorConfiguration.RegisterServicesFromAssemblies"/>), their feature steps (each
+    /// (<c>RegisterServicesFromAssemblies</c>), their feature steps (each
     /// <see cref="IFeatureStep"/> as itself, scoped, unless registered already), their FluentValidation validators (unless
     /// <see cref="MediatorConfiguration.SkipValidatorScan"/>), and the behaviors and processors it adds, in order. Each request's pipeline (its handler, behaviors and processors) is
     /// resolved from the container as one service, so the container builds it with their lifetimes: transient unless

@@ -495,7 +495,7 @@ public abstract class ConventionalApplicationTests : BaseArchitectureTest
 
     private List<Type> GetPureRequestTypes()
         => Types
-            .InAssembly(GetLayerAssembly(Layer)!)
+            .InAssembly(GetLayerAssembly(Layer))
             .That()
             .ImplementInterface(typeof(IRequest<>))
             .And()
@@ -506,7 +506,7 @@ public abstract class ConventionalApplicationTests : BaseArchitectureTest
 
     private List<Type> GetPureRequestHandlerTypes()
         => Types
-            .InAssembly(GetLayerAssembly(Layer)!)
+            .InAssembly(GetLayerAssembly(Layer))
             .That()
             .ImplementInterface(typeof(IRequestHandler<,>))
             .And()
@@ -575,7 +575,8 @@ public abstract class ConventionalApplicationTests : BaseArchitectureTest
         foreach (var h in handlers)
         {
             var handle = h.GetMethod("Handle");
-            if (handle is null) { failing.Add(h); continue; }
+            if (handle is null)
+            { failing.Add(h); continue; }
 
             var rt = handle.ReturnType;
             var name = rt.Name;

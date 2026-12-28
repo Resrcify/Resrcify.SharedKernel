@@ -15,7 +15,7 @@ namespace Resrcify.SharedKernel.Mediator.Diagnostics;
 /// type, tagged <c>mediator.request.type</c> (its full name) and, when it ends, <c>mediator.outcome</c>
 /// (<c>success</c>, <c>failure</c>, <c>exception</c> or <c>cancelled</c>: its caller cancelled it); a failure also gets <c>mediator.error.code</c> and
 /// <c>mediator.error.type</c> (its first error's), and an exception is recorded on the span. The span's status is
-/// <c>Error</c> for an exception and for a failure another try might fix (<see cref="ErrorTypeExtensions.IsTransient"/>);
+/// <c>Error</c> for an exception and for a failure another try might fix (<see cref="ErrorTypeExtensions.IsTransient(ErrorType)"/>);
 /// a failure about the request (not found, invalid, ...) is an expected answer and leaves it unset.
 /// </para>
 /// <para>

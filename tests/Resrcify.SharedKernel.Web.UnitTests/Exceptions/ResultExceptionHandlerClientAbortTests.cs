@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
-using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
@@ -49,7 +48,7 @@ public sealed class ResultExceptionHandlerClientAbortTests
                 });
                 application.UseExceptionHandler();
                 application.MapGet("/boom", string () => throw new InvalidOperationException("boom"));
-                application.MapGet("/slow", async (HttpContext context) =>
+                application.MapGet("/slow", async context =>
                 {
                     started.TrySetResult();
                     await Task.Delay(Timeout.InfiniteTimeSpan, context.RequestAborted);

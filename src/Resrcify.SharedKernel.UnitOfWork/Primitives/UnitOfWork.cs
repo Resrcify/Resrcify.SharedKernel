@@ -559,7 +559,7 @@ public sealed class UnitOfWork<TDbContext> : IUnitOfWork
     private sealed class SavedInside : IDisposable
     {
         private readonly ChangeTracker _changeTracker;
-        private readonly Dictionary<object, EntityState> _entries = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<object, EntityState> _entries = [with(ReferenceEqualityComparer.Instance)];
 
         public SavedInside(
             ChangeTracker changeTracker)

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Immutable;
 using System.Data.Common;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
@@ -168,7 +167,7 @@ public sealed class TransientFailuresTests
         var exception = new TransientFailureException("GuildMemberJoined: SwgohApi.GetPlayer", [Unreachable], inner);
 
         exception.Message.ShouldBe("GuildMemberJoined: SwgohApi.GetPlayer");
-        exception.Errors.ShouldBe(ImmutableArray.Create(Unreachable));
+        exception.Errors.ShouldBe([Unreachable]);
         exception.InnerException.ShouldBeSameAs(inner);
         new TransientFailureException().Errors.ShouldBeEmpty();
         new TransientFailureException("down", inner).Errors.ShouldBeEmpty();

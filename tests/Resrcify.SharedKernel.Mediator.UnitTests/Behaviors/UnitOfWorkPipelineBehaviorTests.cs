@@ -1,18 +1,18 @@
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
-using Resrcify.SharedKernel.Mediator.UnitTests.Substitutes;
-using Xunit;
-using Resrcify.SharedKernel.Abstractions.UnitOfWork;
 using Resrcify.SharedKernel.Abstractions.Mediator;
+using Resrcify.SharedKernel.Abstractions.UnitOfWork;
 using Resrcify.SharedKernel.Mediator.Behaviors;
+using Resrcify.SharedKernel.Mediator.UnitTests.Substitutes;
 using Resrcify.SharedKernel.Results.Diagnostics;
 using Resrcify.SharedKernel.Results.Primitives;
-using System.Diagnostics.CodeAnalysis;
 using Shouldly;
+using Xunit;
 
 namespace Resrcify.SharedKernel.Mediator.UnitTests.Behaviors;
 
@@ -123,7 +123,7 @@ public class UnitOfWorkPipelineBehaviorTests
 
         // Assert
         (await Should.ThrowAsync<InvalidOperationException>(Act)).ShouldBeSameAs(exception);
-        LoggedEntries().ShouldBe([(LogLevel.Debug, (Exception?)null)]);
+        LoggedEntries().ShouldBe([(LogLevel.Debug, null)]);
     }
 
     /// <summary>The level and exception of each entry logged (not the <c>IsEnabled</c> checks).</summary>

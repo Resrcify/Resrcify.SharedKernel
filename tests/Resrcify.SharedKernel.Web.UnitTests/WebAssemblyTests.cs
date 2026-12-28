@@ -22,8 +22,9 @@ namespace Resrcify.SharedKernel.Web.UnitTests;
     Justification = "xUnit analyzer requires test classes to remain public for discovery in this project")]
 public sealed class WebAssemblyTests
 {
-    private static readonly HashSet<string> OptionalPackages = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> OptionalPackages =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "Microsoft.AspNetCore.Authentication.JwtBearer",
         "Microsoft.Extensions.Http.Resilience",
         "Microsoft.Extensions.Resilience",
@@ -36,7 +37,7 @@ public sealed class WebAssemblyTests
         "Polly.Core",
         "Polly.Extensions",
         "Polly.RateLimiting",
-    };
+    ];
 
     [Fact]
     public void DefinedTypes_ShouldLoadWithoutTheOptionalPackages_WhenMvcScansTheAssembly()

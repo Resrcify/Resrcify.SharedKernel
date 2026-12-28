@@ -7,8 +7,8 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
-using Resrcify.SharedKernel.Abstractions.Sagas;
 using Resrcify.SharedKernel.Abstractions.DomainDrivenDesign;
+using Resrcify.SharedKernel.Abstractions.Sagas;
 using Resrcify.SharedKernel.Sagas.Data;
 using Resrcify.SharedKernel.Sagas.Runtime;
 
@@ -83,7 +83,7 @@ public sealed class SagaTestHarness<TSaga, TData, TState>
 
     /// <summary>The timeouts the saga holds, by name: the ticket each scheduled one must carry.</summary>
     public IReadOnlyDictionary<string, SagaTimeoutTicket> TimeoutTickets
-        => _instance?.Timeouts ?? new Dictionary<string, SagaTimeoutTicket>(StringComparer.Ordinal);
+        => _instance?.Timeouts ?? [with(StringComparer.Ordinal)];
 
     /// <summary>Everything the saga sent (and published), in order.</summary>
     public IReadOnlyList<SagaSend> Sent => _sent;

@@ -102,7 +102,7 @@ public sealed class PostgresServiceCollectionExtensionsTests(PostgresFixture pos
 
         await context.Database
             .CreateExecutionStrategy()
-            .ExecuteAsync(token => context.SaveChangesAsync(token), CancellationToken.None);
+            .ExecuteAsync(context.SaveChangesAsync, CancellationToken.None);
 
         (await context.OutboxMessages.CountAsync(cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(1);
     }

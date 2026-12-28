@@ -31,7 +31,7 @@ internal sealed class AppAssemblies
 
         var used = testAssembly
             .GetReferencedAssemblies()
-            .Select(reference => reference.Name!)
+            .Select(reference => reference.Name)
             .Append(TestAssemblyNames.WithoutLastPart(TypeFolders.NameOf(testAssembly)))
             .ToHashSet(StringComparer.Ordinal);
 

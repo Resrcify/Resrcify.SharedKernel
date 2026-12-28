@@ -107,8 +107,9 @@ public class SingleValueObjectTests
 
         fast.Equals(none).ShouldBeFalse();
         fast.Equals((object?)none).ShouldBeFalse();
-        fast.Equals((ValueObject?)none).ShouldBeFalse();
-        fast.Equals((object)5).ShouldBeFalse();
+        ValueObject? noneAsBase = none;
+        fast.Equals(noneAsBase).ShouldBeFalse();
+        fast.Equals(5).ShouldBeFalse();
         (fast == none).ShouldBeFalse();
         (none == Opaque<FastId<int>>(null)).ShouldBeTrue();
         (fast != none).ShouldBeTrue();
@@ -228,7 +229,8 @@ public class SingleValueObjectTests
         fastLeft.Equals(fastRight).ShouldBe(expected);
         fastLeft.Equals((object)fastRight).ShouldBe(expected);
         fastLeft.Equals((ValueObject)fastRight).ShouldBe(expected);
-        ((ValueObject)fastLeft).Equals((ValueObject)fastRight).ShouldBe(expected);
+        ValueObject leftAsBase = fastLeft;
+        leftAsBase.Equals(fastRight).ShouldBe(expected);
         (fastLeft == fastRight).ShouldBe(legacyLeft == legacyRight);
         (fastLeft != fastRight).ShouldBe(legacyLeft != legacyRight);
         fastRight.Equals(fastLeft).ShouldBe(legacyRight.Equals(legacyLeft));

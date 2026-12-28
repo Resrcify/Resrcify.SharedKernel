@@ -13,7 +13,6 @@ using Resrcify.SharedKernel.Abstractions.Mediator;
 using Resrcify.SharedKernel.Abstractions.Modules;
 using Resrcify.SharedKernel.Mediator.Diagnostics;
 using Resrcify.SharedKernel.Mediator.Extensions;
-using Resrcify.SharedKernel.Mediator.Modules;
 using Resrcify.SharedKernel.Mediator.UnitTests.Modules.Billing;
 using Resrcify.SharedKernel.Mediator.UnitTests.Modules.Orders;
 using Resrcify.SharedKernel.Mediator.UnitTests.Recorders;
@@ -45,7 +44,7 @@ public sealed class ModuleTelemetryTests : IDisposable
         _activityListener = new ActivityListener
         {
             ShouldListenTo = source => source.Name == MediatorDiagnostics.ActivitySourceName,
-            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            Sample = (ref _) => ActivitySamplingResult.AllDataAndRecorded,
             ActivityStopped = activity => _activities.Enqueue(activity),
         };
         ActivitySource.AddActivityListener(_activityListener);

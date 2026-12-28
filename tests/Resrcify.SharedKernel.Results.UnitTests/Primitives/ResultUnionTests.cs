@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using Resrcify.SharedKernel.Results.Primitives;
@@ -27,7 +26,7 @@ public sealed class ResultUnionTests
     [Fact]
     public void Switch_ShouldMatchSuccessOrFailure_ForAResultWithoutAValue()
     {
-        Result succeeded = Result.Success();
+        var succeeded = Result.Success();
         Result failed = Invalid;
 
         Describe(succeeded).ShouldBe("done");
@@ -68,7 +67,7 @@ public sealed class ResultUnionTests
     [Fact]
     public void Failure_ShouldMatchAListPattern_OnItsErrors()
     {
-        Result<int> result = Result.Failure<int>([Invalid, NotFound]);
+        var result = Result.Failure<int>([Invalid, NotFound]);
 
         var first = result switch
         {

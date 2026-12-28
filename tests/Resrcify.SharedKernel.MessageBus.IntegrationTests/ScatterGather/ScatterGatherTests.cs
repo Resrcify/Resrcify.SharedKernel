@@ -8,18 +8,17 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Rebus.Diagnostics;
+using Resrcify.SharedKernel.MessageBus.Abstractions;
 using Resrcify.SharedKernel.MessageBus.IntegrationTests.Broker;
 using Resrcify.SharedKernel.MessageBus.IntegrationTests.Fixtures;
 using Resrcify.SharedKernel.MessageBus.IntegrationTests.Hosts;
 using Resrcify.SharedKernel.MessageBus.IntegrationTests.Messages;
 using Resrcify.SharedKernel.MessageBus.IntegrationTests.Persistence;
 using Resrcify.SharedKernel.MessageBus.IntegrationTests.Strategies;
+using Resrcify.SharedKernel.Results.Primitives;
 using Resrcify.SharedKernel.UnitOfWork.Outbox;
 using Shouldly;
 using Xunit;
-using Resrcify.SharedKernel.MessageBus.Abstractions;
-using Resrcify.SharedKernel.MessageBus.Configuration;
-using Resrcify.SharedKernel.Results.Primitives;
 
 namespace Resrcify.SharedKernel.MessageBus.IntegrationTests.ScatterGather;
 
@@ -451,7 +450,7 @@ public sealed class ScatterGatherTests(BusFixture bus, ITestOutputHelper output)
         using var listener = new ActivityListener
         {
             ShouldListenTo = source => source.Name is RebusDiagnosticConstants.ActivitySourceName or OutboxDiagnostics.ActivitySourceName,
-            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            Sample = (ref _) => ActivitySamplingResult.AllDataAndRecorded,
             ActivityStopped = activities.Add,
         };
         ActivitySource.AddActivityListener(listener);

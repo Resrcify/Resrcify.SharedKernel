@@ -41,7 +41,7 @@ internal sealed class CreateCompanyCommandHandler(
         Resrcify.SharedKernel.WebApiExample.Domain.Features.Companies.ValueObjects.OrganizationNumber organizationNumber,
         CancellationToken cancellationToken)
     {
-        await foreach (var company in _companyRepository.GetAllAsync())
+        await foreach (var company in _companyRepository.GetAllAsync().WithCancellation(cancellationToken))
         {
             if (company.OrganizationNumber == organizationNumber)
             {
