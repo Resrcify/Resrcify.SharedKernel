@@ -3,7 +3,7 @@
 All notable changes to the Resrcify.SharedKernel packages. Versions follow [Semantic Versioning](https://semver.org/);
 every package in the repository is released together under one version.
 
-## Unreleased (a major version)
+## 8.0.0 (2026-12-28)
 
 Breaking for a service that checks access tokens or sends its own login (Web), and for its tests: the code speaks only
 the standards now and works with any sign-in service. A service that does neither builds and behaves as on 7.0.0.
@@ -60,6 +60,7 @@ the standards now and works with any sign-in service. A service that does neithe
 - **ArchitectureTesting**: an assembly whose name ends in `Tests` (`<App>.SystemTests`, `<App>.EndToEndTests`) is never
   taken for a layer. Only `UnitTests`, `IntegrationTests`, `ArchitectureTests` and `Tests` were left out, so an
   architecture-test project that references the others would have checked them as layers of their own.
+- OpenTelemetry 1.22.0 and Quartz 4.10.1.
 
 ## 7.0.0 (2026-12-11)
 
