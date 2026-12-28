@@ -26,10 +26,12 @@ public sealed record RabbitMqConnection(
 
     // Printed (ToString, a log, an exception message) without the password: a record prints every property, the
     // password and the connection string holding it included.
+#pragma warning disable IDE0051 // The compiler's own ToString calls it.
     private bool PrintMembers(StringBuilder builder)
     {
         builder.Append(CultureInfo.InvariantCulture, $"Host = {Host}, Port = {Port}, Username = {Username}, Password = ***, ");
         builder.Append(CultureInfo.InvariantCulture, $"VirtualHost = {VirtualHost}, UseTls = {UseTls}");
         return true;
     }
+#pragma warning restore IDE0051
 }

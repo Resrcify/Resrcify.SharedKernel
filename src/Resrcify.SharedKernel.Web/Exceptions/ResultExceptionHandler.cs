@@ -19,7 +19,7 @@ namespace Resrcify.SharedKernel.Web.Exceptions;
 
 /// <summary>
 /// Answers an unhandled exception with the problem details every failed <see cref="Result"/> gets
-/// (<see cref="HttpResultExtensions.ToProblemDetails"/>): a 500 whose <c>errors</c> hold one
+/// (<c>ToProblemDetails</c>): a 500 whose <c>errors</c> hold one
 /// <see cref="ErrorType.Failure"/> error coded <see cref="ErrorCodes.Request.Unhandled"/>, which a caller's
 /// <c>HttpResponseMessage.ToResultAsync</c> reads back as that error. The exception is logged once, at
 /// <see cref="LogLevel.Error"/> with its stack, following <see cref="LoggedExceptions"/>: when something else logged it

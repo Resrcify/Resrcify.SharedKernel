@@ -29,7 +29,7 @@ public sealed class SagaDefinition<TData, TState>
     private readonly Dictionary<Type, List<Action<ICorrelationConfig<SagaEnvelope<TData, TState>>>>> _correlations = [];
     private readonly Dictionary<Type, List<Action<TData, object>>> _startValues = [];
     private readonly Dictionary<Type, Func<object, TData>> _factories = [];
-    private readonly HashSet<string> _correlatedProperties = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _correlatedProperties = [with(StringComparer.Ordinal)];
     private readonly List<Type> _messageTypes = [];
     private readonly List<Type> _initiatingTypes = [];
     private readonly List<string> _problems = [];
@@ -77,11 +77,11 @@ public sealed class SagaDefinition<TData, TState>
         ArgumentNullException.ThrowIfNull(toData);
         // Rebus sees the data inside the saga's envelope: saga => saga.Data.<property> (its non-nullable object).
         var saga = Expression.Parameter(typeof(SagaEnvelope<TData, TState>), "saga");
-        var data = Expression.Property(saga, nameof(SagaEnvelope<TData, TState>.Data));
+        var data = Expression.Property(saga, nameof(SagaEnvelope<,>.Data));
         var expression = Expression.Lambda<Func<SagaEnvelope<TData, TState>, object>>(
             new ParameterSwap(toData.Parameters[0], data).Visit(toData.Body),
             saga);
-        CorrelationsOf(typeof(TMessage)).Add(config => config.Correlate<TMessage>(message => fromMessage(message)!, expression));
+        CorrelationsOf(typeof(TMessage)).Add(config => config.Correlate<TMessage>(message => fromMessage(message), expression));
 
         // A saga it starts gets the value (unless its factory made the data): Rebus sets it only when a message has one
         // correlation, and every message also correlates by the saga id header.
@@ -146,7 +146,7 @@ public sealed class SagaDefinition<TData, TState>
             : null)
             ?? _duringAny.FirstOrDefault(rule => rule.MessageType == messageType);
 
-    /// <summary>Adds <typeparamref name="TMessage"/>'s correlations to Rebus' (the saga id header first).</summary>
+    /// <summary>Adds A message type's correlations, added to Rebus' (the saga id header first).</summary>
     /// <summary>
     /// Every data property a message correlates by: the storage keeps a correlation row for each that has a value, so a
     /// message correlated by any of them finds the saga, whichever message set it.
@@ -180,7 +180,7 @@ public sealed class SagaDefinition<TData, TState>
                 correlate(config);
     }
 
-    /// <summary>Gives a saga <paramref name="message"/> starts the correlation values it carries.</summary>
+    /// <summary>Gives a saga a message starts the correlation values it carries.</summary>
     private List<Action<TData, object>> StartValuesOf(Type messageType)
     {
         if (!_startValues.TryGetValue(messageType, out var setters))

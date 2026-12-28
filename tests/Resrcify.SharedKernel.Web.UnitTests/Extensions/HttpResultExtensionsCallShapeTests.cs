@@ -12,7 +12,10 @@ using Results = Microsoft.AspNetCore.Http.Results;
 
 // A namespace outside SharedKernel's, as a service's endpoints are: `Results` is ASP.NET Core's here, not the namespace
 // Resrcify.SharedKernel.Results.
+#pragma warning disable IDE0130
 namespace Resrcify.Service.Endpoints;
+#pragma warning restore IDE0130
+#pragma warning disable IDE0200 // The lambdas are the call shapes under test.
 
 /// <summary>
 /// The ways the services' endpoints answer a result, each written as they write it. A plain <see cref="Result"/>

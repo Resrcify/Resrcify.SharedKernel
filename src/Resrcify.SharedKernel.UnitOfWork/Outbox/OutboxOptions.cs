@@ -7,7 +7,7 @@ namespace Resrcify.SharedKernel.UnitOfWork.Outbox;
 
 /// <summary>
 /// Tuning knobs for the outbox processing job, surfaced through
-/// <see cref="OutboxServiceCollectionExtensions.AddOutboxProcessing{TDbContext}"/>.
+/// <c>AddOutboxProcessing</c>.
 /// </summary>
 public sealed class OutboxOptions
 {

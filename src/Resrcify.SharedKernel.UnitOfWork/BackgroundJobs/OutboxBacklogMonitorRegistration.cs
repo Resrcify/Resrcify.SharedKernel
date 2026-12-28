@@ -4,13 +4,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using Resrcify.SharedKernel.UnitOfWork.Extensions;
 using Resrcify.SharedKernel.UnitOfWork.Outbox;
 
 namespace Resrcify.SharedKernel.UnitOfWork.BackgroundJobs;
 
 /// <summary>
-/// Registers <typeparamref name="TDbContext"/>'s backlog monitor (behind the <c>outbox.messages.*</c> gauges and the
+/// Registers a database context's backlog monitor (behind the <c>outbox.messages.*</c> gauges and the
 /// <c>AddOutbox&lt;TDbContext&gt;</c> health check) once, whichever outbox registration asks for it first:
 /// <c>AddOutboxProcessing</c> or a bare <c>AddProcessOutboxMessagesJob</c>.
 /// </summary>

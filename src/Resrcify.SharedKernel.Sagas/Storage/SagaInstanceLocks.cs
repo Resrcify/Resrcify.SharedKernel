@@ -23,7 +23,7 @@ internal sealed class SagaInstanceLocks
 {
     private const string HeldKey = "resrcify-saga-locks";
 
-    private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Entry> _entries = [with(StringComparer.Ordinal)];
 
     /// <summary>The lock of a saga's id.</summary>
     public static string ForId(string sagaName, Guid id)

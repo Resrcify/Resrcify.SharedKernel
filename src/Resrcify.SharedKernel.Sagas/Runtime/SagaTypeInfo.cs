@@ -23,7 +23,7 @@ internal sealed record SagaTypeInfo(
 internal sealed class SagaTypeRegistry
 {
     private readonly Dictionary<Type, SagaTypeInfo> _byDataType = [];
-    private readonly Dictionary<string, SagaTypeInfo> _byName = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, SagaTypeInfo> _byName = [with(StringComparer.Ordinal)];
     private readonly Dictionary<Type, string> _sagaOfMessage = [];
 
     public IReadOnlyCollection<SagaTypeInfo> All => _byName.Values;

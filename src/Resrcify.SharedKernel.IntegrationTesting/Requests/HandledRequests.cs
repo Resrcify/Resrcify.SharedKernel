@@ -81,11 +81,11 @@ public sealed class HandledRequests
         where TRequest : class
     {
         var matches = match ?? (_ => true);
-        var entered = await HangGuard.AwaitAsync(
+        var (_, entered) = await HangGuard.AwaitAsync(
             _entered.WaitForAsync(entry => entry.Request is TRequest request && matches(request)),
             $"a matching {typeof(TRequest).Name} to be handled",
             () => Task.FromResult(Describe()));
-        return (TRequest)entered.Request;
+        return (TRequest)entered;
     }
 
     internal void Entered(object request)

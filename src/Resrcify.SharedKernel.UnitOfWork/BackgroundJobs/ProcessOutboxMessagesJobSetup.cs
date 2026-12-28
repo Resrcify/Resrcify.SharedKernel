@@ -23,7 +23,7 @@ namespace Resrcify.SharedKernel.UnitOfWork.BackgroundJobs;
 /// Both the job and the trigger are built when the scheduler is, not when this is called, so
 /// <c>delayBeforeStart</c> still counts from scheduler start-up, as it did before.
 /// <para>
-/// <see cref="AddProcessOutboxMessagesJob{TDbContext}"/> also registers the backlog monitor (a hosted service measuring
+/// <c>AddProcessOutboxMessagesJob</c> also registers the backlog monitor (a hosted service measuring
 /// the outbox every 30 s) that the <c>outbox.messages.*</c> gauges and the <c>AddOutbox&lt;TDbContext&gt;</c> health
 /// check read, as <c>AddOutboxProcessing</c> does, so the health check works with either registration.
 /// </para>
@@ -175,7 +175,7 @@ public static class ProcessOutboxMessagesJobSetup
     /// <summary>
     /// Deletes processed outbox messages older than <paramref name="processedRetention"/> (7 days when
     /// <see langword="null"/>) every hour (first run five minutes after start-up).
-    /// <see cref="AddProcessOutboxMessagesJob{TDbContext}"/> adds it, with 7 days.
+    /// <c>AddProcessOutboxMessagesJob</c> adds it, with 7 days.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="processedRetention"/> isn't positive.</exception>
     public static IQuartzBuilder AddCleanupOutboxMessagesJob<TDbContext>(

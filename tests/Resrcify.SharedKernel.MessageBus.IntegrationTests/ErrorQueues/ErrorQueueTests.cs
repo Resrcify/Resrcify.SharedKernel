@@ -10,7 +10,6 @@ using Resrcify.SharedKernel.MessageBus.Configuration;
 using Resrcify.SharedKernel.MessageBus.IntegrationTests.Broker;
 using Resrcify.SharedKernel.MessageBus.IntegrationTests.Fixtures;
 using Resrcify.SharedKernel.MessageBus.IntegrationTests.Hosts;
-using Resrcify.SharedKernel.Results.Primitives;
 using Shouldly;
 using Xunit;
 

@@ -41,7 +41,7 @@ public sealed class MediatorDiagnosticsTests : IDisposable
         _activityListener = new ActivityListener
         {
             ShouldListenTo = source => source.Name == MediatorDiagnostics.ActivitySourceName,
-            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            Sample = (ref _) => ActivitySamplingResult.AllDataAndRecorded,
             ActivityStopped = activity => _activities.Enqueue(activity),
         };
         ActivitySource.AddActivityListener(_activityListener);

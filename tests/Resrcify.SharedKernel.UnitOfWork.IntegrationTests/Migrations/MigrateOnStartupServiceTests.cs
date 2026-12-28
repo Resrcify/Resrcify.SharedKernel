@@ -115,7 +115,7 @@ public sealed class MigrateOnStartupServiceTests(
         var retries = LostRaces(logs);
         output.WriteLine($"{failures.Count} of {RaceInstances} instances failed to start");
         failures.ForEach(failure => output.WriteLine(Describe(failure)));
-        retries.ForEach(retry => output.WriteLine(retry));
+        retries.ForEach(output.WriteLine);
         gate.HeldTogether.ShouldBeTrue();
         gate.Arrived.ShouldBe(RaceInstances);
         failures.ShouldBeEmpty();

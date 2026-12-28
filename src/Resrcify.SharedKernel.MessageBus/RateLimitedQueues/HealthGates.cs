@@ -11,7 +11,7 @@ namespace Resrcify.SharedKernel.MessageBus.RateLimitedQueues;
 /// </summary>
 internal sealed class HealthGates(IServiceProvider serviceProvider, ILogger<HealthGates> logger) : IDisposable
 {
-    private readonly Dictionary<string, (HealthGate Gate, int Users)> _gates = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (HealthGate Gate, int Users)> _gates = [with(StringComparer.Ordinal)];
     private readonly Lock _gate = new();
 
     public HealthGate Join(string tag, TimeSpan interval)

@@ -12,7 +12,7 @@ namespace Resrcify.SharedKernel.Abstractions.DomainDrivenDesign;
 /// <para>
 /// Dedup is best-effort: the writer performs a pre-check inside the SaveChanges
 /// pipeline, which catches the common case but is not race-proof under concurrent
-/// transactions from different <see cref="Microsoft.EntityFrameworkCore.DbContext"/>
+/// transactions from different <c>DbContext</c>
 /// instances. If strict uniqueness is required, add a partial unique index on the
 /// outbox table at the application level
 /// (PostgreSQL: <c>CREATE UNIQUE INDEX ON "OutboxMessages" ("DedupKey") WHERE

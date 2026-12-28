@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Resrcify.SharedKernel.Abstractions.Mediator;
 
 namespace Resrcify.SharedKernel.IntegrationTesting.Requests;

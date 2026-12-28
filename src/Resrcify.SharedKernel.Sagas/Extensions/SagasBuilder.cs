@@ -9,7 +9,6 @@ using Resrcify.SharedKernel.Abstractions.Sagas;
 using Resrcify.SharedKernel.MessageBus.Configuration;
 using Resrcify.SharedKernel.MessageBus.ScatterGather;
 using Resrcify.SharedKernel.Results.Primitives;
-using Resrcify.SharedKernel.Sagas.Data;
 using Resrcify.SharedKernel.Sagas.Diagnostics;
 using Resrcify.SharedKernel.Sagas.Requests;
 using Resrcify.SharedKernel.Sagas.Runtime;

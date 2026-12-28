@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.Immutable;
 
 namespace Resrcify.SharedKernel.Results.Primitives;
 
@@ -29,7 +28,7 @@ public static class ResultFactory
     public static TResult Failure<TResult>(
         Error error)
         where TResult : IResultState<TResult>
-        => TResult.FromFailure(new Failure(ImmutableArray.Create(error)));
+        => TResult.FromFailure(new Failure([error]));
 
     /// <summary>
     /// A <typeparamref name="TResult"/> holding the same value, or the same errors, as <paramref name="result"/>: how code

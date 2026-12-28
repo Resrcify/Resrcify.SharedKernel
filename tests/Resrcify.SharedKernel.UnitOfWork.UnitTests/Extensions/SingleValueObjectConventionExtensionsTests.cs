@@ -129,8 +129,8 @@ public sealed class SingleValueObjectConventionExtensionsTests
         await using var explicitContext = CreateOnSqlite<ExplicitConversionDbContext>();
         await using var conventionContext = CreateOnSqlite<ConventionDbContext>();
 
-        var expected = await explicitContext.Players.FindAsync(new object?[] { Second }, TestContext.Current.CancellationToken);
-        var actual = await conventionContext.Players.FindAsync(new object?[] { Second }, TestContext.Current.CancellationToken);
+        var expected = await explicitContext.Players.FindAsync([Second], TestContext.Current.CancellationToken);
+        var actual = await conventionContext.Players.FindAsync([Second], TestContext.Current.CancellationToken);
 
         Describe([actual!]).ShouldBe(Describe([expected!]));
     }
@@ -378,7 +378,7 @@ public sealed class SingleValueObjectConventionExtensionsTests
             : IModelCacheKeyFactory
         {
             public object Create(DbContext context, bool designTime)
-                => new object();
+                => new();
         }
     }
 }

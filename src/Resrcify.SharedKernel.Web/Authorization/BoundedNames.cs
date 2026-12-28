@@ -14,7 +14,7 @@ internal sealed class BoundedNames(
 {
     public const string Other = "other";
 
-    private readonly HashSet<string> _names = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _names = [with(StringComparer.Ordinal)];
 
     private readonly Lock _gate = new();
 

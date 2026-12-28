@@ -4,7 +4,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Resrcify.SharedKernel.Abstractions.Modules;
 using Resrcify.SharedKernel.Web.Abstractions;
@@ -70,7 +69,7 @@ public sealed class AppModuleExtensionsTests
     {
         var app = WebApplication.CreateBuilder().Build();
 
-        Should.Throw<InvalidOperationException>(() => app.MapModules())
+        Should.Throw<InvalidOperationException>(app.MapModules)
             .Message.ShouldContain("AddModules");
     }
 

@@ -113,7 +113,9 @@ public sealed class DomainEventConverter
 
         return ResolvedTypes.GetOrAdd(
                 typeName,
+#pragma warning disable IDE0200 // Type.GetType searches the assembly that calls it: this one, not the dictionary's.
                 name => Type.GetType(name))
+#pragma warning restore IDE0200
             ?? throw new InvalidOperationException(
                 $"Type '{typeName}' could not be resolved.");
     }

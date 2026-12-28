@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,6 +8,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Resrcify.SharedKernel.Abstractions.DomainDrivenDesign;
 using Resrcify.SharedKernel.UnitOfWork.Abstractions;
 using Resrcify.SharedKernel.UnitOfWork.Outbox;
@@ -59,7 +59,7 @@ public sealed partial class InsertOutboxMessagesInterceptor(
     private readonly IOutboxInsertStrategy _insertStrategy = insertStrategy ?? new DefaultOutboxInsertStrategy();
     private readonly IOutboxSaveObserver[] _observers = observers is null ? [] : [.. observers];
 
-    private static readonly ConditionalWeakTable<DbContext, SaveInProgress> _saves = new();
+    private static readonly ConditionalWeakTable<DbContext, SaveInProgress> _saves = [];
 
     public override InterceptionResult<int> SavingChanges(
         DbContextEventData eventData,

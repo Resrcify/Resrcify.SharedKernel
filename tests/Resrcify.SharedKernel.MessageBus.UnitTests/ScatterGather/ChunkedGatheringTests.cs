@@ -227,7 +227,7 @@ public sealed class ChunkedGatheringTests
 
         public Dictionary<int, Exception> ThrowOnCall { get; } = [];
 
-        public HashSet<string> NotFoundKeys { get; } = new(StringComparer.Ordinal);
+        public HashSet<string> NotFoundKeys { get; } = [with(StringComparer.Ordinal)];
 
         public Action<int>? OnCall { get; init; }
 

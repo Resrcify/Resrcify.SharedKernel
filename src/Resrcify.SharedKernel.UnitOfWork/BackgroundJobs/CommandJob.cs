@@ -15,7 +15,7 @@ namespace Resrcify.SharedKernel.UnitOfWork.BackgroundJobs;
 /// A Quartz job that sends a command through the mediator (<see cref="ISender"/>) and reports how it went:
 /// <list type="bullet">
 /// <item>a failed result is logged with its errors at <see cref="LogLevel.Warning"/>, whether another try may pass
-/// (<see cref="ErrorTypeExtensions.IsTransient"/>) or not (not found, invalid, ...): nobody waits for a scheduled run's
+/// (<see cref="ErrorTypeExtensions.IsTransient(ErrorType)"/>) or not (not found, invalid, ...): nobody waits for a scheduled run's
 /// answer, so its failure is a warning, seen at the level production runs at (an endpoint's or the mediator's expected
 /// answer stays <see cref="LogLevel.Information"/>); the trigger keeps its schedule either way;</item>
 /// <item>a cancellation (the scheduler shutting down, or the job interrupted) goes through as it is;</item>
@@ -361,7 +361,7 @@ public abstract class CommandJob<TCommand>(
 
 /// <summary>
 /// Sends a new <typeparamref name="TCommand"/>, returning <typeparamref name="TResponse"/>, every run: a command job
-/// without a class of its own. Schedule it with <see cref="IntervalJobSetup.AddIntervalCommandJob{TCommand, TResponse}(IQuartzBuilder, TimeSpan, TimeSpan?, TimeProvider?)"/>.
+/// without a class of its own. Schedule it with <c>AddIntervalCommandJob</c>.
 /// </summary>
 /// <typeparam name="TCommand">The command sent; made with its parameterless constructor.</typeparam>
 /// <typeparam name="TResponse">The command's result type, e.g. <c>Result&lt;int&gt;</c>.</typeparam>
@@ -379,7 +379,7 @@ public sealed class SendCommandJob<TCommand, TResponse>(
 
 /// <summary>
 /// Sends a new <typeparamref name="TCommand"/> every run: a command job without a class of its own. Schedule it with
-/// <see cref="IntervalJobSetup.AddIntervalCommandJob{TCommand}(IQuartzBuilder, TimeSpan, TimeSpan?, TimeProvider?)"/>.
+/// <c>AddIntervalCommandJob</c>.
 /// </summary>
 /// <typeparam name="TCommand">The command sent; made with its parameterless constructor.</typeparam>
 public sealed class SendCommandJob<TCommand>(

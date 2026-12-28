@@ -241,6 +241,6 @@ public sealed class SagaContext<TData, TState>
 
     private static Dictionary<string, string> Copy(IReadOnlyDictionary<string, string>? headers)
         => headers is null
-            ? new Dictionary<string, string>(StringComparer.Ordinal)
+            ? [with(StringComparer.Ordinal)]
             : headers.ToDictionary(header => header.Key, header => header.Value, StringComparer.Ordinal);
 }

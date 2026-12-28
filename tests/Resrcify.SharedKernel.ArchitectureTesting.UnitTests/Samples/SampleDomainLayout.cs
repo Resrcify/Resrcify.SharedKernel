@@ -8,6 +8,7 @@ using Resrcify.SharedKernel.Results.Primitives;
 // it (each must be).
 #pragma warning disable IDE0130 // Namespace does not match folder structure: the folders are what the rules read.
 #pragma warning disable CA1812 // Never instantiated: only their types are read.
+#pragma warning disable IDE0051 // Unused constructors: only their types are read.
 
 namespace Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Samples.SampleDomain.Orders
 {

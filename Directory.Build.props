@@ -1,4 +1,7 @@
 <Project>
+  <!-- AnalysisModeStyle: the SDK leaves the code style rules (IDE*) out of AnalysisMode, so without it the build stays silent on
+       what the editor shows. The compiler reports unused usings (IDE0005) only with a documentation file; a member or a
+       parameter without a documentation comment (CS1591, CS1573) is no finding here. -->
   <PropertyGroup>
     <TargetFrameworks>net11.0</TargetFrameworks>
     <Authors>Rickard Marjanovic (@rmarjanovic)</Authors>
@@ -8,6 +11,9 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AnalysisLevel>latest</AnalysisLevel>
     <AnalysisMode>all</AnalysisMode>
+    <AnalysisModeStyle>all</AnalysisModeStyle>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <CodeAnalysisTreatWarningsAsErrors>true</CodeAnalysisTreatWarningsAsErrors>

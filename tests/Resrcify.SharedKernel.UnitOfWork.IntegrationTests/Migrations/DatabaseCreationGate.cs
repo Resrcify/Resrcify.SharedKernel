@@ -43,7 +43,7 @@ internal sealed class DatabaseCreationGate(
     public int Arrived
         => Volatile.Read(ref _arrived);
 
-    /// <summary>Whether all <paramref name="instances"/> were held together and let go.</summary>
+    /// <summary>Whether all instances were held together and let go.</summary>
     public bool HeldTogether
         => _allArrived.Task.IsCompletedSuccessfully;
 

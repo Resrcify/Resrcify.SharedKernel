@@ -182,7 +182,7 @@ public class MediatorPolymorphicBenchmarks : IDisposable
     }
 #pragma warning restore S2326
 
-#pragma warning disable S101
+#pragma warning disable S101, IDE1006
     private interface Marker001; private interface Marker002; private interface Marker003; private interface Marker004; private interface Marker005;
     private interface Marker006; private interface Marker007; private interface Marker008; private interface Marker009; private interface Marker010;
     private interface Marker011; private interface Marker012; private interface Marker013; private interface Marker014; private interface Marker015;
@@ -203,5 +203,5 @@ public class MediatorPolymorphicBenchmarks : IDisposable
     private interface Marker086; private interface Marker087; private interface Marker088; private interface Marker089; private interface Marker090;
     private interface Marker091; private interface Marker092; private interface Marker093; private interface Marker094; private interface Marker095;
     private interface Marker096; private interface Marker097; private interface Marker098; private interface Marker099; private interface Marker100;
-#pragma warning restore S101
+#pragma warning restore S101, IDE1006
 }

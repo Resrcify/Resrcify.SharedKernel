@@ -47,7 +47,7 @@ internal sealed class OutboxMessageContext : IOutboxMessageContext
 
     internal sealed class CurrentMessage(Guid messageId)
     {
-        private readonly Dictionary<string, int> _issued = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> _issued = [with(StringComparer.Ordinal)];
         private readonly Lock _gate = new();
 
         public Guid MessageId => messageId;

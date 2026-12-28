@@ -151,8 +151,8 @@ public sealed class SingleValueObjectConventionExtensionsCompiledModelTests
         await using var built = Built(variant);
         await using var compiled = Compiled(variant);
 
-        var expected = await built.Players.FindAsync(new object?[] { Second }, TestContext.Current.CancellationToken);
-        var actual = await compiled.Players.FindAsync(new object?[] { Second }, TestContext.Current.CancellationToken);
+        var expected = await built.Players.FindAsync([Second], TestContext.Current.CancellationToken);
+        var actual = await compiled.Players.FindAsync([Second], TestContext.Current.CancellationToken);
 
         Describe([actual!]).ShouldBe(Describe([expected!]));
     }

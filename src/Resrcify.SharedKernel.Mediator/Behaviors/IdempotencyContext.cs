@@ -11,7 +11,7 @@ namespace Resrcify.SharedKernel.Mediator.Behaviors;
 internal sealed class IdempotencyContext : IIdempotencyContext
 {
     private readonly Lock _gate = new();
-    private readonly HashSet<object> _replayed = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<object> _replayed = [with(ReferenceEqualityComparer.Instance)];
 
     public bool WasReplayed(object request)
     {

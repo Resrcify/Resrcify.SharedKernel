@@ -93,7 +93,7 @@ public sealed class InsertOutboxMessagesInterceptorExecutionStrategyTests
 
         await _context.Database
             .CreateExecutionStrategy()
-            .ExecuteAsync(token => _context.SaveChangesAsync(token), CancellationToken.None);
+            .ExecuteAsync(_context.SaveChangesAsync, CancellationToken.None);
 
         (await CountAsync<OutboxMessage>()).ShouldBe(1);
     }

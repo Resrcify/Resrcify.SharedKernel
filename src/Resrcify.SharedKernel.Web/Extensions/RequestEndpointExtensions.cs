@@ -22,9 +22,9 @@ namespace Resrcify.SharedKernel.Web.Extensions;
 /// <list type="bullet">
 /// <item>200 with the value for a request answered with <c>Result&lt;T&gt;</c> (a query, a command with a result);</item>
 /// <item>204 for one answered with <c>Result</c> (a command without a result);</item>
-/// <item><paramref name="onSuccess"/>'s answer when given, e.g. <c>TypedResults.Created(...)</c> or <c>TypedResults.Accepted(...)</c>;</item>
+/// <item><c>onSuccess</c>'s answer when given, e.g. <c>TypedResults.Created(...)</c> or <c>TypedResults.Accepted(...)</c>;</item>
 /// <item>problem details for a failure (<see cref="RequestEndpointOptions.OnFailure"/>, or the endpoint's
-/// <paramref name="onFailure"/>).</item>
+/// <c>onFailure</c>).</item>
 /// </list>
 /// </summary>
 /// <remarks>
@@ -35,7 +35,7 @@ namespace Resrcify.SharedKernel.Web.Extensions;
 /// A delegate returning anything else throws when the endpoint is mapped, not when it is called.
 /// </para>
 /// <para>
-/// OpenAPI: the success response (the value's type, 204, or what <paramref name="onSuccess"/>'s typed result declares)
+/// OpenAPI: the success response (the value's type, 204, or what <c>onSuccess</c>'s typed result declares)
 /// and problem details for <see cref="RequestEndpointOptions.ProblemStatusCodes"/>. The request itself is never
 /// described as a response. A filter added to the endpoint runs inside this one and may answer instead (validation).
 /// </para>

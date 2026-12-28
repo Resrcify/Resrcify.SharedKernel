@@ -6,7 +6,7 @@ namespace Resrcify.SharedKernel.Sagas.Data;
 /// <summary>
 /// A saga's data for a service without DDD: the process's state as plain properties, set by the saga's handlers, its
 /// integration events published with <c>SagaContext.Publish</c>. A table of the service's (mapped with
-/// <see cref="SagaDataConfiguration{TData}"/>, changed by its migrations). Its state is the saga's
+/// <see cref="SagaDataConfiguration{TData, TState}"/>, changed by its migrations). Its state is the saga's
 /// (<see cref="State"/>); the saga's bookkeeping (revision, timeouts, requests) is kept by the saga runtime. A DDD
 /// service drives a domain aggregate instead (<c>AggregateSagaData&lt;TState&gt;</c>).
 /// </summary>

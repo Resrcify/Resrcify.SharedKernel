@@ -5,7 +5,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using RabbitMQ.Client;
-using RabbitMQ.Client.Exceptions;
 using Resrcify.SharedKernel.MessageBus.Configuration;
 
 namespace Resrcify.SharedKernel.MessageBus.Broker;

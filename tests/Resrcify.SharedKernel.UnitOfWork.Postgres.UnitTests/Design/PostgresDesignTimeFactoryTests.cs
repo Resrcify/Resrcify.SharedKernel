@@ -85,7 +85,7 @@ public sealed class PostgresDesignTimeFactoryTests : IDisposable
         => File.WriteAllText(Path.Combine(_settings, file), json);
 
     private static NpgsqlConnectionStringBuilder Connection(DbContext context)
-        => new(context.Database.GetConnectionString());
+        => [with(context.Database.GetConnectionString())];
 
     private sealed class Factory(
         string? settingsDirectory,

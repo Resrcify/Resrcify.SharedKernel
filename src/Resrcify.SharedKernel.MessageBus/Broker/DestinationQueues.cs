@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using RabbitMQ.Client;
 using RabbitMQ.Client.Exceptions;
 using Resrcify.SharedKernel.MessageBus.Configuration;
 

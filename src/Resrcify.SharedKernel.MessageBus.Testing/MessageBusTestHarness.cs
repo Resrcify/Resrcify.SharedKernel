@@ -18,7 +18,7 @@ public sealed class MessageBusTestHarness
 {
     private readonly Lock _gate = new();
     private readonly List<DeliveryFailure> _deliveryFailures = [];
-    private readonly Dictionary<string, int> _startFailures = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _startFailures = [with(StringComparer.Ordinal)];
     private readonly ConcurrentDictionary<string, (object? Body, Exception? Exception)> _inProgress = new(StringComparer.Ordinal);
 
     internal MessageBusTestHarness(MessageBusTestNetwork network)

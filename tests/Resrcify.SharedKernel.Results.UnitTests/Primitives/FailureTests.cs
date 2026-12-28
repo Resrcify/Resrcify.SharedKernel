@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using Resrcify.SharedKernel.Results.Primitives;
 using Shouldly;
@@ -35,7 +34,7 @@ public sealed class FailureTests
     public void Constructor_ShouldThrow_WhenThereAreNoErrors()
     {
         Should.Throw<ArgumentException>(() => new Failure(Array.Empty<Error>()));
-        Should.Throw<ArgumentException>(() => new Failure(ImmutableArray<Error>.Empty));
+        Should.Throw<ArgumentException>(() => new Failure([]));
     }
 
     [Fact]

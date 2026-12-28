@@ -62,7 +62,7 @@ public sealed class SagaDatabaseLocksTests(PostgresFixture postgres)
         await _first.AcquireAsync(first, "order|id|1", FirstContext, CancellationToken.None);
 
         var waiting = _second.AcquireAsync(Message(), "order|id|1", SecondContext, CancellationToken.None);
-        await WaitForAsync(() => WaitingInTheDatabaseAsync(), waiters => waiters == 1);
+        await WaitForAsync(WaitingInTheDatabaseAsync, waiters => waiters == 1);
         waiting.IsCompleted.ShouldBeFalse();
 
         End(first);
@@ -88,7 +88,7 @@ public sealed class SagaDatabaseLocksTests(PostgresFixture postgres)
         var first = Message();
         await _first.AcquireAsync(first, "order|id|1", FirstContext, CancellationToken.None);
         var waiting = _second.AcquireAsync(Message(), "order|id|1", SecondContext, CancellationToken.None);
-        await WaitForAsync(() => WaitingInTheDatabaseAsync(), waiters => waiters == 1);
+        await WaitForAsync(WaitingInTheDatabaseAsync, waiters => waiters == 1);
 
         SagaDatabaseLocks.ReleaseEarly(first, "order|id|1");
 

@@ -130,7 +130,7 @@ public class TransactionPipelineBehaviorTests
 
         // Assert
         (await Should.ThrowAsync<InvalidOperationException>(Act)).ShouldBeSameAs(exception);
-        LoggedEntries().ShouldBe([(LogLevel.Debug, (Exception?)null)]);
+        LoggedEntries().ShouldBe([(LogLevel.Debug, null)]);
     }
 
     [Fact]

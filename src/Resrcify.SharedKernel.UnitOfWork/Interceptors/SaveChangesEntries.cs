@@ -31,7 +31,7 @@ namespace Resrcify.SharedKernel.UnitOfWork.Interceptors;
 /// </remarks>
 internal static class SaveChangesEntries
 {
-    private static readonly ConditionalWeakTable<DbContextEventData, object> DetectedSaves = new();
+    private static readonly ConditionalWeakTable<DbContextEventData, object> DetectedSaves = [];
     private static readonly object Detected = new();
 
     /// <summary>The tracked entries of <typeparamref name="TEntity"/> that match <paramref name="predicate"/>.</summary>

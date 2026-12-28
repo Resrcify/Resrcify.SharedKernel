@@ -11,7 +11,6 @@ indent_style = space
 tab_width = 4
 
 # New line preferences
-end_of_line = crlf
 insert_final_newline = true
 
 #### .NET Coding Conventions ####
@@ -46,6 +45,7 @@ dotnet_style_explicit_tuple_names = true:error
 dotnet_style_null_propagation = true:error
 dotnet_style_object_initializer = true:error
 dotnet_style_prefer_auto_properties = true:warning
+dotnet_style_prefer_collection_expression = when_types_exactly_match
 dotnet_style_prefer_compound_assignment = true:error
 dotnet_style_prefer_conditional_expression_over_assignment = true:error
 dotnet_style_prefer_conditional_expression_over_return = true:error
@@ -341,3 +341,8 @@ dotnet_diagnostic.S3655.severity = none
 dotnet_diagnostic.S3453.severity = none
 
 dotnet_diagnostic.S1144.severity = none
+
+# IDE0010, IDE0072: Populate switch. A default arm is meant as one, the compiler reports a switch that leaves a case out
+# (CS8509), and the rule doesn't know that a union's cases are all there
+dotnet_diagnostic.IDE0010.severity = none
+dotnet_diagnostic.IDE0072.severity = none

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Resrcify.SharedKernel.ArchitectureTesting.Layering;
 
 namespace Resrcify.SharedKernel.ArchitectureTesting.PackageRules;
 

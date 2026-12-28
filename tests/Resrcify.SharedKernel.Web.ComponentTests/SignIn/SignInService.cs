@@ -29,7 +29,7 @@ internal sealed class SignInService
 
     private readonly RSA _key = RSA.Create(2048);
 
-    private readonly Dictionary<string, Client> _clients = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Client> _clients = [with(StringComparer.Ordinal)];
 
     private int _keyRequests;
 

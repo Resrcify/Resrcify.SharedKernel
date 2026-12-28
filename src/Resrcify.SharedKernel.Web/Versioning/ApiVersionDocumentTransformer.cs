@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Text.Json.Nodes;
@@ -90,7 +89,7 @@ internal sealed class ApiVersionDocumentTransformer
 
         if (context.ParameterDescription?.DefaultValue is string value)
         {
-            schema.Enum ??= new List<JsonNode>(1);
+            schema.Enum ??= [with(1)];
             schema.Enum.Add(JsonValue.Create(value));
         }
 

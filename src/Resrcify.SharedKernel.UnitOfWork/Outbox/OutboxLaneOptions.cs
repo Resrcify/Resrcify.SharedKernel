@@ -1,12 +1,11 @@
 using System;
 using Resrcify.SharedKernel.Abstractions.Resilience;
-using Resrcify.SharedKernel.UnitOfWork.Outbox;
 using Resrcify.SharedKernel.UnitOfWork.Abstractions;
 using Resrcify.SharedKernel.UnitOfWork.BackgroundJobs;
 
 namespace Resrcify.SharedKernel.UnitOfWork.Outbox;
 
-/// <summary>Tuning for outbox lanes, set through <see cref="OutboxLaneServiceCollectionExtensions.AddOutboxLanes{TDbContext}"/>.</summary>
+/// <summary>Tuning for outbox lanes, set through <c>AddOutboxLanes</c>.</summary>
 public sealed class OutboxLaneOptions
 {
     /// <summary>

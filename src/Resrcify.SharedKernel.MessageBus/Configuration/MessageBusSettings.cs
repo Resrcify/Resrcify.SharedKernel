@@ -35,7 +35,7 @@ internal sealed class MessageBusSettings
     private readonly HashSet<Type> _receivedTypes = [typeof(ScatterRequestFailed)];
     private readonly Dictionary<Type, string?> _destinations = [];
     private readonly ConcurrentDictionary<Type, object> _subscriptions = new();
-    private readonly HashSet<string> _removedSubscriptions = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _removedSubscriptions = [with(StringComparer.Ordinal)];
     private readonly ConcurrentDictionary<string, string> _publishersByEvent = new(StringComparer.Ordinal);
 
     // The (event, publisher) clashes already reported.

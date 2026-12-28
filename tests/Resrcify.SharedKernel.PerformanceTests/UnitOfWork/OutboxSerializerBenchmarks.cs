@@ -7,7 +7,7 @@ using Resrcify.SharedKernel.UnitOfWork.Outbox;
 namespace Resrcify.SharedKernel.PerformanceTests.UnitOfWork;
 
 /// <summary>
-/// The <see cref="IOutboxSerializer"/> round trip the outbox actually performs: serialize on
+/// The <c>IOutboxSerializer</c> round trip the outbox actually performs: serialize on
 /// write (interceptor), deserialize on read (job).
 /// </summary>
 [MemoryDiagnoser]

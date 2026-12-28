@@ -66,11 +66,11 @@ public class ValueObjectShapeBenchmarks<TValue>
         _structB = new StructId<TValue>(sameSample);
 
         _classMap = samples.ToDictionary(value => new ClassId<TValue>(value), _ => 1);
-        _singleMap = samples.ToDictionary(value => SingleId<TValue>.From(value), _ => 1);
+        _singleMap = samples.ToDictionary(SingleId<TValue>.From, _ => 1);
         _equatableMap = samples.ToDictionary(value => new EquatableId<TValue>(value), _ => 1);
         _structMap = samples.ToDictionary(value => new StructId<TValue>(value), _ => 1);
         _classKeys = [.. samples.Select(value => new ClassId<TValue>(value))];
-        _singleKeys = [.. samples.Select(value => SingleId<TValue>.From(value))];
+        _singleKeys = [.. samples.Select(SingleId<TValue>.From)];
         _equatableKeys = [.. samples.Select(value => new EquatableId<TValue>(value))];
         _structKeys = [.. samples.Select(value => new StructId<TValue>(value))];
     }

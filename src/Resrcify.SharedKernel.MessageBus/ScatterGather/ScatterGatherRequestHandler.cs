@@ -2,7 +2,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Resrcify.SharedKernel.Abstractions.Mediator;
 using Resrcify.SharedKernel.Abstractions.MessageBus;
-using Resrcify.SharedKernel.MessageBus.Abstractions;
 
 namespace Resrcify.SharedKernel.MessageBus.ScatterGather;
 

@@ -26,13 +26,14 @@ internal static class StoredMessageHeaders
     /// The headers a message loses when it is moved back: why it failed, where and when (Rebus' dead-letter headers, and
     /// <see cref="DeadLetteredOn"/>), and the broker's count of its deliveries from the error queue.
     /// </summary>
-    private static readonly HashSet<string> ErrorHeaders = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> ErrorHeaders =
+    [
+        with(StringComparer.Ordinal),
         Headers.ErrorDetails,
         Headers.SourceQueue,
         DeadLetteredOn,
         "x-delivery-count",
-    };
+    ];
 
     public static string? IdOf(StoredMessage message)
         => message.Headers.GetValueOrDefault(Headers.MessageId);

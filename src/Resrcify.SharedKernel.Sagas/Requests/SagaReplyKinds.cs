@@ -16,7 +16,7 @@ internal delegate Task SagaFailureDispatch(
 /// <summary>The response type of each request kind, and where a failure of that kind goes.</summary>
 internal sealed class SagaReplyKinds
 {
-    private readonly Dictionary<string, (Type Response, SagaFailureDispatch Dispatch)> _kinds = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (Type Response, SagaFailureDispatch Dispatch)> _kinds = [with(StringComparer.Ordinal)];
 
     public void Add(string kind, Type responseType, SagaFailureDispatch dispatch)
     {

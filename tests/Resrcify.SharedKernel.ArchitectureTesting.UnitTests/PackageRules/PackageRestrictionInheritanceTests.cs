@@ -142,7 +142,7 @@ public sealed class PackageRestrictionInheritanceTests
         => PackageRestrictionInheritance.Resolve(
             Restrictions,
             tiers,
-            like ?? new Dictionary<string, string>(),
+            like ?? [],
             Conventional);
 
     private static Dictionary<string, int> TiersWith(

@@ -62,7 +62,7 @@ public abstract class ConventionalPresentationTests : BaseArchitectureTest
         SkipIfNoAssembly(Layer);
 
         Types
-            .InAssembly(GetLayerAssembly(Layer)!)
+            .InAssembly(GetLayerAssembly(Layer))
             .That()
             .HaveNameEndingWith("Endpoint", StringComparison.Ordinal)
             .And()
@@ -79,7 +79,7 @@ public abstract class ConventionalPresentationTests : BaseArchitectureTest
         SkipIfNoAssembly(Layer);
 
         Types
-            .InAssembly(GetLayerAssembly(Layer)!)
+            .InAssembly(GetLayerAssembly(Layer))
             .That()
             .HaveNameEndingWith("Endpoint", StringComparison.Ordinal)
             .And()
@@ -99,7 +99,7 @@ public abstract class ConventionalPresentationTests : BaseArchitectureTest
         SkipIfNoAssembly(Layer);
 
         Types
-            .InAssembly(GetLayerAssembly(Layer)!)
+            .InAssembly(GetLayerAssembly(Layer))
             .That()
             .HaveNameEndingWith("Endpoint", StringComparison.Ordinal)
             .Should()

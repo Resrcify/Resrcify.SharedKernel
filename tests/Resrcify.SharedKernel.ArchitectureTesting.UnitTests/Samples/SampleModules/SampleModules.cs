@@ -7,6 +7,7 @@ using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Samples.SampleModules.
 using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Samples.SampleModules.Orders.Contracts;
 using Resrcify.SharedKernel.Results.Primitives;
 
+#pragma warning disable IDE0130 // Each sample module is a namespace of its own, all in one file.
 namespace Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Samples.SampleModules.Orders.Contracts
 {
     /// <summary>The Orders sample module's public surface: what other modules may use.</summary>
