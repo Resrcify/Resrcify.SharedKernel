@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using Resrcify.SharedKernel.ArchitectureTesting.Layering;
 using Resrcify.SharedKernel.ArchitectureTesting.Tests;
+using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Samples;
 using Shouldly;
 using Xunit;
 

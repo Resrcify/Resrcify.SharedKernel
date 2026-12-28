@@ -11,7 +11,7 @@ namespace Resrcify.SharedKernel.Mediator.Behaviors;
 /// </summary>
 /// <remarks>
 /// A lock exists only while a request holds it or waits for it: the last one to leave removes it. Keys can therefore be
-/// as many as the requests' data makes (a shard's ID, a user's): the locks kept are those in use, never every key seen.
+/// as many as the requests' data makes (an order's ID, a user's): the locks kept are those in use, never every key seen.
 /// </remarks>
 internal sealed class NonConcurrentLocks
 {

@@ -6,8 +6,8 @@ namespace Resrcify.SharedKernel.UnitOfWork.BackgroundJobs;
 
 /// <summary>
 /// When each Quartz job was last seen alive: when it last fired or finished (succeeded or not). A job whose heartbeat
-/// goes stale has stopped firing, which only a restart fixes (Shard's rank updates froze for ~29 h that way). A job
-/// that fires but fails (its upstream is down) keeps beating, so it doesn't look frozen and cause a restart loop.
+/// goes stale has stopped firing, which only a restart fixes. A job that fires but fails (its upstream is down) keeps
+/// beating, so it doesn't look frozen and cause a restart loop.
 /// </summary>
 /// <remarks>Fed by <see cref="JobHeartbeatSetup.AddJobHeartbeats"/>; read by the <c>AddQuartzJobs</c> health check.</remarks>
 public sealed class JobHeartbeatRegistry

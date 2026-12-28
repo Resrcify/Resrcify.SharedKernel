@@ -46,8 +46,6 @@ Release notes, including what each major version breaks and how to upgrade: [CHA
 - Unit-test projects under `tests/` for each source module.
 - Benchmark suite in `tests/Resrcify.SharedKernel.PerformanceTests`.
 - Runnable sample in `samples/Resrcify.SharedKernel.WebApiExample`.
-- Moving a service off MassTransit: the migration guide in the Resrcify.SwgohApi repository
-  (`docs/migrating-from-masstransit.md`), where the migration starts and ends.
 
 ### Which layer may use which package
 

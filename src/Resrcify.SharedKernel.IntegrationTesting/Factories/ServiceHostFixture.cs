@@ -65,27 +65,27 @@ namespace Resrcify.SharedKernel.IntegrationTesting.Factories;
 /// </remarks>
 /// <example>
 /// <code>
-/// public sealed class ShardHostFixture
+/// public sealed class OrdersHostFixture
 ///     : ServiceHostFixture&lt;Program&gt;
 /// {
-///     private SwgohApiContainer _swgohApi = default!;
+///     private CatalogueContainer _catalogue = default!;
 ///
 ///     protected override PostgresContainerFixture? CreatePostgres()   // null: no database
-///         => new() { Database = "ShardDb", Username = "ShardUser", Password = "K33pTr4ck" };
+///         => new() { Database = "OrdersDb", Username = "OrdersUser", Password = "..." };
 ///     protected override RabbitMqContainerFixture? CreateRabbitMq()
 ///         => new() { ProductionQueueDefaults = true };
-///     protected override bool UsesNetwork => true;   // SwgohApi's container reaches rabbitmq:5672
+///     protected override bool UsesNetwork => true;   // the catalogue's container reaches rabbitmq:5672
 ///
 ///     protected override async Task StartDependenciesAsync(CancellationToken cancellationToken)
 ///     {
-///         _swgohApi = DisposeWithFixture(new SwgohApiContainer(Network!, RabbitMqNetworkAlias));
-///         await _swgohApi.StartAsync(cancellationToken);
+///         _catalogue = DisposeWithFixture(new CatalogueContainer(Network!, RabbitMqNetworkAlias));
+///         await _catalogue.StartAsync(cancellationToken);
 ///     }
 ///
 ///     protected override void ConfigureSettings(IDictionary&lt;string, string?&gt; settings)
 ///     {
-///         settings["SwgohApiService:Url"] = _swgohApi.Url.ToString();
-///         settings["Patreon:Token"] = "test";
+///         settings["CatalogueService:Url"] = _catalogue.Url.ToString();
+///         settings["Payments:Token"] = "test";
 ///     }
 ///
 ///     protected override async Task OnHostStartedAsync(IServiceProvider services, CancellationToken cancellationToken)
@@ -146,7 +146,7 @@ public abstract class ServiceHostFixture<TProgram>
     public FakeLogCollector Logs { get; } = new();
 
     /// <summary>
-    /// What the host logged through Serilog, each line's message as production's console prints it
+    /// What the host logged through Serilog, each line's message as a console with Serilog's compact JSON prints it
     /// (<see cref="RenderedCompactJsonFormatter"/>'s <c>@m</c>): a string property quoted unless the template says
     /// <c>:l</c>, which <see cref="Logs"/> (rendered as the logging abstraction does) doesn't show. Empty for a service
     /// whose Serilog doesn't read the sinks registered in the container. <c>Clear()</c> between tests in a shared fixture.
@@ -184,10 +184,10 @@ public abstract class ServiceHostFixture<TProgram>
         => false;
 
     /// <summary>
-    /// The PostgreSQL fixture: by default one on production's image with Testcontainers' credentials. Override to set
-    /// the service's database and credentials (<c>new() { Database = "ShardDb", Username = "ShardUser", Password = "..." }</c>),
+    /// The PostgreSQL fixture: by default one with Testcontainers' credentials. Override to set
+    /// the service's database and credentials (<c>new() { Database = "OrdersDb", Username = "OrdersUser", Password = "..." }</c>),
     /// or to return <see langword="null"/> for a service without a database (no container, no <c>Database:*</c> or
-    /// <c>Migrations:Run</c> settings). Leave the image alone: it is production's, and
+    /// <c>Migrations:Run</c> settings). Set <c>Image</c> to the version production runs;
     /// <c>RESRCIFY_TEST_POSTGRES_IMAGE</c> tries another without a code change.
     /// </summary>
     protected virtual PostgresContainerFixture? CreatePostgres()
@@ -196,8 +196,8 @@ public abstract class ServiceHostFixture<TProgram>
     /// <summary>
     /// The RabbitMQ fixture, or <see langword="null"/> (the default) for a service without a message bus, or whose
     /// buses run on the test harness (<see cref="UsesMessageBusTestHarness"/>). Override to return one
-    /// (<c>new() { ProductionQueueDefaults = true }</c> for production's quorum queues, with credentials if the service
-    /// needs its own), on production's image.
+    /// (<c>new() { ProductionQueueDefaults = true }</c> for a cluster's quorum queues, with credentials if the service
+    /// needs its own).
     /// </summary>
     protected virtual RabbitMqContainerFixture? CreateRabbitMq()
         => null;

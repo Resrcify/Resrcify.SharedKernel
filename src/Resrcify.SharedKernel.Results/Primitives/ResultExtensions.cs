@@ -571,7 +571,7 @@ public static class ResultExtensions
     /// <paramref name="value"/> as a success, or <paramref name="errorIfNull"/> when it is <see langword="null"/>: how a
     /// handler turns a repository fetch into its own <c>NotFound</c> error.
     /// </summary>
-    /// <example><c>var shard = (await shards.GetByIdAsync(id, ct)).ToResult(DomainErrors.Shard.NotFound(id));</c></example>
+    /// <example><c>var order = (await orders.GetByIdAsync(id, ct)).ToResult(DomainErrors.Order.NotFound(id));</c></example>
     public static Result<T> ToResult<T>(
         this T? value,
         Error errorIfNull)
@@ -585,7 +585,7 @@ public static class ResultExtensions
     /// <see langword="null"/>. The error is only made when it is needed, so a formatted message costs nothing when the
     /// value is there.
     /// </summary>
-    /// <example><c>var shard = found.ToResult(() =&gt; DomainErrors.Shard.NotFound(id));</c></example>
+    /// <example><c>var order = found.ToResult(() =&gt; DomainErrors.Order.NotFound(id));</c></example>
     public static Result<T> ToResult<T>(
         this T? value,
         Func<Error> errorIfNull)
@@ -598,7 +598,7 @@ public static class ResultExtensions
     }
 
     /// <inheritdoc cref="ToResult{T}(T, Error)"/>
-    /// <example><c>var shard = await shards.GetByIdAsync(id, ct).ToResultAsync(DomainErrors.Shard.NotFound(id));</c></example>
+    /// <example><c>var order = await orders.GetByIdAsync(id, ct).ToResultAsync(DomainErrors.Order.NotFound(id));</c></example>
     public static async Task<Result<T>> ToResultAsync<T>(
         this Task<T?> valueTask,
         Error errorIfNull)
@@ -609,7 +609,7 @@ public static class ResultExtensions
     }
 
     /// <inheritdoc cref="ToResult{T}(T, Func{Error})"/>
-    /// <example><c>var shard = await shards.GetByIdAsync(id, ct).ToResultAsync(() =&gt; DomainErrors.Shard.NotFound(id));</c></example>
+    /// <example><c>var order = await orders.GetByIdAsync(id, ct).ToResultAsync(() =&gt; DomainErrors.Order.NotFound(id));</c></example>
     public static async Task<Result<T>> ToResultAsync<T>(
         this Task<T?> valueTask,
         Func<Error> errorIfNull)

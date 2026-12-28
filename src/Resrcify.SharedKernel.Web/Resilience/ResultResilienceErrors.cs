@@ -48,8 +48,8 @@ public static class ResultResilienceErrors
     /// refused or reset connection, a name that doesn't resolve, a TLS failure: an <c>HttpRequestException</c> without a
     /// status). Answered as a 502 (<see cref="ErrorType.ExternalFailure"/>, transient), coded <see cref="ErrorCodes.Http.Unreachable"/>.
     /// </summary>
-    /// <param name="authority">The host (and port) called, e.g. <c>swgohapi:8080</c>.</param>
-    /// <param name="cause">Why: the exception's message, e.g. <c>Connection refused (swgohapi:8080)</c>.</param>
+    /// <param name="authority">The host (and port) called, e.g. <c>catalogue:8080</c>.</param>
+    /// <param name="cause">Why: the exception's message, e.g. <c>Connection refused (catalogue:8080)</c>.</param>
     public static Error Unreachable(
         string authority,
         string cause)

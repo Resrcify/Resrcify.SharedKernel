@@ -14,10 +14,10 @@ namespace Resrcify.SharedKernel.Observability.Modules;
 /// </remarks>
 /// <example>
 /// <code>
-/// internal sealed class GameHealthModule : IWebAppModule, ITelemetryModule
+/// internal sealed class SupplierHealthModule : IWebAppModule, ITelemetryModule
 /// {
 ///     public void ConfigureTelemetry(ServiceTelemetryOptions telemetry)
-///         =&gt; telemetry.Meters.Add(GameHealthMetrics.MeterName);
+///         =&gt; telemetry.Meters.Add(SupplierHealthMetrics.MeterName);
 ///     ...
 /// }
 /// </code>

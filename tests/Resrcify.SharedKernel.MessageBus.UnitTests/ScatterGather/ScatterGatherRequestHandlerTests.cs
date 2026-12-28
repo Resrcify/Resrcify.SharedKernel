@@ -12,6 +12,7 @@ using Resrcify.SharedKernel.Mediator.Extensions;
 using Resrcify.SharedKernel.MessageBus.Abstractions;
 using Resrcify.SharedKernel.MessageBus.Configuration;
 using Resrcify.SharedKernel.MessageBus.Extensions;
+using Resrcify.SharedKernel.MessageBus.UnitTests.Transports;
 using Shouldly;
 using Xunit;
 

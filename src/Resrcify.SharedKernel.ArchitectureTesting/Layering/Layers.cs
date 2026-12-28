@@ -1,7 +1,7 @@
 namespace Resrcify.SharedKernel.ArchitectureTesting.Layering;
 
 /// <summary>
-/// The conventional layer names (the suffix of each layer's assembly, e.g. <c>Titan.Shard.Application</c>). A service
+/// The conventional layer names (the suffix of each layer's assembly, e.g. <c>Shop.Orders.Application</c>). A service
 /// can add its own (Bot, Client, …) as plain strings; these are the ones the conventional tests know.
 /// </summary>
 public static class Layers

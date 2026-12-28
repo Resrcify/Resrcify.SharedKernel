@@ -16,14 +16,14 @@ using Testcontainers.RabbitMq;
 namespace Resrcify.SharedKernel.IntegrationTesting.Fixtures;
 
 /// <summary>
-/// RabbitMQ-flavoured <see cref="ContainerFixture{TContainer}"/>, on the image production runs
-/// (<see cref="DefaultImage"/>). The credentials, the image and production's queue defaults
+/// RabbitMQ-flavoured <see cref="ContainerFixture{TContainer}"/>, on <see cref="DefaultImage"/>
+/// unless <see cref="Image"/> names another. The credentials, the image and a cluster's queue defaults
 /// (<see cref="ProductionQueueDefaults"/>) are set with init properties, without a subclass:
 /// <c>new RabbitMqContainerFixture { Username = "messageUser", Password = "...", ProductionQueueDefaults = true }</c>.
 /// A subclass can still override <see cref="Configure"/> for any other builder option.
 /// <para>
 /// It reads the broker back: <see cref="QueuesAsync"/> lists the queues with their types,
-/// <see cref="AddQuorumVirtualHostAsync"/> makes a virtual host whose queues are quorum queues, as on production,
+/// <see cref="AddQuorumVirtualHostAsync"/> makes a virtual host whose queues are quorum queues, as on a cluster,
 /// <see cref="WaitForExchangePublish"/> waits for an exchange's first publish (through the management API, whose port
 /// is exposed), and <see cref="Connection"/> is the broker as the message bus connects to it.
 /// </para>
@@ -38,10 +38,9 @@ public class RabbitMqContainerFixture
     private static readonly TimeProvider Time = TimeProvider.System;
 
     /// <summary>
-    /// The image unless <see cref="Image"/> says otherwise: exactly what production runs, the RabbitMQ Cluster
-    /// Operator's default image (v2.23.0's <c>defaultRabbitmqImage</c>), with the management plugin
-    /// (<see cref="ManagementUrl"/> needs it). Move it with the operator: each 4.x refuses more deprecated features
-    /// (4.3 refuses transient non-exclusive queues).
+    /// The image unless <see cref="Image"/> says otherwise: RabbitMQ's current minor version, with the management plugin
+    /// (<see cref="ManagementUrl"/> needs it). Each 4.x refuses more deprecated features (4.3 refuses transient
+    /// non-exclusive queues), so a test on another version than production's can pass what production refuses.
     /// </summary>
     protected const string DefaultImage = "rabbitmq:4.3.4-management";
 
@@ -52,9 +51,9 @@ public class RabbitMqContainerFixture
     public const string ImageVariable = "RESRCIFY_TEST_RABBITMQ_IMAGE";
 
     /// <summary>
-    /// Production's queue defaults (Resrcify.Kubernetes' <c>RabbitmqCluster</c> <c>additionalConfig</c>), which
-    /// <see cref="ProductionQueueDefaults"/> gives the broker: a queue declared without a type is a quorum queue, and
-    /// every queue gets a delivery limit of a million (RabbitMQ 4 limits a quorum queue to 20 redeliveries otherwise).
+    /// The queue defaults <see cref="ProductionQueueDefaults"/> gives the broker, as a production cluster often has them:
+    /// a queue declared without a type is a quorum queue, and every queue gets a delivery limit of a million (RabbitMQ 4
+    /// limits a quorum queue to 20 redeliveries otherwise).
     /// </summary>
     public const string ProductionQueueConfig = """
         default_queue_type = quorum
@@ -64,12 +63,12 @@ public class RabbitMqContainerFixture
         default_policies.operator.delivery.delivery_limit = 1000000
         """;
 
-    /// <summary>The delivery limit production's operator policy gives every queue.</summary>
+    /// <summary>The delivery limit <see cref="ProductionQueueConfig"/> gives every queue.</summary>
     public const int ProductionDeliveryLimit = 1_000_000;
 
     /// <summary>
-    /// The image to run: <see cref="DefaultImage"/> (production's) unless set. Keep it: a test on another version than
-    /// production's proves less; <see cref="ImageVariable"/> tries a suite on another one without a code change.
+    /// The image to run: <see cref="DefaultImage"/> unless set. Name the version the service's production runs: a test on
+    /// another proves less. <see cref="ImageVariable"/> tries a suite on another one without a code change.
     /// </summary>
     public string Image { get; init; } = DefaultImage;
 
@@ -80,8 +79,8 @@ public class RabbitMqContainerFixture
     public string? Password { get; init; }
 
     /// <summary>
-    /// Runs the broker with production's queue defaults (<see cref="ProductionQueueConfig"/>): every virtual host's
-    /// queues are quorum queues unless declared otherwise, with production's delivery limit. Off by default, the
+    /// Runs the broker with a cluster's queue defaults (<see cref="ProductionQueueConfig"/>): every virtual host's
+    /// queues are quorum queues unless declared otherwise, with a high delivery limit. Off by default, the
     /// broker's own defaults (classic queues).
     /// </summary>
     public bool ProductionQueueDefaults { get; init; }
@@ -183,7 +182,7 @@ public class RabbitMqContainerFixture
 
     /// <summary>
     /// Adds a virtual host of its own (named <paramref name="name"/>, or a new unique one) whose queues are quorum
-    /// queues unless declared otherwise, with production's delivery limit, and lets the broker's user use it: a
+    /// queues unless declared otherwise, with <see cref="ProductionDeliveryLimit"/>, and lets the broker's user use it: a
     /// production-like corner of a shared broker, for one test.
     /// </summary>
     /// <returns><see cref="Connection"/> in that virtual host.</returns>

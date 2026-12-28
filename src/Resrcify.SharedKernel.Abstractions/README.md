@@ -36,6 +36,9 @@ It exists to keep dependency direction explicit and prevent circular references 
       `RetrySchedule(MaxAttempts, FirstDelay, MaxDelay, Jitter)`, SharedKernel's one backoff: attempts in all, the
       first delay doubling up to the longest (`DelayAfter(failedAttempt)`), which the outbox, the message bus and the
       HTTP resilience pipeline take as their retry options.
+    - `Authorization/`: `EndpointAccess` and `EndpointAccessKind`, who may call an endpoint (anybody, whoever is signed
+      in, whoever meets a policy or has a permission, or it doesn't say): what Web's `GetEndpointAccessAsync()` lists
+      and ArchitectureTesting's `ConventionalEndpointAccessTests` checks.
     - `Metrics/`: `DurationBuckets.Seconds`, the bucket boundaries (5 ms to 1 h) every SharedKernel duration histogram
       in seconds advises, for a service's own too:
       `advice: new InstrumentAdvice<double> { HistogramBucketBoundaries = DurationBuckets.Seconds }`. Without advice,

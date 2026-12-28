@@ -1,7 +1,7 @@
 # Resrcify.SharedKernel.IntegrationTesting
 
-`Resrcify.SharedKernel.IntegrationTesting` holds the integration-test fixtures the services share: PostgreSQL and
-RabbitMQ in Testcontainers, and a host fixture that runs a service's `Program` in-process on them.
+`Resrcify.SharedKernel.IntegrationTesting` holds integration-test fixtures for a service: PostgreSQL and RabbitMQ
+in Testcontainers, and a host fixture that runs a service's `Program` in-process on them.
 
 ## Table of Contents
 
@@ -37,14 +37,14 @@ RabbitMQ in Testcontainers, and a host fixture that runs a service's `Program` i
   hosts that own no containers. The settings win over `appsettings*.json` and environment variables, with
   `WebApplication.CreateBuilder` and `Host.CreateDefaultBuilder` alike.
 - `ServiceHostFixture.Logs`: what the host logged, through the logging abstraction and Serilog, in Microsoft's
-  `FakeLogCollector`; `RenderedLogs`: its Serilog lines as production's console prints them;
+  `FakeLogCollector`; `RenderedLogs`: its Serilog lines as a compact JSON console prints them;
   `UsesMessageBusTestHarness`: the service's buses on the message bus test harness, in memory.
-- `PostgresContainerFixture`, `RabbitMqContainerFixture` (`Fixtures/`): one container each, on the images production
-  runs, `postgres:18` and `rabbitmq:4.3.4-management` (the RabbitMQ Cluster Operator v2.23.0's default)
+- `PostgresContainerFixture`, `RabbitMqContainerFixture` (`Fixtures/`): one container each, `postgres:18` and
+  `rabbitmq:4.3.4-management` unless `Image` names the versions the service's production runs
   (`RESRCIFY_TEST_POSTGRES_IMAGE` / `RESRCIFY_TEST_RABBITMQ_IMAGE` replace the image for every fixture), their
   database and credentials set with init properties (no subclass), a readiness probe, `JoinNetwork(network, aliases)`,
-  and for RabbitMQ production's queue defaults (`ProductionQueueDefaults`), `QueuesAsync`, `AddQuorumVirtualHostAsync`,
-  `Connection` and `WaitForExchangePublish`.
+  and for RabbitMQ the queue defaults of a cluster of quorum queues (`ProductionQueueDefaults`), `QueuesAsync`,
+  `AddQuorumVirtualHostAsync`, `Connection` and `WaitForExchangePublish`.
 - `ImageUnderTest`, `ImageAcquisition` (`Containers/`): another service's image in a system or end-to-end test, pulled
   fresh (or pinned by digest), and a `[tested against]` line saying exactly which build ran.
 - `HangGuard`, `AwaitableLog<T>`, `CallCounter`, `Gate` (`Waiting/`): waiting for a signal instead of a deadline,
@@ -77,29 +77,29 @@ RabbitMQ in Testcontainers, and a host fixture that runs a service's `Program` i
 ## Hosting a service: `ServiceHostFixture<TProgram>`
 
 ```csharp
-public sealed class ShardHostFixture
+public sealed class OrdersHostFixture
     : ServiceHostFixture<Program>
 {
-    // The service's database and credentials; production's image. null: no database.
+    // The service's database and credentials. null: no database.
     protected override PostgresContainerFixture CreatePostgres()
-        => new() { Database = "ShardDb", Username = "ShardUser", Password = "K33pTr4ck" };
-    // null (the default): no broker. Production's quorum queues and delivery limit.
+        => new() { Database = "OrdersDb", Username = "OrdersUser", Password = "..." };
+    // null (the default): no broker. Here with quorum queues and a high delivery limit.
     protected override RabbitMqContainerFixture? CreateRabbitMq()
         => new() { ProductionQueueDefaults = true };
     protected override bool UsesNetwork => true;                                               // see below
 
     protected override void ConfigureSettings(IDictionary<string, string?> settings)
-        => settings["Patreon:Token"] = "test";
+        => settings["Payments:Token"] = "test";
 
     protected override void ConfigureTestServices(IServiceCollection services)
         => services.Replace(ServiceDescriptor.Singleton<IClock>(new FixedClock()));
 }
 
 [CollectionDefinition(Name)]
-public sealed class ShardIntegrationCollection
-    : ICollectionFixture<ShardHostFixture>
+public sealed class OrdersIntegrationCollection
+    : ICollectionFixture<OrdersHostFixture>
 {
-    public const string Name = nameof(ShardIntegrationCollection);
+    public const string Name = nameof(OrdersIntegrationCollection);
 }
 ```
 
@@ -127,13 +127,12 @@ after it in an `AggregateException` when tearing down failed too.
 `RabbitMqContainerFixture.MessageBusSettings()` give the same keys for a host a test builds itself.
 `ConfigureSettings` adds to them or changes them; the environment is `Development` (override `Environment`). They
 reach the host with `UseSetting`, so `Program` sees them in `builder.Configuration` while it registers its services
-(where `AddPostgresDbContext` binds `Database` and the services bind `MessageBus`), and as the last configuration
-source, so they win over `appsettings*.json`, environment variables and the `Program`'s own sources on the generic
-host (`Host.CreateDefaultBuilder` + `Startup`) too, where `UseSetting` alone lost to `appsettings.json`. They belong
-to that host alone: nothing is
-written to the process' environment, so two fixtures in two collections can run at once, each on its own containers.
-The old fixtures' `Environment.SetEnvironmentVariable("Database__Host", ...)` were process-wide: they leaked into every
-other collection and forced all tests into one.
+(where `AddPostgresDbContext` binds `Database` and `UseRabbitMqFromConfiguration` `MessageBus`), and as the last
+configuration source, so they win over `appsettings*.json`, environment variables and the `Program`'s own sources on
+the generic host (`Host.CreateDefaultBuilder` + `Startup`) too, where `UseSetting` alone lost to `appsettings.json`.
+They belong to that host alone: nothing is written to the process' environment, so two fixtures in two collections can
+run at once, each on its own containers. The old fixtures' `Environment.SetEnvironmentVariable("Database__Host", ...)`
+were process-wide: they leaked into every other collection and forced all tests into one.
 
 The credentials come from the container's connection string, which Testcontainers doesn't quote: keep `;` out of a
 test database's password.
@@ -146,25 +145,25 @@ reaches them at `postgres:5432` and `rabbitmq:5672`, while the in-process host k
 
 ### Starting more: `StartDependenciesAsync`
 
-A service that needs another container (SwgohApi's image on the fixture's network, say, whose URL goes into the
+A service that needs another container (the catalogue's image on the fixture's network, say, whose URL goes into the
 settings) starts it in `StartDependenciesAsync`. It runs once PostgreSQL, RabbitMQ and the network are up, with the
 conventional `Settings` in place, and before `ConfigureSettings` and the host:
 
 ```csharp
-public sealed class SentinelHostFixture
+public sealed class WarehouseHostFixture
     : ServiceHostFixture<Program>
 {
-    private SwgohApiPod _swgohApi = default!;
+    private CatalogueContainer _catalogue = default!;
 
     protected override PostgresContainerFixture? CreatePostgres() => new PostgresFixture();
     protected override RabbitMqContainerFixture? CreateRabbitMq() => new RabbitMqFixture();
     protected override bool UsesNetwork => true;          // the pod reaches rabbitmq:5672
 
     protected override async Task StartDependenciesAsync(CancellationToken cancellationToken)
-        => _swgohApi = DisposeWithFixture(await SwgohApiPod.StartAsync(RabbitMq!, Network!, cancellationToken));
+        => _catalogue = DisposeWithFixture(await CatalogueContainer.StartAsync(RabbitMq!, Network!, cancellationToken));
 
     protected override void ConfigureSettings(IDictionary<string, string?> settings)
-        => settings["SwgohApiService:Url"] = _swgohApi.Url.ToString();
+        => settings["CatalogueService:Url"] = _catalogue.Url.ToString();
 }
 ```
 
@@ -179,14 +178,14 @@ own start fails. The token is cancelled when the fixture is torn down.
 
 `OnHostStartedAsync(services, cancellationToken)` runs once, at the end of `InitializeAsync`: after the host has
 started (its hosted services too, so Quartz's scheduler is running) and before the first test. `services` is the host's
-root provider (`Services`); create a scope for scoped services. Sentinel's system tests pause the scheduled jobs, which
-the tests then run on demand, and leave the outbox's on its schedule:
+root provider (`Services`); create a scope for scoped services. Here it pauses the scheduled jobs, which the tests then
+run on demand, and leaves the outbox's on its schedule:
 
 ```csharp
-public sealed class SentinelSystemHostFixture
+public sealed class WarehouseSystemHostFixture
     : ServiceHostFixture<Program>
 {
-    private static readonly string[] ScheduledJobs = ["UpdateGuildsJob", "UpdateTrackedPlayersJob", /* … */];
+    private static readonly string[] ScheduledJobs = ["UpdatePricesJob", "UpdateStockJob", /* … */];
 
     protected override async Task OnHostStartedAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
@@ -210,8 +209,8 @@ Pausing a job before the scheduler starts leaves no such run: `services.PauseCom
 
 ### A service without a database
 
-`CreatePostgres()` returning `null` starts no PostgreSQL and gives no `Database:*` or `Migrations:Run` settings
-(Discord's bot has no database); reading `Postgres` then throws `InvalidOperationException`.
+`CreatePostgres()` returning `null` starts no PostgreSQL and gives no `Database:*` or `Migrations:Run` settings;
+reading `Postgres` then throws `InvalidOperationException`.
 
 ```csharp
 protected override PostgresContainerFixture? CreatePostgres() => null;
@@ -222,7 +221,7 @@ protected override PostgresContainerFixture? CreatePostgres() => null;
 Before (~55 lines per service):
 
 ```csharp
-public sealed class ShardHostFixture : WebApplicationFactory<Program>, IAsyncLifetime
+public sealed class OrdersHostFixture : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public PostgresFixture Postgres { get; } = new();
     public RabbitMqFixture RabbitMq { get; } = new();
@@ -243,7 +242,7 @@ public sealed class ShardHostFixture : WebApplicationFactory<Program>, IAsyncLif
 
 After: the class above. The service's `PostgresFixture` / `RabbitMqFixture` subclasses, which only set credentials
 (and an image), go: their values move into `CreatePostgres()` / `CreateRabbitMq()` as init properties
-(`Database`, `Username`, `Password`), and the image stays production's. A `RabbitMqFixture` that built its own network
+(`Database`, `Username`, `Password`), and the image is the default. A `RabbitMqFixture` that built its own network
 can drop it for `UsesNetwork` (its alias is the same, `rabbitmq`). Tests reach the containers as `host.Postgres` /
 `host.RabbitMq`, the broker as the bus connects to it as `host.RabbitMq.Connection`, and its user as
 `host.RabbitMq.BrokerUsername` / `BrokerPassword`.
@@ -254,7 +253,7 @@ can drop it for `UsesNetwork` (its alias is the same, `rabbitmq`). Tests reach t
 its own level filters let through, with its category, level, message, exception and structured state.
 
 ```csharp
-await client.PostAsJsonAsync("/shards", request);
+await client.PostAsJsonAsync("/orders", request);
 var warning = host.Logs.GetSnapshot().ShouldHaveSingleItem(record => record.Level == LogLevel.Warning);
 ```
 
@@ -264,14 +263,13 @@ arrives once (Serilog bypasses the abstraction's providers). A service setting u
 `ReadFrom.Services(provider)` is heard through the providers only, i.e. not at all. `Logs.Clear()` between tests in a
 shared fixture.
 
-`RenderedLogs` holds what the host logged through Serilog as production's console prints it: each line's level,
-template and message as `RenderedCompactJsonFormatter` (the formatter the services' `appsettings.Production.json`
-configures) renders `@m`. Serilog quotes a string property there unless the template says `:l`, which `Logs`, rendered
-as the logging abstraction does, never shows:
+`RenderedLogs` holds what the host logged through Serilog as a console set up with Serilog's compact JSON prints it:
+each line's level, template and message as `RenderedCompactJsonFormatter` renders `@m`. Serilog quotes a string
+property there unless the template says `:l`, which `Logs`, rendered as the logging abstraction does, never shows:
 
 ```csharp
-var line = host.RenderedLogs.Lines.ShouldHaveSingleItem(line => line.Template == "Sync of {Shard} failed");
-line.Message.ShouldBe("Sync of \"alpha\" failed");   // production's console, quotes included
+var line = host.RenderedLogs.Lines.ShouldHaveSingleItem(line => line.Template == "Sync of {Order} failed");
+line.Message.ShouldBe("Sync of \"alpha\" failed");   // the console's text, quotes included
 ```
 
 It is a sink registered in the container next to `Logs`' (`ILogEventSink`), so it hears a service whose Serilog reads
@@ -280,17 +278,17 @@ them (`AddServiceTelemetry`, `ReadFrom.Services`), and nothing otherwise. `Rende
 ### The message bus on the test harness: `UsesMessageBusTestHarness`
 
 ```csharp
-public sealed class HarnessShardHostFixture : ServiceHostFixture<Program>
+public sealed class HarnessOrdersHostFixture : ServiceHostFixture<Program>
 {
     protected override bool UsesMessageBusTestHarness => true;   // no broker: CreateRabbitMq stays null
 
     protected override PostgresContainerFixture CreatePostgres()
-        => new() { Database = "ShardDb", Username = "ShardUser", Password = "K33pTr4ck" };
+        => new() { Database = "OrdersDb", Username = "OrdersUser", Password = "..." };
 }
 
 // In a test:
-await host.Harness.Published.WaitForAsync<ShardCreated>(e => e.Name == "Main");
-await using var players = await host.BusNetwork.StartResponderAsync<GetPlayer, PlayerProfile>(...);
+await host.Harness.Published.WaitForAsync<OrderCreated>(e => e.Customer == "Ada");
+await using var customers = await host.BusNetwork.StartResponderAsync<GetCustomer, CustomerProfile>(...);
 ```
 
 The fixture calls `AddMessageBusTestHarness(BusNetwork)` after the service's registrations, so every bus of the
@@ -304,7 +302,7 @@ service's `Harness*HostFixture` wrote.
 A `Program` that reads a configuration it builds itself never sees the fixture's settings:
 
 ```csharp
-var configuration = new ConfigurationBuilder()      // Tournament's Program.cs
+var configuration = new ConfigurationBuilder()      // Program.cs
     .AddJsonFile("appsettings.json")
     .AddEnvironmentVariables()
     .Build();
@@ -322,13 +320,13 @@ before the scheduler starts, in `ConfigureTestServices`; its trigger stays, and 
 ```csharp
 protected override void ConfigureTestServices(IServiceCollection services)
     => services
-        .PauseCommandJob<UpdateGuildsCommand>()           // the command job sending it, whichever overload scheduled it
-        .PauseCommandJob<CountGuildsCommand, Result<int>>()
+        .PauseCommandJob<UpdatePricesCommand>()           // the command job sending it, whichever overload scheduled it
+        .PauseCommandJob<CountProductsCommand, Result<int>>()
         .PauseJob<HeartbeatJob>();                        // a job class, under the key AddIntervalJob gives it
 
 // In a test: run it now, and wait until that run is over.
 var runs = await JobRuns.ListenToAsync(host.Services);
-await runs.RunCommandJobAsync<UpdateGuildsCommand>();
+await runs.RunCommandJobAsync<UpdatePricesCommand>();
 ```
 
 The pause runs as a hosted service added after the service's own, so after Quartz's, which starts the scheduler only
@@ -355,20 +353,20 @@ never fires. A run asked for through `JobRuns` is let go: it still runs.
 
 ```csharp
 protected override void ConfigureTestServices(IServiceCollection services)
-    => services.AddTestAuthentication();   // options => options.PermissionClaimType = "permission", to match the service
+    => services.AddTestAuthentication();   // options => options.PermissionClaimType = "permissions", to match the service
 
 // In a test.
 var admin = host.CreateClient().SignedInAs(new TestUser("admin-1") { Roles = ["Admin"] });
-using var request = new HttpRequestMessage(HttpMethod.Post, "/api/battles/previews");
-request.SignedInAs(new TestUser("user-1") { Permissions = ["sandbox.battlepreview.run"], Claims = [new("scope", "identity")] });
+using var request = new HttpRequestMessage(HttpMethod.Post, "/orders");
+request.SignedInAs(new TestUser("user-1") { Permissions = ["orders.write"], Claims = [new("department", "sales")] });
 ```
 
 The test scheme (`Test`) becomes the default for authenticating, challenging and forbidding, over the service's own:
 the service's endpoints, policies and `GetUserId` run as in production, with no identity provider. A request names its
 user in `X-Test-User` (the `NameIdentifier`, `sub` and `Name` claims); `X-Test-Role`, `X-Test-Permission` (claim type
-`permissions` unless set) and `X-Test-Claim` (`type=value`) add to it, each comma-separated or repeated. Without
-`X-Test-User` the request is anonymous, so the endpoint answers 401, and a user without what a policy needs gets 403.
-`TestUser` writes the headers, replacing a user written before.
+`scope` unless set, where `AddEndpointPermissions` reads them) and `X-Test-Claim` (`type=value`) add to it, each
+comma-separated or repeated. Without `X-Test-User` the request is anonymous, so the endpoint answers 401, and a user
+without what a policy needs gets 403. `TestUser` writes the headers, replacing a user written before.
 
 ## The mediator's requests: `RecordHandledRequests`, `ThrowFor`
 
@@ -378,10 +376,10 @@ public HandledRequests Handled { get; } = new();
 protected override void ConfigureTestServices(IServiceCollection services)
     => services
         .RecordHandledRequests(Handled)                   // outermost: recorded once the unit of work committed
-        .ThrowFor<GetLeaguesQuery>(new TimeoutException("The database didn't answer."));
+        .ThrowFor<GetPricesQuery>(new TimeoutException("The database didn't answer."));
 
 // In a test: the event's command finished, so its effect, or the lack of one, can be read.
-var renamed = await host.Handled.WaitForAsync<RenameGuildCommand>(command => command.GuildId == guildId);
+var renamed = await host.Handled.WaitForAsync<RenameProductCommand>(command => command.ProductId == productId);
 ```
 
 `HandledRequests` holds every request the host's mediator handled, with its answer (or what it threw), in the order
@@ -421,14 +419,13 @@ var calls = new CallCounter();
 var replies = new AwaitableLog<PingReply>();
 // … a stand-in increments calls, a consumer adds replies …
 
-await HangGuard.AwaitAsync(calls.ReachedAsync(3), "three calls to SwgohApi");
+await HangGuard.AwaitAsync(calls.ReachedAsync(3), "three calls to the catalogue");
 var reply = await HangGuard.AwaitAsync(replies.WaitForAsync(r => r.Id == id), $"the reply to {id}");
 ```
 
 The limit is a hang detector, not an assertion: a passing run never comes near it, so a generous one costs nothing but
-the time a broken run takes to fail. Ten minutes covers the slowest correct waits the services have (a cold image pull
-on a CI runner, a large download through a stand-in); the services' copies used 5 and 10 minutes, and the longer one is
-kept so no correct wait is cut short. Pass `limit:` to fail a broken run sooner. A deterministic test of the guard
+the time a broken run takes to fail. Ten minutes covers the slowest correct waits (a cold image pull on a CI runner, a
+large download through a stand-in). Pass `limit:` to fail a broken run sooner. A deterministic test of the guard
 itself passes `limit: TimeSpan.Zero` (and `UntilAsync` `checkEvery: TimeSpan.Zero`).
 
 ## Container fixtures
@@ -437,13 +434,13 @@ Use them on their own (`IClassFixture<PostgresContainerFixture>`) when a test ne
 `CreateIsolatedConnectionString()` gives each test class a database of its own, and `DatabaseSettings()` /
 `CreateIsolatedDatabaseSettings()` the same as `Database:*` settings for a host the test builds itself
 (`RabbitMqContainerFixture.MessageBusSettings()` for the broker, of a virtual host of its own when given its
-connection). Set the database and credentials with
-init properties (`new PostgresContainerFixture { Database = "ShardDb", Username = "ShardUser", Password = "..." }`,
-`new RabbitMqContainerFixture { Username = "messageUser", Password = "..." }`), or in a subclass' constructor when xUnit
-needs a type of its own (`public ShardPostgres() => Database = "ShardDb";`). Both default to the images production
-runs: leave `Image` alone (a test on another version proves less), and try another version for a whole run with
-`RESRCIFY_TEST_POSTGRES_IMAGE` / `RESRCIFY_TEST_RABBITMQ_IMAGE`. `Configure` (a subclass) still sets any other builder
-option.
+connection). Set the database and credentials with init properties
+(`new PostgresContainerFixture { Database = "OrdersDb", Username = "OrdersUser", Password = "..." }`,
+`new RabbitMqContainerFixture { Username = "messageUser", Password = "..." }`), or in a subclass' constructor when
+xUnit needs a type of its own (`public OrdersPostgres() => Database = "OrdersDb";`). Set `Image` to the version
+production runs when it isn't the default (a test on another version proves less), and try another version for a whole
+run with `RESRCIFY_TEST_POSTGRES_IMAGE` / `RESRCIFY_TEST_RABBITMQ_IMAGE`. `Configure` (a subclass) still sets any
+other builder option.
 
 A host the test builds itself over a database of its own (one the test makes, migrates and disposes) gets both in
 one call: `AddIsolatedDatabaseAsync` names a fresh database, has the test make it under that name, and writes the
@@ -466,17 +463,18 @@ above passes the analyzer with warnings as errors.
 
 ### A production-like broker
 
-Production's RabbitMQ declares a queue without a type as a quorum queue and gives every queue a delivery limit of a
-million (RabbitMQ 4 limits a quorum queue to 20 redeliveries otherwise): Resrcify.Kubernetes' `additionalConfig`.
+A production cluster is often set up to declare a queue without a type as a quorum queue, and to give every queue a
+higher delivery limit than RabbitMQ 4's 20. `ProductionQueueDefaults` gives the test's broker such a set-up, with a
+limit of a million:
 
 ```csharp
-new RabbitMqContainerFixture { ProductionQueueDefaults = true }      // the whole broker, as production
+new RabbitMqContainerFixture { ProductionQueueDefaults = true }      // the whole broker
 
 var quorum = await rabbitMq.AddQuorumVirtualHostAsync();             // or one virtual host of a shared broker
 await host.StartAsync(quorum);                                       // a RabbitMqConnection in that virtual host
 
 var queues = await rabbitMq.QueuesAsync(quorum.VirtualHost);         // name, type (classic, quorum), exclusive
-queues.ShouldContain(new RabbitMqQueue("shardmanagement", "quorum", Exclusive: false));
+queues.ShouldContain(new RabbitMqQueue("orders", "quorum", Exclusive: false));
 ```
 
 `ProductionQueueConfig` is the configuration it mounts (`/etc/rabbitmq/conf.d/90-production-queues.conf`).
@@ -490,13 +488,13 @@ real broker as another service would: a bus of its own with an input queue of it
 ```csharp
 await using var events = await PublishedEventListener.StartAsync(
     host.RabbitMq!.Connection,
-    listen => listen.Listen<ShardCreated>().Listen<ShardRenamed>("ShardRenamedV2"));   // a wire name of its own
-await client.PostAsJsonAsync("/shards", request);
-var created = await events.Received.WaitForAsync<ShardCreated>(e => e.Name == "Main");
+    listen => listen.Listen<OrderCreated>().Listen<OrderRenumbered>("OrderRenumberedV2"));   // a wire name of its own
+await client.PostAsJsonAsync("/orders", request);
+var created = await events.Received.WaitForAsync<OrderCreated>(e => e.Customer == "Ada");
 ```
 
 Start it before the publish (a publish before its queue is bound has nowhere to go); disposing it unsubscribes and
-stops it. It replaces Shard's `TopicListener` (raw RabbitMQ on `RebusTopics`) and Sentinel's `EventSubscriber`.
+stops it.
 
 ## Another service's image: `ImageUnderTest`
 

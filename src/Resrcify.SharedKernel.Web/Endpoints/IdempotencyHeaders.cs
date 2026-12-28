@@ -11,9 +11,9 @@ namespace Resrcify.SharedKernel.Web.Endpoints;
 /// </summary>
 /// <example>
 /// <code>
-/// app.MapPostRequest("/shards",
-///     (CreateShardBody body, [FromHeader(Name = IdempotencyHeaders.Key)] string? key) =&gt;
-///         new CreateShardCommand(body.Name) { IdempotencyKey = key });
+/// app.MapPostRequest("/orders",
+///     (CreateOrderBody body, [FromHeader(Name = IdempotencyHeaders.Key)] string? key) =&gt;
+///         new CreateOrderCommand(body.Customer) { IdempotencyKey = key });
 /// </code>
 /// </example>
 public static class IdempotencyHeaders

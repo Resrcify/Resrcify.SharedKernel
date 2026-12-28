@@ -26,7 +26,7 @@ namespace Resrcify.SharedKernel.Mediator.Behaviors;
 /// <item>A failure another try may pass (a transient one) isn't kept, nor is a handler that threw: a repeat runs again.</item>
 /// </list>
 /// It runs before validation (a standard behavior, right after logging), so a repeat gets the first answer though a
-/// validation rule that reads the data would refuse it now ("the shard must not exist yet"), and a repeat of a request
+/// validation rule that reads the data would refuse it now ("the order must not exist yet"), and a repeat of a request
 /// refused by validation gets the same refusal. And it runs outside the transaction and the unit of work, so it keeps a
 /// result only once it is committed, and a repeat opens no transaction. Keys are kept per request type and
 /// <see cref="IIdempotentRequest.IdempotencyScope"/>.

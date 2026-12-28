@@ -46,11 +46,11 @@ namespace Resrcify.SharedKernel.Web.Extensions;
 /// </remarks>
 /// <example>
 /// <code>
-/// app.MapPostRequest("/shards/{shardId:guid}/members/{allyCode:long}",
-///     (Guid shardId, long allyCode, AddMemberBody body) =&gt; new AddShardMemberCommand(shardId, allyCode, body.Emoji));
-/// app.MapGetRequest("/shards/{shardId:guid}", (Guid shardId) =&gt; new GetShardQuery(shardId));
-/// app.MapPostRequest("/shards", (CreateShardBody body) =&gt; new CreateShardCommand(body.Name),
-///     onSuccess: (ShardDto shard) =&gt; TypedResults.Created($"/shards/{shard.Id}", shard));
+/// app.MapPostRequest("/orders/{orderId:guid}/lines/{productNumber:long}",
+///     (Guid orderId, long productNumber, AddLineBody body) =&gt; new AddOrderLineCommand(orderId, productNumber, body.Quantity));
+/// app.MapGetRequest("/orders/{orderId:guid}", (Guid orderId) =&gt; new GetOrderQuery(orderId));
+/// app.MapPostRequest("/orders", (CreateOrderBody body) =&gt; new CreateOrderCommand(body.Customer),
+///     onSuccess: (OrderDto order) =&gt; TypedResults.Created($"/orders/{order.Id}", order));
 /// </code>
 /// </example>
 public static class RequestEndpointExtensions

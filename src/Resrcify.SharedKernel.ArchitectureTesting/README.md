@@ -14,9 +14,11 @@ architecture-test project and xUnit v3 runs its tests there; no rules to write. 
 | `ConventionalConfigurationTests` | In every layer, no type takes `IConfiguration` in a constructor: services get validated options (`IOptions<T>`); configuration is read at registration ([below](#configuration-is-read-at-registration)). |
 | `ConventionalPresentationTests` | Endpoints implement `IEndpoint`, are sealed, expose a single map method and go through the mediator; so do controllers. |
 | `ConventionalModuleTests` | In an app of modules: a module reaches another only through its public surface (`Contracts`), never another module's DbContext, and the app's container holds only its modules' handlers and consumers ([below](#modules-keep-to-their-boundaries)). |
+| `ConventionalTestLayoutTests` | The app's test projects follow the structure of the projects they test: a test lies in the folder of what it tests and carries its name ([below](#test-projects-follow-what-they-test)). |
+| `ConventionalEndpointAccessTests` | Every endpoint of the app names the permission it needs, or is open and on the test's list ([below](#every-endpoint-says-who-may-call-it)). |
 
-The service's layer assemblies are found by name: a test project called `Titan.Shard.ArchitectureTests` uses every
-referenced assembly named `Titan.Shard.<Layer>`. A layer the service doesn't have is skipped.
+The service's layer assemblies are found by name: a test project called `Shop.Orders.ArchitectureTests` uses every
+referenced assembly named `Shop.Orders.<Layer>`. A layer the service doesn't have is skipped.
 
 ## Install
 
@@ -36,6 +38,7 @@ public sealed class DomainTests : ConventionalDomainTests;
 public sealed class ApplicationTests : ConventionalApplicationTests;
 public sealed class PresentationTests : ConventionalPresentationTests;
 public sealed class ConfigurationTests : ConventionalConfigurationTests;
+public sealed class TestLayoutTests : ConventionalTestLayoutTests;
 ```
 
 Every test is `virtual`; skip one the service deliberately breaks, with the reason:
@@ -89,7 +92,7 @@ base classes' included, of either type, of anything that is one (the mediator it
 or of one wrapped (`Lazy<ISender>`, `Func<IMediator>`, an array). The failure names each, by layer:
 
 ```text
-Infrastructure: Titan.Shard.Infrastructure.Sync.SyncShardCommandHandler → constructor parameter 'sender' (ISender)
+Infrastructure: Shop.Orders.Infrastructure.Sync.SyncOrderCommandHandler → constructor parameter 'sender' (ISender)
 ```
 
 A request handler is a type implementing `ICommandHandler<>`, `ICommandHandler<,>`, `IQueryHandler<,>`,
@@ -99,7 +102,7 @@ A request handler is a type implementing `ICommandHandler<>`, `ICommandHandler<,
 Why: a request sent from inside a handler hides a workflow in the pipeline. The inner request runs the behaviors again
 inside the outer one (logging, validation, a second unit of work and transaction, caching), its failure has to be
 mapped back by hand, and the use case is no longer readable in one place. Only the entry points send: endpoints,
-Quartz command jobs, bus consumers, UI handlers (a Discord command, an autocomplete). A handler that needs another use
+Quartz command jobs, bus consumers, UI handlers (a chat command's, an autocomplete's). A handler that needs another use
 case's work does it through that work's abstractions (a repository, a domain service, a client), or the entry point
 sends both requests.
 
@@ -130,7 +133,7 @@ Two more facts of `ConventionalApplicationTests`, over the same layer assemblies
   that both inject. Integration event handlers and pipeline behaviors aren't request handlers, so they aren't checked.
 
   ```text
-  Application: Titan.Oracle.Application.Features.Oracles.UpdateOracle.UpdateOracleCommandHandler → constructor parameter 'guilds' (ICommandHandler<UpdateGuildsCommand>)
+  Application: Shop.Catalogue.Application.Features.Offers.UpdateOffer.UpdateOfferCommandHandler → constructor parameter 'prices' (ICommandHandler<UpdatePricesCommand>)
   ```
 
 - **`FeatureSteps_Should_BeInternalSealed_AndNotDependOnSenderMediatorOrHandlers`**: every non-abstract class
@@ -139,7 +142,7 @@ Two more facts of `ConventionalApplicationTests`, over the same layer assemblies
   request handler. `IPublisher` is allowed, as for handlers.
 
   ```text
-  Application: Titan.Oracle.Application.Features.Guilds.UpdateGuilds.GuildsUpdate → is not sealed
+  Application: Shop.Catalogue.Application.Features.Prices.UpdatePrices.PricesUpdate → is not sealed
   ```
 
 ## Nothing else in the pipeline sends
@@ -151,12 +154,12 @@ with the sender rule's detection (a constructor parameter, field or property of 
 
 - **`Validators_Should_NotDependOnSenderOrMediator`**: every non-abstract FluentValidation validator (a class
   implementing `IValidator<T>`, an `AbstractValidator<T>` included). FluentValidation is matched by its full type name,
-  so this package takes no dependency on it. An existence check ("the guild exists", "the player is registered") is a
+  so this package takes no dependency on it. An existence check ("the product exists", "the customer is registered") is a
   use case's work: it belongs in the handler or a feature step (`IFeatureStep`), not the validator, which checks the
   request's own shape.
 
   ```text
-  Application: Titan.Discord.Application.Features.Guilds.LinkGuild.LinkGuildCommandValidator → constructor parameter 'sender' (ISender)
+  Application: Shop.Mail.Application.Features.Lists.JoinList.JoinListCommandValidator → constructor parameter 'sender' (ISender)
   ```
 
 - **`Behaviors_Should_NotDependOnSenderOrMediator`**: every non-abstract pipeline behavior of the service
@@ -170,7 +173,7 @@ with the sender rule's detection (a constructor parameter, field or property of 
 `IConfigurationRoot`, `ConfigurationManager`), in any layer assembly:
 
 ```text
-Infrastructure: Titan.Shard.Infrastructure.SwgohApiClient → constructor parameter 'configuration' (IConfiguration)
+Infrastructure: Shop.Orders.Infrastructure.CatalogueClient → constructor parameter 'configuration' (IConfiguration)
 ```
 
 A service reads configuration where it registers (`Program`, the `Add*` registration extensions) and binds it to
@@ -217,6 +220,80 @@ Shop.Shipping.Application.ShipOrderCommandHandler → reaches module 'Orders' be
 ```
 
 A type no listed module owns (shared code, the host's own) isn't checked by the first two.
+
+## Test projects follow what they test
+
+`ConventionalTestLayoutTests` reads the app's test assemblies (`<App>.*`, a name that ends in `Tests`) and the
+assemblies they test. Reference each test project from the architecture-test project; one that isn't referenced isn't
+checked. It reads the types only, so a type's folder is its namespace below its project's; a test of a class whose
+namespace isn't its project's (a message contract named as its publisher's) may lie in any folder but the root.
+
+- **`UnitTests_Should_LieInTheFolderOfTheClassTheyTest`**: a test class of a `*.UnitTests` (or `*.Tests`) project is
+  named `<Class>Tests` or `<Class><Aspect>Tests` and lies in the same folder below its test project as the class below
+  its own: `Shop.Domain/Features/Orders/Entities/Order.cs` is tested by
+  `Shop.Domain.UnitTests/Features/Orders/Entities/OrderTests.cs`. The class is the one with the longest name the test's
+  own name starts with (of whole words, an interface with or without its `I`), in the project the test project is named
+  after or one its code uses. A test of several classes together carries the name of the one it starts from.
+- **`OtherTests_Should_LieInTheFolderOfWhatTheyTest`**: a test class of any other test project that is named after a
+  request or its use case (`CreateOrderCommandTests`, `CreateOrderTests`) lies in the request's folder,
+  `Features/<Aggregate>/<UseCase>` (one of a class that only starts like it, `CreateOrderRepositoryTests`, doesn't);
+  the others lie in a folder named after their subject, and only a test of a class in a project's root
+  (`ProgramTests`) in the root.
+- **`TestCode_Should_LieInAFolderNamedByItsPurpose`**: a type that isn't a test class lies neither in the root nor in
+  a folder of `CatchAllFolders` (`Shared`, `Common`, `Helpers`, `Utils`, `Support`, ...); a folder the tested project
+  has too is fine.
+
+```text
+Shop.Domain.UnitTests.OrderTests → tests Shop.Domain.Features.Orders.Entities.Order, so it belongs in Features/Orders/Entities
+```
+
+A class that has to keep a place or a name of its own is listed with the reason; `LeftOut_Should_NameOnlyClassesThatBreakTheRule`
+fails for one that no longer needs it:
+
+```csharp
+public sealed class TestLayoutTests : ConventionalTestLayoutTests
+{
+    protected override IReadOnlyDictionary<Type, string> LeftOut { get; } = new Dictionary<Type, string>
+    {
+        [typeof(ProtoContractTests)] = "It tests the .proto's contracts as a whole, no class of them.",
+    };
+}
+```
+
+## Every endpoint says who may call it
+
+`ConventionalEndpointAccessTests` reads the endpoints of the app itself, so one a package or the framework maps is
+checked too. The architecture-test project references the host project and Web:
+
+```csharp
+public sealed class EndpointAccessTests : ConventionalEndpointAccessTests
+{
+    protected override IReadOnlyCollection<string> OpenEndpoints { get; } =
+        ["GET /opening-hours", "GET /openapi/{documentName}.json", "GET /health", "GET /health/live", "GET /health/ready"];
+
+    protected override async Task<IReadOnlyList<EndpointAccess>> EndpointsAsync()
+    {
+        await using var app = ShopApp.Build([]);      // what the host's own Program builds, not started
+        return await app.GetEndpointAccessAsync();    // Web
+    }
+}
+```
+
+An app whose `Program` has no such method is read as it runs in the tests, where a `WebApplicationFactory` starts it:
+`factory.Services.GetEndpointAccessAsync()`.
+
+- **`Endpoints_Should_SayWhoMayCallThem`**: each endpoint names a permission (`RequirePermission`), a policy or a role,
+  or is open on purpose (`AllowAnonymous`).
+- **`OpenEndpoints_Should_BeListed`**: an open one is in `OpenEndpoints`, so opening one is a line somebody reviews.
+- **`SignedInEndpoints_Should_BeListed`**: one that wants a login and nothing more is in `SignedInEndpoints`.
+- **`Lists_Should_NameOnlyEndpointsThatAreSo`**: what is no longer open, or gone, leaves the list.
+
+```text
+DELETE /orders/{id} → doesn't say who may call it: RequirePermission(...), or AllowAnonymous() and a place in OpenEndpoints
+```
+
+An endpoint goes by its methods and route pattern (`ANY` when it takes every method), as in the log and the metric of
+Web's `AddEndpointPermissions`. An app without endpoints fails: nothing was checked.
 
 ## Sample project
 

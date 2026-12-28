@@ -23,9 +23,9 @@ var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(web =>
     web.ConfigureTestServices(services => services.AddMessageBusTestHarness(network)));
 var harness = factory.Services.GetRequiredService<MessageBusTestHarness>();
 
-await client.PostAsJsonAsync("/shards", new CreateShardRequest("Main"));
+await client.PostAsJsonAsync("/orders", new CreateOrderRequest("Ada"));
 
-var created = await harness.Published.WaitForAsync<ShardCreated>(e => e.Name == "Main");
+var created = await harness.Published.WaitForAsync<OrderCreated>(e => e.Customer == "Ada");
 ```
 
 `WaitForAsync` returns at once when a matching message is already recorded, and otherwise waits for one; on a
@@ -37,17 +37,17 @@ Give each service's host the same `MessageBusTestNetwork`, as they would share R
 the test can be stood in for:
 
 ```csharp
-await using var players = await network.StartResponderAsync<GetPlayer, PlayerProfile>(
-    (request, _) => Task.FromResult(Result.Success(new PlayerProfile(request.AllyCode, "Han"))),
-    queue: "swgohapi.player");
+await using var customers = await network.StartResponderAsync<GetCustomer, CustomerProfile>(
+    (request, _) => Task.FromResult(Result.Success(new CustomerProfile(request.CustomerId, "Ada"))),
+    queue: "customers.profile");
 ```
 
-Pass `configure` to give the messages the wire names the real service uses (`bus => bus.AddMessage<GetPlayer>(...)`).
-`players.Harness` shows what the stand-in consumed.
+Pass `configure` to give the messages the wire names the real service uses (`bus => bus.AddMessage<GetCustomer>(...)`).
+`customers.Harness` shows what the stand-in consumed.
 
 ## On a real broker
 
-`PublishedEventListener.StartAsync(connection, listen => listen.Listen<ShardCreated>())` subscribes to a service's
+`PublishedEventListener.StartAsync(connection, listen => listen.Listen<OrderCreated>())` subscribes to a service's
 integration events on RabbitMQ as another service would (an input queue of its own, bound to each event's topic) and
 records them in `Received`, a `MessageRecording` like the harness'. Start it before the publish; dispose it to
 unsubscribe. See the IntegrationTesting README, whose `ServiceHostFixture` also runs a service on this harness
@@ -66,9 +66,9 @@ await harness.WaitUntilIdleAsync();
 ## Failures
 
 ```csharp
-harness.FailNext<PayoutRotated>(deliveries: 2);           // two failed deliveries, then the retry goes through
-harness.FailNext<PayoutRotated>(deliveries: 100);         // every try fails: it ends in DeadLettered
-harness.FailStart("shardmanagement", starts: 1);          // the bus on that queue fails its next start
+harness.FailNext<OrderPaid>(deliveries: 2);           // two failed deliveries, then the retry goes through
+harness.FailNext<OrderPaid>(deliveries: 100);         // every try fails: it ends in DeadLettered
+harness.FailStart("orders", starts: 1);          // the bus on that queue fails its next start
 ```
 
 Error queues and messages deferred to later are not waited for by `WaitUntilIdleAsync`.
@@ -79,14 +79,14 @@ For a test of what a service makes of a gather's every outcome, without a respon
 
 ```csharp
 var time = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
-var swgohApi = new ScatterGatherClientStandIn(time)
-    .AnswerEvery<GetGuildRequest, GetGuildResponse>((guildId, _) => Profile(guildId))   // every guild found...
-    .Fail<GetGuildRequest>("deleted", Error.NotFound("RECORDNOTFOUND", "No such guild."))   // ...but one (settled)
-    .Fail<GetGuildRequest>("flaky", Error.ExternalFailure("SERVERUNAVAILABLE", "The game is down."))   // given up on
-    .NeverAnswer<GetGuildRequest>("silent")                                              // no answer: waits out its timeout
+var catalogue = new ScatterGatherClientStandIn(time)
+    .AnswerEvery<GetProductRequest, GetProductResponse>((productId, _) => Profile(productId))   // every product found...
+    .Fail<GetProductRequest>("deleted", Error.NotFound("RECORDNOTFOUND", "No such product."))   // ...but one (settled)
+    .Fail<GetProductRequest>("flaky", Error.ExternalFailure("SERVERUNAVAILABLE", "The supplier is down."))   // given up on
+    .NeverAnswer<GetProductRequest>("silent")                                              // no answer: waits out its timeout
     .ThrowOnCall(1, new InvalidOperationException("The bus failed."));                    // the second call throws
 
-services.ReplaceScatterGatherClient(swgohApi);   // in ConfigureTestServices
+services.ReplaceScatterGatherClient(catalogue);   // in ConfigureTestServices
 ```
 
 - **Answers**, by request type and key: `Answer<TRequest, TResponse>(key, response)`; else the type's
@@ -96,7 +96,7 @@ services.ReplaceScatterGatherClient(swgohApi);   // in ConfigureTestServices
   transient, as the message bus decides: `NotFound` is settled, `ExternalFailure` isn't.
 - **No answer:** a call with an item that never answers waits for its timeout on the test's clock, and ends when the
   test moves the clock past it. Move it from `OnCall` (`OnCall = call => time.Advance(call.Timeout)`, a responder that
-  takes its whole timeout), or after `await swgohApi.TimeoutWaitsReachedAsync(1)`. Every other call answers at once.
+  takes its whole timeout), or after `await catalogue.TimeoutWaitsReachedAsync(1)`. Every other call answers at once.
 - **A call that throws:** `ThrowOnNextCall(exception)` (once) or `ThrowOnCall(n, exception)` (the call numbered `n`,
   from 0, of any kind).
 - **Holding:** `Hold()` keeps every call that comes waiting before it is answered (its timeout hasn't started);

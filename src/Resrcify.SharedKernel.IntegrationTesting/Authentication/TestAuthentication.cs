@@ -24,7 +24,7 @@ public static class TestAuthentication
     /// </summary>
     public const string PermissionHeader = "X-Test-Permission";
 
-    /// <summary>Any other claim, as <c>type=value</c> (e.g. <c>scope=identity</c>); several comma-separated, or several headers.</summary>
+    /// <summary>Any other claim, as <c>type=value</c> (e.g. <c>department=sales</c>); several comma-separated, or several headers.</summary>
     public const string ClaimHeader = "X-Test-Claim";
 
     /// <summary>The subject claim the user's id is also given as, as a JWT's <c>sub</c>.</summary>

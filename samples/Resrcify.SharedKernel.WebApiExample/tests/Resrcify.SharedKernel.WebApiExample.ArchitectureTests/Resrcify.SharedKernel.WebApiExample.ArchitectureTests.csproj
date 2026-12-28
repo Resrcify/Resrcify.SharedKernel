@@ -25,4 +25,9 @@
     <ProjectReference Include="..\..\src\Resrcify.SharedKernel.WebApiExample.Presentation\Resrcify.SharedKernel.WebApiExample.Presentation.csproj" />
     <ProjectReference Include="..\..\src\Resrcify.SharedKernel.WebApiExample.Web\Resrcify.SharedKernel.WebApiExample.Web.csproj" />
   </ItemGroup>
+
+  <!-- The test projects the layout rule checks: a new one is added here, or nothing checks it. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Resrcify.SharedKernel.WebApiExample.Domain.UnitTests\Resrcify.SharedKernel.WebApiExample.Domain.UnitTests.csproj" />
+  </ItemGroup>
 </Project>

@@ -11,7 +11,7 @@ namespace Resrcify.SharedKernel.UnitOfWork.Extensions;
 /// <summary>Applies a DbContext's migrations when the host starts.</summary>
 public static class MigrationsServiceCollectionExtensions
 {
-    /// <summary>The configuration section the services keep their migration switch in (<c>Migrations:Run</c>).</summary>
+    /// <summary>The configuration section of the migration switch (<c>Migrations:Run</c>).</summary>
     public const string SectionName = "Migrations";
 
     /// <summary>
@@ -24,8 +24,8 @@ public static class MigrationsServiceCollectionExtensions
     /// <param name="configuration">The configuration holding the <c>Migrations</c> section.</param>
     /// <param name="sectionName">Another section holding the <c>Run</c> key.</param>
     /// <example>
-    /// Replaces <c>if (migrations.Run) services.ApplyMigrations&lt;ShardDbContext&gt;();</c>:
-    /// <code>services.AddMigrationsOnStartup&lt;ShardDbContext&gt;(configuration);</code>
+    /// Replaces <c>if (migrations.Run) services.ApplyMigrations&lt;OrdersDbContext&gt;();</c>:
+    /// <code>services.AddMigrationsOnStartup&lt;OrdersDbContext&gt;(configuration);</code>
     /// </example>
     public static IServiceCollection AddMigrationsOnStartup<TContext>(
         this IServiceCollection services,

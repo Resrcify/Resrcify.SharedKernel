@@ -37,7 +37,7 @@ public static class ServiceTelemetryServiceCollectionExtensions
     /// its own part, in the app's order.
     /// </summary>
     /// <param name="services">The service collection.</param>
-    /// <param name="serviceName">The service's name on its traces and metrics (<c>service.name</c>), e.g. <c>"shardmanagement"</c>.</param>
+    /// <param name="serviceName">The service's name on its traces and metrics (<c>service.name</c>), e.g. <c>"orders"</c>.</param>
     /// <param name="configuration">The configuration holding the <c>Observability</c> and <c>Serilog</c> sections.</param>
     /// <param name="configure">Changes to the defaults.</param>
     /// <exception cref="InvalidOperationException">

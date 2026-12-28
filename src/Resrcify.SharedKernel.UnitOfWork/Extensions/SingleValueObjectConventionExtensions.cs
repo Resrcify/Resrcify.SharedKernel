@@ -33,13 +33,13 @@ namespace Resrcify.SharedKernel.UnitOfWork.Extensions;
 /// </remarks>
 /// <example>
 /// <code>
-/// public sealed class PlayerId
+/// public sealed class CustomerId
 ///     : ValueObject,
-///     ISingleValueObject&lt;PlayerId, string&gt;
+///     ISingleValueObject&lt;CustomerId, string&gt;
 /// { ... }   // its existing Value and Create(string) are all the interface asks for
 ///
 /// protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
-///     => configurationBuilder.AddSingleValueObjectConversions(typeof(PlayerId).Assembly);
+///     => configurationBuilder.AddSingleValueObjectConversions(typeof(CustomerId).Assembly);
 /// </code>
 /// </example>
 public static class SingleValueObjectConventionExtensions

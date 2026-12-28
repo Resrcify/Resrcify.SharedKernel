@@ -15,8 +15,8 @@ namespace Resrcify.SharedKernel.DomainDrivenDesign.Primitives;
 /// </para>
 /// <para>
 /// A single-value class switches to it by its base class alone:
-/// <c>: ValueObject, ISingleValueObject&lt;PlayerId, string&gt;</c> becomes
-/// <c>: SingleValueObject&lt;PlayerId, string&gt;, ISingleValueObject&lt;PlayerId, string&gt;</c>. Its own
+/// <c>: ValueObject, ISingleValueObject&lt;CustomerId, string&gt;</c> becomes
+/// <c>: SingleValueObject&lt;CustomerId, string&gt;, ISingleValueObject&lt;CustomerId, string&gt;</c>. Its own
 /// <see cref="ValueObject.GetAtomicValues"/> may stay (it still makes <see cref="ValueObject.ToString"/>) or go (this
 /// one yields <c>Value</c>). A value object whose atomic values are anything other than its <c>Value</c> alone stays on
 /// <see cref="ValueObject"/>.

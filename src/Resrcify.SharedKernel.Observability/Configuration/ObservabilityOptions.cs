@@ -3,8 +3,7 @@ using System;
 namespace Resrcify.SharedKernel.Observability.Configuration;
 
 /// <summary>
-/// The <c>Observability</c> configuration section, as the services already have it: a service moving to
-/// <c>AddServiceTelemetry</c> keeps its configuration.
+/// The <c>Observability</c> configuration section <c>AddServiceTelemetry</c> reads.
 /// </summary>
 public sealed class ObservabilityOptions
 {

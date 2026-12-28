@@ -97,7 +97,7 @@ public static class OutboxDiagnostics
             Wait.Record(Math.Max(0, waited.TotalSeconds), new TagList { { "context", context }, { "event", eventName } });
     }
 
-    /// <summary>The short name of a stored event type (<c>Shard.Domain.Events.RankChanged</c> → <c>RankChanged</c>).</summary>
+    /// <summary>The short name of a stored event type (<c>Orders.Domain.Events.StatusChanged</c> → <c>StatusChanged</c>).</summary>
     internal static string EventName(string storedType)
     {
         var lastDot = storedType.LastIndexOf('.', StringComparison.Ordinal);

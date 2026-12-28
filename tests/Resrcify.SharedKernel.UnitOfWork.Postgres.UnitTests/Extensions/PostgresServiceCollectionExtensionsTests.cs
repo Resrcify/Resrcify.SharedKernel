@@ -327,7 +327,7 @@ public sealed class PostgresServiceCollectionExtensionsTests
     private static IConfiguration Configuration(Dictionary<string, string?> settings)
         => new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
 
-    private static Dictionary<string, string?> Settings(string password = "K33pTr4ck")
+    private static Dictionary<string, string?> Settings(string password = "a-password")
         => new()
         {
             ["Database:Host"] = "db.local",

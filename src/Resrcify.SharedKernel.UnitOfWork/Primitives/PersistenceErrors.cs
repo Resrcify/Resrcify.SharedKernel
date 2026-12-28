@@ -157,7 +157,7 @@ public static class PersistenceErrors
     }
 
     // The error with the names the violation is about, when the driver reported any:
-    // A value the database requires is missing (table "Shards", column "Name").
+    // A value the database requires is missing (table "Orders", column "Customer").
     // Names only, never a value: PostgreSQL's detail ("Key (x)=(y) is not present ...") holds the data, so it isn't read.
     private static Error Naming(
         Error error,

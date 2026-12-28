@@ -327,15 +327,15 @@ the inputs, calls the step, saves), and an orchestrator that runs several use ca
 handlers.
 
 ```csharp
-// Features/Guilds/UpdateGuilds/UpdateGuildsCommandHandler.cs
-internal sealed class UpdateGuildsCommandHandler(
-    GuildsUpdate update,
+// Features/Prices/UpdatePrices/UpdatePricesCommandHandler.cs
+internal sealed class UpdatePricesCommandHandler(
+    PricesUpdate update,
     IUnitOfWork unitOfWork)
-    : ICommandHandler<UpdateGuildsCommand>
+    : ICommandHandler<UpdatePricesCommand>
 {
-    public async Task<Result> Handle(UpdateGuildsCommand request, CancellationToken cancellationToken)
+    public async Task<Result> Handle(UpdatePricesCommand request, CancellationToken cancellationToken)
     {
-        var updated = await update.RunAsync(request.GuildIds, cancellationToken);
+        var updated = await update.RunAsync(request.ProductIds, cancellationToken);
         if (updated.IsFailure)
             return updated;
 
@@ -344,12 +344,12 @@ internal sealed class UpdateGuildsCommandHandler(
     }
 }
 
-internal sealed partial class GuildsUpdate(
-    IGuildRepository guilds,
-    ILogger<GuildsUpdate> logger)
+internal sealed partial class PricesUpdate(
+    IProductRepository products,
+    ILogger<PricesUpdate> logger)
     : IFeatureStep
 {
-    public async Task<Result> RunAsync(IReadOnlyCollection<string> guildIds, CancellationToken cancellationToken)
+    public async Task<Result> RunAsync(IReadOnlyCollection<string> productIds, CancellationToken cancellationToken)
     {
         // fetch, call the domain, log the summary line: no save, no request sent
     }
@@ -443,14 +443,15 @@ once it is added like this.
 
 ### The standard set
 
-Our services run the same chain; `AddStandardBehaviors` adds it, after any behavior added before:
+`AddStandardBehaviors` adds the package's behaviors in the order that fits them together, after any behavior added
+before:
 
 ```csharp
 cfg.AddStandardBehaviors();   // Logging -> Idempotency -> Validation -> NonConcurrent -> Transaction -> UnitOfWork -> Caching
 ```
 
 Idempotency runs right after logging: before validation, so a repeat gets the first answer even when a rule that reads
-the data ("the shard must not exist yet") would refuse it now; and outside the transaction and the unit of work, so a
+the data ("the order must not exist yet") would refuse it now; and outside the transaction and the unit of work, so a
 result is kept only once committed, and a repeat opens neither. A behavior inserted before `Validation` therefore runs
 after idempotency. NonConcurrent runs right after validation: an invalid request is refused without waiting; the
 transaction and the unit of work run inside its lock, so the next run starts once the previous one committed (and waits
@@ -528,7 +529,7 @@ A request implementing `IIdempotentRequest` and sent with an `IdempotencyKey` is
 endpoint (the `Idempotency-Key` header), a consumer (its message ID) or a job.
 
 ```csharp
-public sealed record CreateShardCommand(string Name) : ICommand<ShardDto>, IIdempotentRequest
+public sealed record CreateOrderCommand(string Customer) : ICommand<OrderDto>, IIdempotentRequest
 {
     public string? IdempotencyKey { get; init; }
     public string? IdempotencyScope { get; init; }   // optional: whose keys (a user's ID), so one can't replay another's
@@ -545,7 +546,7 @@ public sealed record CreateShardCommand(string Name) : ICommand<ShardDto>, IIdem
 | with a blank or too long key | `IdempotencyErrors.InvalidKey` (a Validation failure, 400) |
 
 A failure another try may pass (a transient one) isn't kept, nor is a handler that threw: a repeat runs again. The
-behavior runs before validation, so a repeat gets the first answer though a rule that reads the data ("the shard must
+behavior runs before validation, so a repeat gets the first answer though a rule that reads the data ("the order must
 not exist yet") would refuse it now; and outside the transaction and the unit of work, so a result is kept only once
 committed and a repeat opens
 neither. Keys are kept per request type and `IdempotencyScope`; "a different request" is told by the request's JSON
@@ -572,10 +573,10 @@ scheduled run and one started on demand (`POST api/Jobs/run`) never overlap:
 // Every run of it one at a time: no key.
 public sealed record UpdateGameDataCommand : ICommand, INonConcurrentRequest;
 
-// One at a time per shard; different shards side by side.
-public sealed record UpdateShardMembersCommand(Guid ShardId) : ICommand, INonConcurrentRequest
+// One at a time per order; different orders side by side.
+public sealed record UpdateOrderLinesCommand(Guid OrderId) : ICommand, INonConcurrentRequest
 {
-    public string? ConcurrencyKey => ShardId.ToString();
+    public string? ConcurrencyKey => OrderId.ToString();
 }
 ```
 
@@ -596,7 +597,7 @@ public sealed record UpdateShardMembersCommand(Guid ShardId) : ICommand, INonCon
 - **No key (`null` or empty) is one lock for the request type**, separate from the keyed ones: a run without a key
   doesn't wait for a run with one. A request type normally always sets its key, or never.
 - **Not re-entrant.** A handler that sends (and awaits) a request of its own type and key waits for itself, for ever.
-- A lock exists only while a run holds it or waits for it, so keys can be as many as the data makes (every shard's ID):
+- A lock exists only while a run holds it or waits for it, so keys can be as many as the data makes (every order's ID):
   the locks kept are those in use.
 - It runs after validation, so a rule that reads the data was checked before the wait: a check that must see what
   the previous run saved belongs in the handler.
@@ -655,7 +656,7 @@ In an app hosting modules (5.1.0; the Web package's `builder.AddModules(...)` re
   log scope, the module-aware unit of work and each `IMediatorModule`'s appended behaviors are as above.
 
 ```csharp
-internal sealed class GameCallsModule : IWebAppModule, IMediatorPipelineModule
+internal sealed class SupplierCallsModule : IWebAppModule, IMediatorPipelineModule
 {
     public void ConfigurePipeline(ModulePipeline pipeline)
         => pipeline
@@ -673,9 +674,9 @@ internal sealed class DatabaseModule : IWebAppModule, IMediatorPipelineModule
     ...
 }
 
-var modules = builder.AddModules(new GameCallsModule(), new DatabaseModule());
+var modules = builder.AddModules(new SupplierCallsModule(), new DatabaseModule());
 builder.Services.AddMediator(cfg => cfg
-    .RegisterServicesFromAssemblies(modules.Owns, typeof(GameCallsModule).Assembly)
+    .RegisterServicesFromAssemblies(modules.Owns, typeof(SupplierCallsModule).Assembly)
     .AddModuleStandardBehaviors(modules));
 // Logging → Validation → GuestAuth → NonConcurrent → ClientVersion → UnitOfWork → Caching
 // (with the module log scope outermost and the module-aware unit of work)

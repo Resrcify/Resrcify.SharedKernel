@@ -10,7 +10,7 @@ using Xunit;
 namespace Resrcify.SharedKernel.Web.UnitTests;
 
 /// <summary>
-/// The Web assembly without the packages only some of its methods use: JwtBearer for AddResrcifyJwtBearer,
+/// The Web assembly without the packages only some of its methods use: JwtBearer and what it brings for AddJwtBearerAuthentication,
 /// Http.Resilience and Polly for AddResultResilience. They are the package's dependencies (4.3.0), but a service may
 /// leave them out (<c>ExcludeAssets</c>) when it calls neither. MVC loads every type of it to find controllers (it has
 /// ApiController), so no type may need those packages just to load: no base type, interface, generic argument of
@@ -27,6 +27,12 @@ public sealed class WebAssemblyTests
         "Microsoft.AspNetCore.Authentication.JwtBearer",
         "Microsoft.Extensions.Http.Resilience",
         "Microsoft.Extensions.Resilience",
+        "Microsoft.IdentityModel.Abstractions",
+        "Microsoft.IdentityModel.JsonWebTokens",
+        "Microsoft.IdentityModel.Logging",
+        "Microsoft.IdentityModel.Protocols",
+        "Microsoft.IdentityModel.Protocols.OpenIdConnect",
+        "Microsoft.IdentityModel.Tokens",
         "Polly.Core",
         "Polly.Extensions",
         "Polly.RateLimiting",

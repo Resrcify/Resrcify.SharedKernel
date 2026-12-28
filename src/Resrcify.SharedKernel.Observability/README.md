@@ -30,8 +30,7 @@ lead to their trace.
   PostgreSQL). The service is named `serviceName` (`service.name`).
 - **Metrics**: ASP.NET Core, HttpClient, the .NET runtime, every SharedKernel meter (the mediator, the outbox, the
   message bus), Rebus.Diagnostics and Quartz 4, exported to Prometheus.
-- **OTLP**: traces exported to `Observability:OtlpEndpoint` when it is set (the section and key the services already
-  have), nothing otherwise.
+- **OTLP**: traces exported to `Observability:OtlpEndpoint` when it is set, nothing otherwise.
 - **Serilog** as the logger: `ReadFrom.Configuration` (the `Serilog` section), Serilog's self-log to standard error,
   every event enriched with `TraceId` and `SpanId` (the names Serilog.Enrichers.Span uses, so `WithSpan` is redundant),
   and a destructured property (`{@...}`) bounded to 4 levels, 20 items a collection and 1,024 characters a string.
@@ -104,7 +103,7 @@ The OpenTelemetry and Serilog host packages come with it. The sinks the `Serilog
 
 ```csharp
 // Infrastructure
-services.AddServiceTelemetry("shardmanagement", configuration);   // Npgsql's spans included
+services.AddServiceTelemetry("orders", configuration);   // Npgsql's spans included
 
 // Program.cs
 app.UseServiceDefaults();   // the request logging, then the exception handler: first, before anything else
@@ -148,7 +147,7 @@ app.MapServiceMetrics();
   throws when the pipeline is built, as it does on its own.
 - **Not in it**: the endpoints SharedKernel maps, `MapHealthEndpoints()` (Web) and `MapServiceMetrics()`. An
   endpoint's place in `Program.cs` doesn't change anything (routing finds it wherever it was mapped), so there is no
-  order to get wrong; each takes its own options (SwgohApi's health paths) and returns its builder for conventions;
+  order to get wrong; each takes its own options (other health paths, say) and returns its builder for conventions;
   and the health endpoints are Web's, which this package doesn't reference. The service's own middleware (HTTPS
   redirection, status code pages, CORS, authentication, routing) stays the service's.
 - **A second request logging is refused** with an `InvalidOperationException` when the pipeline is built:
@@ -158,9 +157,8 @@ app.MapServiceMetrics();
   for: ASP.NET Core leaves no dependable trace of it, and it is harmless (the handler nearest the endpoint answers,
   the other never sees the exception), so delete it when moving to the one call.
 
-It replaces the two lines every service wrote by hand, `app.UseServiceRequestLogging(); app.UseExceptionHandler();`.
-A service that must put something of its own between them (none does today) keeps calling them itself, in this order,
-the request logging first:
+It stands for the two lines `app.UseServiceRequestLogging(); app.UseExceptionHandler();`. A service that must put
+something of its own between them calls them itself, in this order, the request logging first:
 
 ```csharp
 app.UseServiceRequestLogging();
@@ -193,8 +191,8 @@ Logs carry `TraceId` and `SpanId` as properties: a JSON formatter writes them, a
 `"Serilog.Enrichers.Span"` from `Serilog:Using` and `"WithSpan"` from `Serilog:Enrich` in the configuration (a property
 already set is kept, so leaving it changes nothing but costs a package).
 
-A destructured property (`{@Payload}`) is bounded by default, so a whole event message destructured by mistake (a
-Sentinel change event is ~100 KB) stays a few KB: 4 levels deep (`MaximumDestructuringDepth`), 20 items a collection
+A destructured property (`{@Payload}`) is bounded by default, so a whole event message destructured by mistake (one
+can be 100 KB) stays a few KB: 4 levels deep (`MaximumDestructuringDepth`), 20 items a collection
 (`MaximumDestructuredCollectionCount`), 1,024 characters a string (`MaximumDestructuredStringLength`). They are set
 before the `Serilog` section is read, so the section overrides any of them:
 
@@ -300,7 +298,7 @@ app.UseServiceRequestLogging(logging =>
 | `ConfigureTracing`, `ConfigureMetrics`, `ConfigureLogging` | none | Run last on the tracer, the meter provider and the Serilog configuration. |
 
 ```csharp
-services.AddServiceTelemetry("swgohapi", configuration, telemetry =>
+services.AddServiceTelemetry("catalogue", configuration, telemetry =>
 {
     telemetry.QuartzInstrumentation = false;
     telemetry.ConfigureTracing = tracing => tracing.AddRedisInstrumentation();
@@ -309,7 +307,7 @@ services.AddServiceTelemetry("swgohapi", configuration, telemetry =>
 
 ## Moving a service to it: before and after
 
-Before (Shard, every service has its own copy):
+Before:
 
 ```csharp
 // InfrastructureServiceRegistration
@@ -323,7 +321,7 @@ services
 var observability = configuration.GetSection(ObservabilityOptions.SectionName).Get<ObservabilityOptions>();
 services
     .AddOpenTelemetry()
-    .ConfigureResource(resource => resource.AddService("shardmanagement"))
+    .ConfigureResource(resource => resource.AddService("orders"))
     .WithMetrics(metrics => metrics
         .AddAspNetCoreInstrumentation()
         .AddHttpClientInstrumentation()
@@ -355,7 +353,7 @@ After:
 
 ```csharp
 // InfrastructureServiceRegistration
-services.AddServiceTelemetry("shardmanagement", configuration);
+services.AddServiceTelemetry("orders", configuration);
 
 // Program.cs
 app.UseServiceDefaults();   // the request logging, then UseExceptionHandler()
@@ -365,9 +363,10 @@ app.MapServiceMetrics();
 
 Then delete the service's `ObservabilityOptions` class, and the package references this package brings (the
 OpenTelemetry host, instrumentation and OTLP exporter packages, `Serilog.Extensions.Hosting`,
-`Serilog.Settings.Configuration`, `Serilog.AspNetCore`); keep the Serilog sinks and the Prometheus exporter. The configuration doesn't change. What the service gains: the mediator's spans and metrics and the Quartz meter (which
-most services didn't subscribe to), trace ids on every log line, no spans and no request lines for the probes and the
-scrape, and the host, client IP and user id on every request line.
+`Serilog.Settings.Configuration`, `Serilog.AspNetCore`); keep the Serilog sinks and the Prometheus exporter. The
+configuration doesn't change. What the service gains: the mediator's spans and metrics and the Quartz meter, trace ids
+on every log line, no spans and no request lines for the probes and the scrape, and the host, client IP and user id on
+every request line.
 
 ## Related modules
 

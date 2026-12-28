@@ -23,7 +23,7 @@ public interface INonConcurrentRequest
 {
     /// <summary>
     /// What must not run at the same time, within the request type; <see langword="null"/> or empty: every run of the
-    /// request type, one at a time. A key narrows it: runs with different keys (e.g. each shard's ID) are handled side
+    /// request type, one at a time. A key narrows it: runs with different keys (e.g. each order's ID) are handled side
     /// by side, runs with the same key one at a time. The runs without a key and those with one don't wait for each
     /// other.
     /// </summary>

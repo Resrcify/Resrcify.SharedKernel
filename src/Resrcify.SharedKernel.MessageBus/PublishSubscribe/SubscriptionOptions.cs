@@ -47,7 +47,7 @@ public sealed class SubscriptionOptions<TEvent>
     /// the (drained) queue, or use a new input queue name, when turning publish order on for a service in production.
     /// </para>
     /// </remarks>
-    /// <example><c>options.HandleInPartitions(e =&gt; e.ShardId)</c></example>
+    /// <example><c>options.HandleInPartitions(e =&gt; e.OrderId)</c></example>
     public SubscriptionOptions<TEvent> HandleInPartitions(
         Func<TEvent, object> key,
         int partitions = 16,

@@ -16,6 +16,8 @@ using Resrcify.SharedKernel.Mediator.Extensions;
 using Resrcify.SharedKernel.Mediator.Modules;
 using Resrcify.SharedKernel.Mediator.UnitTests.Modules.Billing;
 using Resrcify.SharedKernel.Mediator.UnitTests.Modules.Orders;
+using Resrcify.SharedKernel.Mediator.UnitTests.Recorders;
+using Resrcify.SharedKernel.Mediator.UnitTests.TelemetryCapture;
 using Resrcify.SharedKernel.Results.Primitives;
 using Shouldly;
 using Xunit;

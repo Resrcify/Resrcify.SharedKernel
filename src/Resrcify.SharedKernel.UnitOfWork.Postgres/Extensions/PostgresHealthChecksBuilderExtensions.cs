@@ -26,7 +26,7 @@ public static class PostgresHealthChecksBuilderExtensions
     /// <param name="failureStatus">The status when the database doesn't answer (<see cref="HealthStatus.Unhealthy"/>).</param>
     /// <param name="tags">The check's tags: <see cref="HealthTags.Ready"/> when <see langword="null"/>; <c>[]</c> for none.</param>
     /// <param name="timeout">How long a check may take.</param>
-    /// <example><c>services.AddHealthChecks().AddPostgres&lt;ShardDbContext&gt;();</c></example>
+    /// <example><c>services.AddHealthChecks().AddPostgres&lt;OrdersDbContext&gt;();</c></example>
     public static IHealthChecksBuilder AddPostgres<TContext>(
         this IHealthChecksBuilder builder,
         string name = "postgres",

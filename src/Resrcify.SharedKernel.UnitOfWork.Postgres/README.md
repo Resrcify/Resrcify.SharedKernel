@@ -1,9 +1,9 @@
 # Resrcify.SharedKernel.UnitOfWork.Postgres
 
-`Resrcify.SharedKernel.UnitOfWork.Postgres` sets a service's DbContext up on PostgreSQL the way every service does it,
-in one call: the connection from the `Database` section, the SharedKernel interceptors built by the container, and
-opt-ins for the outbox, retries and an outbox that wakes up as soon as a save commits. It also has the design-time
-factory `dotnet ef` needs and an `xmin` concurrency token.
+`Resrcify.SharedKernel.UnitOfWork.Postgres` sets a service's DbContext up on PostgreSQL in one call: the connection
+from the `Database` section, the SharedKernel interceptors built by the container, and opt-ins for the outbox, retries
+and an outbox that wakes up as soon as a save commits. It also has the design-time factory `dotnet ef` needs and an
+`xmin` concurrency token.
 
 ## Table of Contents
 
@@ -43,9 +43,9 @@ factory `dotnet ef` needs and an `xmin` concurrency token.
   `AspNetCore.HealthChecks.NpgSql`. Without `AddPostgresDbContext<TContext>` the host fails to start, with a message
   saying so. `AddPostgres<TContext>(name = "postgres", failureStatus = Unhealthy, tags = [ready], timeout)`.
 - The outbox's PostgreSQL pieces (`Resrcify.SharedKernel.UnitOfWork.Postgres.Outbox`): `PostgresOutboxLaneClaim`
-  (`FOR UPDATE SKIP LOCKED`, the claim `.WithOutbox()` gives the job and the lanes), `PostgresOnConflictOutboxInsertStrategy`
-  (`ON CONFLICT ("DedupKey") ... DO NOTHING`) and `PostgresOutboxIndexes` (the partial indexes for
-  `ApplyOutboxMessageConfiguration`'s hooks).
+  (`FOR UPDATE SKIP LOCKED`, the claim `.WithOutbox()` gives the job and the lanes),
+  `PostgresOnConflictOutboxInsertStrategy` (`ON CONFLICT ("DedupKey") ... DO NOTHING`) and `PostgresOutboxIndexes`
+  (the partial indexes for `ApplyOutboxMessageConfiguration`'s hooks).
 - `provider.GetPostgresConnectionString<TContext>()` for what else needs the connection string.
 - `PostgresDesignTimeFactory<TContext>`: the factory `dotnet ef` uses, reading the same settings, in one line.
 - `builder.HasPostgresRowVersion()`: optimistic concurrency on the `xmin` system column, without a new column.
@@ -80,24 +80,24 @@ It references `Resrcify.SharedKernel.UnitOfWork`, EF Core, Npgsql's provider and
 using Resrcify.SharedKernel.UnitOfWork.Extensions;
 using Resrcify.SharedKernel.UnitOfWork.Postgres.Extensions;
 
-services.AddPostgresDbContext<ShardDbContext>(configuration, db => db
+services.AddPostgresDbContext<OrdersDbContext>(configuration, db => db
     .WithOutbox(outbox => outbox.OnConflictDoNothing = true)
     .WithOutboxWakeUp()
     .RetryOnFailure());
-services.AddMigrationsOnStartup<ShardDbContext>(configuration);   // UnitOfWork: Migrations:Run
+services.AddMigrationsOnStartup<OrdersDbContext>(configuration);   // UnitOfWork: Migrations:Run
 ```
 
 ## Configuration
 
-The section and keys the services already have, so switching needs no configuration change:
+The `Database` section:
 
 ```json
 "Database": {
-    "Host": "sharddb",
+    "Host": "orders-db",
     "Port": "5432",
-    "Database": "ShardDb",
-    "Username": "ShardUser",
-    "Password": "K33pTr4ck",
+    "Database": "OrdersDb",
+    "Username": "OrdersUser",
+    "Password": "...",
     "CommandTimeoutInSeconds": 500
 }
 ```
@@ -114,14 +114,14 @@ With two contexts each reads its own section.
 `.WithOutbox()` adds `InsertOutboxMessagesInterceptor`, built by the container with the registered
 `IOutboxSerializer` (`SystemTextJsonOutboxSerializer` unless the service registers another, or passes one with
 `outbox.Serializer`): the same one `AddOutboxProcessing` reads with. `outbox.OnConflictDoNothing = true` inserts with
-`PostgresOnConflictOutboxInsertStrategy` (`ON CONFLICT ("DedupKey") ... DO NOTHING`, what the services use; needs
+`PostgresOnConflictOutboxInsertStrategy` (`ON CONFLICT ("DedupKey") ... DO NOTHING`; needs
 `PostgresOutboxIndexes.PartialUniqueDedup` on the outbox mapping). Processing stays `AddOutboxProcessing` or
 `AddProcessOutboxMessagesJob`; pass `AddOutboxProcessing` no serializer, and it reads with the one `.WithOutbox()`
 registered:
 
 ```csharp
-services.AddPostgresDbContext<ShardDbContext>(configuration, db => db.WithOutbox());
-services.AddOutboxProcessing<ShardDbContext>(outbox => outbox.ProcessInterval = TimeSpan.FromSeconds(20));
+services.AddPostgresDbContext<OrdersDbContext>(configuration, db => db.WithOutbox());
+services.AddOutboxProcessing<OrdersDbContext>(outbox => outbox.ProcessInterval = TimeSpan.FromSeconds(20));
 ```
 
 With `.WithOutbox()` the outbox job and the lanes claim each message with `PostgresOutboxLaneClaim.Instance`
@@ -160,8 +160,7 @@ The unit of work runs under it: `CompleteAsync` and `TryCompleteAsync` save thro
 `ExecuteInTransactionAsync` (the transaction behavior, the outbox job and lanes) runs the whole transaction again.
 Two things EF Core refuses under a retrying strategy, so change them before turning it on:
 
-- a transaction begun by hand (`IUnitOfWork.BeginTransactionAsync` + `CommitTransactionAsync`, as Tournament's jobs
-  do): use `ExecuteInTransactionAsync`;
+- a transaction begun by hand (`IUnitOfWork.BeginTransactionAsync` + `CommitTransactionAsync`): use `ExecuteInTransactionAsync`;
 - `DbContext.SaveChangesAsync()` of domain events with `OnConflictDoNothing` (that insert opens a transaction of its
   own): save through `IUnitOfWork` (`CompleteAsync`, `TryCompleteAsync`, `ExecuteInTransactionAsync`), or run the save
   under the strategy yourself (`context.Database.CreateExecutionStrategy().ExecuteAsync(ct => context.SaveChangesAsync(ct), ct)`).
@@ -172,27 +171,27 @@ Two things EF Core refuses under a retrying strategy, so change them before turn
 ### The service's own options
 
 ```csharp
-db.ConfigureNpgsql(npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", "shard"))
+db.ConfigureNpgsql(npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", "orders"))
   .ConfigureDbContext(options => options.EnableDetailedErrors())
   .ConfigureConnection(connection => connection.MaxPoolSize = 50);
 ```
 
 ## Design-time factory
 
-`dotnet ef` needs to create the context without the host. One line instead of each service's 50:
+`dotnet ef` needs to create the context without the host. One line does:
 
 ```csharp
-internal sealed class ShardDbContextFactory : PostgresDesignTimeFactory<ShardDbContext>;
+internal sealed class OrdersDbContextFactory : PostgresDesignTimeFactory<OrdersDbContext>;
 ```
 
 It reads the Web project's `appsettings.json` and `appsettings.{environment}.json` (the Web project is found from the
-Persistence project's name, `Titan.Shard.Persistence` → `Titan.Shard.Web`, as a sibling folder or under `src/`), then
+Persistence project's name, `Shop.Orders.Persistence` → `Shop.Orders.Web`, as a sibling folder or under `src/`), then
 environment variables (`Database__Host=localhost`), then the arguments after `--`
 (`dotnet ef database update -- --Database:Host=localhost --Database:Port=5433`). The environment is
 `ASPNETCORE_ENVIRONMENT`, else `DOTNET_ENVIRONMENT`, else `Development`. Missing values get placeholders, so
 `migrations add` (which doesn't connect) works without settings. Override `Configure(PostgresDbContextBuilder)` to
 apply the Npgsql options the registration uses (share a static method between the two), `ConfigureOptions` to
-change the settings read (Sandbox points them at `localhost:5438`), `SettingsDirectory` to read settings elsewhere,
+change the settings read (a port the host maps, say), `SettingsDirectory` to read settings elsewhere,
 and `CreateDbContext(DbContextOptions<TContext>)` for a context without a public `(DbContextOptions<TContext>)`
 constructor.
 
@@ -200,7 +199,7 @@ constructor.
 
 ```csharp
 builder.HasPostgresRowVersion();                    // a shadow property, the entity class doesn't change
-builder.HasPostgresRowVersion(shard => shard.Version); // or a uint property of its own
+builder.HasPostgresRowVersion(order => order.Version); // or a uint property of its own
 ```
 
 PostgreSQL changes a row's `xmin` system column on every update, so it serves as the concurrency token without a
@@ -258,7 +257,7 @@ handler publishes (its outbox), and the other consumes it. A module's sagas are 
 
 ## Moving a service to it: before and after
 
-Before (Shard; every service has its own copy):
+Before:
 
 ```csharp
 // PersistenceServiceRegistration
@@ -267,7 +266,7 @@ services.AddOptions<PersistenceOptions>().BindConfiguration(PersistenceOptions.S
 services.AddOptions<MigrationsOptions>().BindConfiguration(MigrationsOptions.SectionName)
     .ValidateDataAnnotations().ValidateOnStart();
 services.AddSingleton<IOutboxSerializer, SystemTextJsonOutboxSerializer>();
-services.AddDbContext<ShardDbContext>((sp, options) =>
+services.AddDbContext<OrdersDbContext>((sp, options) =>
 {
     var db = sp.GetRequiredService<IOptions<PersistenceOptions>>().Value;
     var serializer = sp.GetRequiredService<IOutboxSerializer>();
@@ -277,32 +276,32 @@ services.AddDbContext<ShardDbContext>((sp, options) =>
         new UpdateAuditableEntitiesInterceptor(),
         new UpdateDeletableEntitiesInterceptor());
 });
-services.AddScoped<IUnitOfWork, UnitOfWork<ShardDbContext>>();
+services.AddScoped<IUnitOfWork, UnitOfWork<OrdersDbContext>>();
 var migrations = configuration.GetSection(MigrationsOptions.SectionName).Get<MigrationsOptions>();
 if (migrations?.Run == true)
-    services.ApplyMigrations<ShardDbContext>();
+    services.ApplyMigrations<OrdersDbContext>();
 
-// ShardDbContextFactory.cs: 45 lines re-reading the Web project's appsettings
+// OrdersDbContextFactory.cs: 45 lines re-reading the Web project's appsettings
 ```
 
 After:
 
 ```csharp
 // PersistenceServiceRegistration
-services.AddPostgresDbContext<ShardDbContext>(configuration, db => db
+services.AddPostgresDbContext<OrdersDbContext>(configuration, db => db
     .WithOutbox(outbox => outbox.OnConflictDoNothing = true)
     .WithOutboxWakeUp());
-services.AddMigrationsOnStartup<ShardDbContext>(configuration);
+services.AddMigrationsOnStartup<OrdersDbContext>(configuration);
 
-// ShardDbContextFactory.cs
-internal sealed class ShardDbContextFactory : PostgresDesignTimeFactory<ShardDbContext>;
+// OrdersDbContextFactory.cs
+internal sealed class OrdersDbContextFactory : PostgresDesignTimeFactory<OrdersDbContext>;
 
 // InfrastructureServiceRegistration: the health check reads the same connection (no AspNetCore.HealthChecks.NpgSql)
-.AddPostgres<ShardDbContext>()
+.AddPostgres<OrdersDbContext>()
 ```
 
-Then delete `PersistenceOptions` and `MigrationsOptions`. The configuration doesn't change. Sentinel and Tournament
-move their `commandtimeout=500` / `300` to `Database:CommandTimeoutInSeconds`.
+Then delete `PersistenceOptions` and `MigrationsOptions`. A `commandtimeout` in the connection
+string goes to `Database:CommandTimeoutInSeconds`.
 
 ## Related modules
 

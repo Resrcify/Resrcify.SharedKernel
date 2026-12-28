@@ -4,17 +4,17 @@ using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using Resrcify.SharedKernel.ArchitectureTesting.Layering;
 using Resrcify.SharedKernel.ArchitectureTesting.Tests;
-using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Tests.SampleDomain.Errors;
-using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Tests.SampleDomain.Generated;
-using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Tests.SampleDomain.Misplaced;
-using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Tests.SampleDomain.Orders;
-using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Tests.SampleDomain.Orders.Entities;
-using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Tests.SampleDomain.Orders.Enums;
-using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Tests.SampleDomain.Orders.Events;
-using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Tests.SampleDomain.Orders.ValueObjects;
+using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Samples.SampleDomain.Errors;
+using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Samples.SampleDomain.Generated;
+using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Samples.SampleDomain.Misplaced;
+using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Samples.SampleDomain.Orders;
+using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Samples.SampleDomain.Orders.Entities;
+using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Samples.SampleDomain.Orders.Enums;
+using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Samples.SampleDomain.Orders.Events;
+using Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Samples.SampleDomain.Orders.ValueObjects;
 using Shouldly;
 using Xunit;
-using Invoice = Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Tests.SampleDomain.Misplaced.Entities.Invoice;
+using Invoice = Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Samples.SampleDomain.Misplaced.Entities.Invoice;
 
 namespace Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Tests;
 

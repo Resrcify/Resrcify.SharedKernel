@@ -109,17 +109,17 @@ public abstract class CommandJob<TCommand, TResponse>
 /// <example>
 /// <code>
 /// [DisallowConcurrentExecution]
-/// internal sealed class AddPlayersJob(
+/// internal sealed class CloseMonthJob(
 ///     ISender sender,
-///     ILogger&lt;AddPlayersJob&gt; logger,
-///     ITournamentRepository tournaments)
-///     : AsyncCommandJob&lt;AddPlayersCommand&gt;(sender, logger)
+///     ILogger&lt;CloseMonthJob&gt; logger,
+///     ILedgerRepository ledgers)
+///     : AsyncCommandJob&lt;CloseMonthCommand&gt;(sender, logger)
 /// {
-///     protected override async ValueTask&lt;AddPlayersCommand?&gt; CreateCommandAsync(
+///     protected override async ValueTask&lt;CloseMonthCommand?&gt; CreateCommandAsync(
 ///         IJobExecutionContext context,
 ///         CancellationToken cancellationToken)
-///         =&gt; await tournaments.GetLatestTournament(cancellationToken) is { } tournament
-///             ? new AddPlayersCommand(tournament.Id)
+///         =&gt; await ledgers.GetLatestLedger(cancellationToken) is { } ledger
+///             ? new CloseMonthCommand(ledger.Id)
 ///             : null;   // nothing to do this run
 /// }
 /// </code>

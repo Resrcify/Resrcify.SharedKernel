@@ -3,6 +3,65 @@
 All notable changes to the Resrcify.SharedKernel packages. Versions follow [Semantic Versioning](https://semver.org/);
 every package in the repository is released together under one version.
 
+## 8.0.0 (2026-12-28)
+
+Breaking for a service that checks access tokens or sends its own login (Web), and for its tests: the code speaks only
+the standards now and works with any sign-in service. A service that does neither builds and behaves as on 7.0.0.
+
+### Breaking changes
+
+- **Web**: `AddResrcifyJwtBearer` is `AddJwtBearerAuthentication`, `ResrcifyJwtOptions` is `JwtAuthenticationOptions` and
+  `ResrcifyJwtBearerServiceCollectionExtensions` is `JwtBearerAuthenticationServiceCollectionExtensions`. The `Jwt`
+  section and its keys stay.
+- **Web**: `Jwt:RequireHttpsMetadata` is `true` unless set (it was `false`). A service that reaches its sign-in service
+  over plain HTTP doesn't start until it sets `Jwt:RequireHttpsMetadata` to `false`.
+- **Web**: `AddJwtBearerAuthentication` takes tokens signed with an asymmetric algorithm only (`RS256` to `ES512`;
+  `Jwt:Algorithms` narrows them), and answers a call that brings a token `503` with `Retry-After` instead of `401` while
+  the sign-in service's keys were never fetched. A 403 for a token names `error="insufficient_scope"`.
+- **Web**: `AddServiceAccountTokens` asks for its token with the standard's client credentials request (RFC 6749,
+  section 4.4): a form, the client authenticated with HTTP Basic, or in the form with `ServiceAccount:ClientAuthentication`
+  set to `Body`. The JSON request of 7.0.0 is gone. The sign-in service has to know the standard's request before a
+  service moves; what else it wants in the form goes in `ServiceAccount:Parameters`.
+- **Web**: `ServiceAccount:TokenUrl` must be `https` unless `ServiceAccount:RequireHttps` is `false`; a service with an
+  `http` address doesn't start until then. The token request follows no redirect.
+- **Web**: `ServiceAccountOptions.TokenClientName`, the token request's `HttpClient`, is called
+  `Resrcify.SharedKernel.ServiceAccount.Token`: a test or a registration that names it as text uses the constant.
+- **IntegrationTesting**: `TestAuthenticationOptions.PermissionClaimType` is `scope` unless set (it was `permissions`),
+  where `AddEndpointPermissions` reads permissions unless told otherwise. A service that reads another claim sets both.
+
+### Added
+
+- **Web**: who may call an endpoint. `RequirePermission("orders.read")` and `[RequirePermission(...)]` name the
+  permission an endpoint needs, on ASP.NET Core's own authorization; `AddEndpointPermissions(configuration)` checks it
+  against the claims the `EndpointPermissions` section names (`scope` unless set) and refuses every endpoint that says
+  neither which permission it needs nor `AllowAnonymous()`. With `EndpointPermissions:Mode` set to `Count` a service with
+  callers that send no login yet lets through what only this check would refuse, logs and counts it. A refusal is the
+  scheme's own 401 or 403 with problem details (`ErrorCodes.Authorization`). See the README's "Who may call an endpoint".
+- **Web**: the meter `Resrcify.SharedKernel.Web.Authorization` with `endpoint.authorization.requests` (`endpoint`,
+  `outcome`, `reason`, and `client` on what isn't allowed).
+- **Web**: `GetEndpointAccessAsync()` lists who may call each of the app's endpoints, and **ArchitectureTesting**'s
+  `ConventionalEndpointAccessTests` fails for one that doesn't say and for an open one that isn't listed. The list's type,
+  `EndpointAccess`, is in **Abstractions**.
+- **Web**: a service account's token is renewed at half of its life (`ServiceAccount:RenewAfter`) while the calls go on
+  with it, and used to its end while the sign-in service is down. `ServiceAccount:SendWithoutToken` sends a call without
+  a login when there is none, for a service that only counts who sends one; `ServiceAccount:Scope` and
+  `ServiceAccount:Parameters` go into the request.
+- **Web**: `GetUserId<TId>()` reads a user id of any kind (`GetUserId<string>()` as the sign-in service writes it), also
+  from a token's own `sub`, as `GetUserId()` does now, which still reads a `Guid`.
+- **ArchitectureTesting**: `ConventionalTestLayoutTests`, the test projects follow the structure of the projects they
+  test. A unit test class lies in the folder of the class it tests and carries its name (`<Class>Tests`,
+  `<Class><Aspect>Tests`); an integration, component or system test named after a request or its use case lies in the
+  request's folder, and none in its project's root unless the class it tests does; what isn't a test lies in a folder
+  named by its purpose. An app switches it on with one class in its architecture-test project and a reference to each
+  of its test projects there. See the README's "Test projects follow what they test".
+
+### Changed
+
+- **ArchitectureTesting**: an assembly whose name ends in `Tests` (`<App>.SystemTests`, `<App>.EndToEndTests`) is never
+  taken for a layer. Only `UnitTests`, `IntegrationTests`, `ArchitectureTests` and `Tests` were left out, so an
+  architecture-test project that references the others would have checked them as layers of their own.
+- OpenTelemetry 1.22.0 and Quartz 4.10.1.
+
 ## 7.0.0 (2026-12-11)
 
 Breaking for tests only: ArchitectureTesting and IntegrationTesting are built on xUnit v3 (`xunit.v3` 4.0.4; xUnit 2.9.3
@@ -1627,7 +1686,7 @@ Bug fixes only: no API changes, and nothing for a service to change.
   event's topic), recording them in `Received` (a `MessageRecording`); disposing it unsubscribes.
 - **Adopting the test helpers, per service** (`tests/*IntegrationTests`):
   - **Shard**: delete `Fixtures/PostgresFixture.cs` (it pinned `postgres:16`) and `Fixtures/RabbitMqFixture.cs`
-    (`CreatePostgres() => new() { Database = "ShardDb", Username = "ShardUser", Password = "K33pTr4ck" }`,
+    (`CreatePostgres() => new() { Database = "ShardDb", Username = "ShardUser", Password = "..." }`,
     `CreateRabbitMq() => new() { Username = "messageUser", Password = "supersecretC0de" }`, or no credentials at all);
     `Harness/HarnessShardHostFixture.cs` keeps `ConfigureSettings` and `CreatePostgres` and replaces its `BusNetwork`
     and `ConfigureTestServices` with `protected override bool UsesMessageBusTestHarness => true;`; delete

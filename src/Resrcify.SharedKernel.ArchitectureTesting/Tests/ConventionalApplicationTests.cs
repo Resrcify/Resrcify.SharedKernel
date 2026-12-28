@@ -27,7 +27,7 @@ namespace Resrcify.SharedKernel.ArchitectureTesting.Tests;
 ///   <item>Pure <c>IRequest&lt;&gt;</c> impls (no Command/Query marker) end
 ///   with <c>Request</c>; pure <c>IRequestHandler&lt;,&gt;</c> impls end with
 ///   <c>RequestHandler</c>. Use this when a service doesn't differentiate
-///   commands from queries (e.g. SwgohApi).</item>
+///   commands from queries.</item>
 /// </list>
 ///
 /// The three buckets are mutually exclusive — a service that uses split
@@ -279,7 +279,7 @@ public abstract class ConventionalApplicationTests : BaseArchitectureTest
 
     // ──────────────── Pure IRequest / IRequestHandler ───────────────
     // Catches types using IRequest<>/IRequestHandler<,> directly without
-    // going through ICommand/IQuery (e.g. SwgohApi). The Command/Query
+    // going through ICommand/IQuery. The Command/Query
     // buckets above remain strict; this bucket fills the gap for services
     // that don't differentiate. Filtering happens in C# (Linq) since
     // NetArchTest's chained And/Or operates on the same assertion target.

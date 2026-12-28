@@ -219,19 +219,19 @@ derived from `Error`, so it has its code, message and `ErrorType`:
 
 ```csharp
 public sealed class NameTaken(string name)
-    : Error("Shard.NameTaken", $"The name {name} is taken.", ErrorType.Conflict);
+    : Error("Product.NameTaken", $"The name {name} is taken.", ErrorType.Conflict);
 
-public async Task<Outcome<ShardDto, NameTaken>> Handle(RenameShardCommand command, CancellationToken cancellationToken)
+public async Task<Outcome<ProductDto, NameTaken>> Handle(RenameProductCommand command, CancellationToken cancellationToken)
 {
-    if (await shards.NameExistsAsync(command.Name, cancellationToken))
+    if (await products.NameExistsAsync(command.Name, cancellationToken))
         return new NameTaken(command.Name);    // the typed error case
     ...
-    return new ShardDto(shard);                // the value
+    return new ProductDto(product);            // the value
 }
 
 var answer = outcome switch
 {
-    ShardDto shard => ...,
+    ProductDto product => ...,
     NameTaken taken => ...,                    // the use case's own failure
     Failure failure => ...,                    // anything else: validation, persistence, a behavior's answer
 };
@@ -342,10 +342,10 @@ level the mediator's behaviors, the jobs and the message bus log it at): the exc
 A domain event handler (or a job) that gets a failed result it can't return throws it when another try may pass:
 
 ```csharp
-var player = await swgohApi.GetPlayerAsync(allyCode, cancellationToken)
-    .ThrowIfTransient();   // SwgohApi unreachable: the outbox tries the event again later, logged at Warning
-if (player.IsFailure)
-    return;                // a definite answer (no such player): nothing to retry
+var product = await catalogue.GetProductAsync(productId, cancellationToken)
+    .ThrowIfTransient();   // the catalogue is unreachable: the outbox tries the event again later, logged at Warning
+if (product.IsFailure)
+    return;                // a definite answer (no such product): nothing to retry
 ```
 
 `ThrowIfTransient()` (on `Result`, `Result<T>`, `Task<Result>` and `Task<Result<T>>`) throws a

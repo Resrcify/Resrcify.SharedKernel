@@ -42,7 +42,7 @@ public interface IErrorQueue
 
     /// <summary>
     /// Deletes every message, or every message of <paramref name="messageType"/> (its wire name, e.g.
-    /// <c>ShardRankChanged</c>). Answers how many were deleted.
+    /// <c>OrderStatusChanged</c>). Answers how many were deleted.
     /// </summary>
     Task<Result<int>> DeleteAllAsync(
         string? messageType = null,

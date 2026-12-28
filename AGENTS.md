@@ -17,7 +17,7 @@ domain-driven design primitives, result handling, messaging behaviors, repositor
 - `src/Resrcify.SharedKernel.Caching` for cache abstractions and cache helpers.
 - `src/Resrcify.SharedKernel.UnitOfWork` for unit-of-work, background job, and outbox helpers (outbox lanes, the hourly cleanup of processed messages after 7 days, stable IDs for retried messages, draining and waking the outbox, its administration (`OutboxAdministration`, the `IOutboxAdministration<TContext>` the Web package maps), `TryCompleteAsync`, migrations on start-up, the Quartz helpers: interval and command jobs, job heartbeats and the liveness check).
 - `src/Resrcify.SharedKernel.UnitOfWork.Postgres` for the PostgreSQL side: `AddPostgresDbContext` (the `Database` section, interceptors from the container, outbox, retries), `PostgresDesignTimeFactory`, the `xmin` row version, the outbox wake-up (`NOTIFY`/`LISTEN`) and the outbox's PostgreSQL claim, insert strategy and indexes (`PostgresOutboxLaneClaim`, `PostgresOnConflictOutboxInsertStrategy`, `PostgresOutboxIndexes`). PostgreSQL- and Npgsql-specific code belongs here, not in `UnitOfWork`.
-- `src/Resrcify.SharedKernel.Web` for web extensions and request/response helpers: problem details (also for unhandled exceptions), reading responses back as results, the health endpoints, the admin endpoints of the error queue and of the outbox (through `IErrorQueue` and `IOutboxAdministration<TContext>` from Abstractions: Web never references MessageBus or UnitOfWork), the `ErrorType`-keyed HTTP resilience preset and the shared JWT bearer setup.
+- `src/Resrcify.SharedKernel.Web` for web extensions and request/response helpers: problem details (also for unhandled exceptions), reading responses back as results, the health endpoints, the admin endpoints of the error queue and of the outbox (through `IErrorQueue` and `IOutboxAdministration<TContext>` from Abstractions: Web never references MessageBus or UnitOfWork), the `ErrorType`-keyed HTTP resilience preset, checking access tokens, who may call an endpoint (`AddEndpointPermissions`) and calls with the service's own login. The sign-in code speaks the standards only (OpenID Connect discovery, JWT bearer, OAuth 2.0 client credentials): no name, claim, address or request form of one provider. Nothing in the package may need the JWT bearer or Polly packages to load (`WebAssemblyTests`).
 - `src/Resrcify.SharedKernel.Observability` for the one-call telemetry wiring (`AddServiceTelemetry`: OpenTelemetry, Prometheus, OTLP, Serilog). It subscribes to the other packages' sources and meters by name (`Resrcify.SharedKernel.*`), never by reference: name a new `ActivitySource`/`Meter` under that prefix.
 - `samples/Resrcify.SharedKernel.WebApiExample` for example host wiring and usage.
 
@@ -64,7 +64,7 @@ domain-driven design primitives, result handling, messaging behaviors, repositor
 - Version every project together: a release applies the same version tag/number to all projects in the solution — never version packages independently.
 - Prefer one unit-test project per source project.
 - Keep unit-test project names aligned to source modules, such as `Resrcify.SharedKernel.<Module>.UnitTests`.
-- Mirror source folder structure inside test projects where practical.
+- A test lies where what it tests lies: a unit test class in the folder and namespace of the class it tests, named `<Class>Tests` or `<Class><Aspect>Tests`; a test that sends one request in `Features/<Aggregate>/<UseCase>/`; any other in a folder named after its subject, and none in its project's root unless the class it tests is in one. What isn't a test lies in a folder named by its purpose (`Fixtures/`, `Builders/`, `Stubs/`), never `Shared`, `Common`, `Helpers`, `Utils` or `Support`. `tests/Resrcify.SharedKernel.ArchitectureTests` enforces it: add a reference there for a new test project.
 
 ## Validation
 
@@ -84,7 +84,7 @@ dotnet test Resrcify.SharedKernel.slnx --no-build
 
 ### 3. Integration test — `Resrcify.SharedKernel.IntegrationTesting`
 
-Use the shipped fixtures (`PostgresContainerFixture`, `RabbitMqContainerFixture`, and `ServiceHostFixture<TProgram>` to host a service's `Program` on them) when the symptom requires real infra (transaction interleaving, exchange routing, migration application against a fresh DB, end-to-end outbox dispatch). Each fixture spins up its own real Postgres / RabbitMQ in docker and tears down on dispose — no manual orchestration. Reference cover for the outbox dispatch path lives at `tests/Resrcify.SharedKernel.UnitOfWork.IntegrationTests/OutboxDispatchTests.cs`. The pattern (settings, dependencies, `Logs`, the message bus test harness, a production-like broker) is in [`src/Resrcify.SharedKernel.IntegrationTesting/README.md`](src/Resrcify.SharedKernel.IntegrationTesting/README.md).
+Use the shipped fixtures (`PostgresContainerFixture`, `RabbitMqContainerFixture`, and `ServiceHostFixture<TProgram>` to host a service's `Program` on them) when the symptom requires real infra (transaction interleaving, exchange routing, migration application against a fresh DB, end-to-end outbox dispatch). Each fixture spins up its own real Postgres / RabbitMQ in docker and tears down on dispose — no manual orchestration. Reference cover for the outbox dispatch path lives at `tests/Resrcify.SharedKernel.UnitOfWork.IntegrationTests/Outbox/OutboxDispatchTests.cs`. The pattern (settings, dependencies, `Logs`, the message bus test harness, a production-like broker) is in [`src/Resrcify.SharedKernel.IntegrationTesting/README.md`](src/Resrcify.SharedKernel.IntegrationTesting/README.md).
 
 ```sh
 dotnet test tests/Resrcify.SharedKernel.UnitOfWork.IntegrationTests
@@ -96,7 +96,7 @@ The fixtures default to the images production runs (`postgres:18`; `rabbitmq:4.3
 
 ### 4. Architecture test — `Resrcify.SharedKernel.ArchitectureTesting`
 
-Inherit `ConventionalLayerDependencyTests`, `ConventionalDomainTests`, `ConventionalApplicationTests`, `ConventionalPresentationTests` from a service's `*.ArchitectureTests` project. Layer assemblies are auto-discovered via naming convention. Validate that a change doesn't quietly violate the dependency direction or the naming conventions. See the migrated sample at `samples/Resrcify.SharedKernel.WebApiExample/tests/Resrcify.SharedKernel.WebApiExample.ArchitectureTests/`.
+Inherit `ConventionalLayerDependencyTests`, `ConventionalDomainTests`, `ConventionalApplicationTests`, `ConventionalPresentationTests`, `ConventionalTestLayoutTests` from a service's `*.ArchitectureTests` project. Layer assemblies are auto-discovered via naming convention. Validate that a change doesn't quietly violate the dependency direction or the naming conventions. See the migrated sample at `samples/Resrcify.SharedKernel.WebApiExample/tests/Resrcify.SharedKernel.WebApiExample.ArchitectureTests/`.
 
 ### 5. Manual docker-compose + `dotnet run`
 
@@ -140,10 +140,11 @@ Things that have bitten past agents and don't surface in an error message until 
 
 ## Worktrees
 
-- A worktree never sits in `D:/Projects`, next to a repository or on `C:`.
+- Every worktree, its scratch and its logs go under `D:/swgoh-wt`, backups under `D:/Backups`: never in `D:/Projects`,
+  next to a repository or on `C:`.
 - Sandbox (`Resrcify.Swgoh.Sandbox`) and oracle (`Resrcify.SwgohHeadlessEngine`) work: `D:/swgoh-wt/<name>`, its scratch in
   `D:/swgoh-wt/<name>-scratch`.
-- Every other repository: `D:/titan-wt/<repo>-<topic>` (for example `D:/titan-wt/sentinel-xunit-v3`), its scratch in
-  `D:/titan-wt/<repo>-<topic>-scratch`.
+- Every other repository: `D:/swgoh-wt/<repo>-<topic>` (for example `D:/swgoh-wt/sentinel-xunit-v3`), its scratch in
+  `D:/swgoh-wt/<repo>-<topic>-scratch`.
 - The session that finishes a branch (merged, closed or dropped) removes its worktree and scratch: `git status` clean and the
   work pushed, then `git worktree remove <literal path>` and `git worktree prune`.

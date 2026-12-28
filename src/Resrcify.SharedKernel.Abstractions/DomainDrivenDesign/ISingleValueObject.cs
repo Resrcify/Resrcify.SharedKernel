@@ -3,7 +3,7 @@ using Resrcify.SharedKernel.Results.Primitives;
 namespace Resrcify.SharedKernel.Abstractions.DomainDrivenDesign;
 
 /// <summary>
-/// A value object that wraps one value, stored as that value in one column: an id, a name, an ally code.
+/// A value object that wraps one value, stored as that value in one column: an id, a name, a phone number.
 /// <para>
 /// Implementing it is all a value object with the usual shape (<c>Value</c> and
 /// <c>public static Result&lt;TSelf&gt; Create(TValue value)</c>) needs: the persistence convention

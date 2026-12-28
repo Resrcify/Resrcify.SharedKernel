@@ -12,9 +12,9 @@ using Xunit;
 namespace Resrcify.SharedKernel.ArchitectureTesting.UnitTests.Tests;
 
 /// <summary>
-/// The package rule on a service with a custom layer: a <c>Bot</c> host at Web's tier, as Discord has. The Repository
-/// package's own assembly stands in for a Bot that uses the Repository package (which Web may not); the Results package's
-/// for one that uses nothing restricted.
+/// The package rule on a service with a custom layer: a <c>Bot</c> host at Web's tier. The Repository package's own
+/// assembly stands in for a Bot that uses the Repository package (which Web may not); the Results package's for one that
+/// uses nothing restricted.
 /// </summary>
 [SuppressMessage(
     "Performance",

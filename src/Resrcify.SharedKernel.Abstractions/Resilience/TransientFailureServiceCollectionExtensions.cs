@@ -27,7 +27,7 @@ public static class TransientFailureServiceCollectionExtensions
     /// </summary>
     /// <example>
     /// <code>
-    /// services.AddTransientFailureRule&lt;SwgohApiOutageRule&gt;();
+    /// services.AddTransientFailureRule&lt;CatalogueOutageRule&gt;();
     /// </code>
     /// </example>
     /// <typeparam name="TRule">The rule.</typeparam>

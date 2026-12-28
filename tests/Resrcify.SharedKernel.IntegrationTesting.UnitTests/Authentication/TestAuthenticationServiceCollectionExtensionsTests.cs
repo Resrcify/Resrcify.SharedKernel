@@ -26,7 +26,7 @@ public sealed class TestAuthenticationServiceCollectionExtensionsTests
 {
     private static readonly Uri MePath = new("/me", UriKind.Relative);
     private static readonly Uri Admin = new("/admin", UriKind.Relative);
-    private static readonly Uri Previews = new("/previews", UriKind.Relative);
+    private static readonly Uri Orders = new("/orders", UriKind.Relative);
 
     [Fact]
     public async Task ARequestWithoutAUser_ShouldBeAnonymous_AndGet401()
@@ -71,16 +71,28 @@ public sealed class TestAuthenticationServiceCollectionExtensionsTests
     public async Task APermission_ShouldBeAClaimOfTheConfiguredType()
     {
         await using var app = await StartAsync(options => options.PermissionClaimType = "permission");
-        using var request = new HttpRequestMessage(HttpMethod.Get, Previews);
-        request.SignedInAs(new TestUser("user-1") { Permissions = ["sandbox.battlepreview.run"] });
+        using var request = new HttpRequestMessage(HttpMethod.Get, Orders);
+        request.SignedInAs(new TestUser("user-1") { Permissions = ["orders.read"] });
 
         using var allowed = await app.GetTestClient().SendAsync(request, TestContext.Current.CancellationToken);
         using var refused = await app.GetTestClient().SignedInAs(new TestUser("user-2") { Permissions = ["other"] }).GetAsync(
-            Previews,
+            Orders,
             TestContext.Current.CancellationToken);
 
         allowed.StatusCode.ShouldBe(HttpStatusCode.OK);
         refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task APermission_ShouldBeInTheStandardsClaim_UnlessConfigured()
+    {
+        await using var app = await StartAsync();
+
+        using var response = await app.GetTestClient().SignedInAs(new TestUser("user-1") { Permissions = ["orders.read"] }).GetAsync(
+            Orders,
+            TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -89,12 +101,12 @@ public sealed class TestAuthenticationServiceCollectionExtensionsTests
         await using var app = await StartAsync();
         var client = app.GetTestClient().SignedInAs(new TestUser("user-1")
         {
-            Claims = [new("scope", "identity"), new("tenant", "a=b")],
+            Claims = [new("department", "sales"), new("tenant", "a=b")],
         });
 
         var me = await client.GetFromJsonAsync<Me>(MePath, cancellationToken: TestContext.Current.CancellationToken);
 
-        me!.Claims.ShouldContain("scope=identity");
+        me!.Claims.ShouldContain("department=sales");
         me.Claims.ShouldContain("tenant=a=b");
     }
 
@@ -137,7 +149,7 @@ public sealed class TestAuthenticationServiceCollectionExtensionsTests
             .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
             .AddCookie();
         builder.Services.AddAuthorizationBuilder()
-            .AddPolicy("BattlePreview", policy => policy.RequireClaim(configure is null ? "permissions" : "permission", "sandbox.battlepreview.run"));
+            .AddPolicy("ReadOrders", policy => policy.RequireClaim(configure is null ? "scope" : "permission", "orders.read"));
         builder.Services.AddTestAuthentication(configure);
 
         var app = builder.Build();
@@ -150,7 +162,7 @@ public sealed class TestAuthenticationServiceCollectionExtensionsTests
                 [.. user.Claims.Select(claim => $"{claim.Type}={claim.Value}")]))
             .RequireAuthorization();
         app.MapGet("/admin", () => TypedResults.Ok()).RequireAuthorization(policy => policy.RequireRole("Admin"));
-        app.MapGet("/previews", () => TypedResults.Ok()).RequireAuthorization("BattlePreview");
+        app.MapGet("/orders", () => TypedResults.Ok()).RequireAuthorization("ReadOrders");
         await app.StartAsync();
         return app;
     }

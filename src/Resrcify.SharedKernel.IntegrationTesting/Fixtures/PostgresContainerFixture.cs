@@ -10,9 +10,9 @@ using Testcontainers.PostgreSql;
 namespace Resrcify.SharedKernel.IntegrationTesting.Fixtures;
 
 /// <summary>
-/// Postgres-flavoured <see cref="ContainerFixture{TContainer}"/>, on the image production runs
-/// (<see cref="DefaultImage"/>). The database, credentials and image are set with init properties, without a
-/// subclass: <c>new PostgresContainerFixture { Database = "ShardDb", Username = "ShardUser", Password = "..." }</c>.
+/// Postgres-flavoured <see cref="ContainerFixture{TContainer}"/>, on <see cref="DefaultImage"/> unless
+/// <see cref="Image"/> names another. The database, credentials and image are set with init properties, without a
+/// subclass: <c>new PostgresContainerFixture { Database = "OrdersDb", Username = "OrdersUser", Password = "..." }</c>.
 /// A subclass can still override <see cref="Configure"/> for any other builder option.
 ///
 /// Exposes <see cref="Host"/> and <see cref="Port"/> so consumers can wire
@@ -29,8 +29,7 @@ public class PostgresContainerFixture
     private static readonly TimeProvider Time = TimeProvider.System;
 
     /// <summary>
-    /// The image unless <see cref="Image"/> says otherwise: the version production runs (Resrcify.Kubernetes' database
-    /// stateful sets).
+    /// The image unless <see cref="Image"/> says otherwise: PostgreSQL's current major version.
     /// </summary>
     protected const string DefaultImage = "postgres:18";
 
@@ -41,8 +40,8 @@ public class PostgresContainerFixture
     public const string ImageVariable = "RESRCIFY_TEST_POSTGRES_IMAGE";
 
     /// <summary>
-    /// The image to run: <see cref="DefaultImage"/> (production's) unless set. Keep it: a test on another version than
-    /// production's proves less; <see cref="ImageVariable"/> tries a suite on another one without a code change.
+    /// The image to run: <see cref="DefaultImage"/> unless set. Name the version the service's production runs: a test on
+    /// another proves less. <see cref="ImageVariable"/> tries a suite on another one without a code change.
     /// </summary>
     public string Image { get; init; } = DefaultImage;
 

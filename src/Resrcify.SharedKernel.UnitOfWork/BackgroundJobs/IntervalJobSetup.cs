@@ -16,8 +16,8 @@ namespace Resrcify.SharedKernel.UnitOfWork.BackgroundJobs;
 /// <example>
 /// <code>
 /// services.AddQuartz(quartz => quartz
-///     .AddIntervalJob&lt;UpdateAllShardMembersJob&gt;(TimeSpan.FromHours(6), startAfter: TimeSpan.FromMinutes(2))
-///     .AddIntervalCommandJob&lt;RequestShardMemberRankSyncCommand&gt;(TimeSpan.FromMinutes(1)));
+///     .AddIntervalJob&lt;UpdateAllPricesJob&gt;(TimeSpan.FromHours(6), startAfter: TimeSpan.FromMinutes(2))
+///     .AddIntervalCommandJob&lt;RequestStockSyncCommand&gt;(TimeSpan.FromMinutes(1)));
 /// </code>
 /// </example>
 public static class IntervalJobSetup
@@ -147,7 +147,7 @@ public static class IntervalJobSetup
     /// <summary>
     /// The key <see cref="AddIntervalJob{TJob}"/> gives <typeparamref name="TJob"/>: its type name, with a generic job's
     /// type arguments after a dash (<c>SendCommandJob-RankSyncCommand</c>, as the outbox's
-    /// <c>ProcessOutboxMessagesJob-ShardDbContext</c>).
+    /// <c>ProcessOutboxMessagesJob-OrdersDbContext</c>).
     /// </summary>
     public static JobKey JobKeyFor<TJob>()
         where TJob : IJob

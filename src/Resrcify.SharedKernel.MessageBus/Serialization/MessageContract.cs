@@ -15,8 +15,8 @@ namespace Resrcify.SharedKernel.MessageBus.Serialization;
 /// <example>
 /// <code>
 /// [Fact]
-/// public void ShardRankChanged_ShouldReadAsDiscordsCopy()
-///     => MessageContract.Differences&lt;Shard.ShardRankChanged, Discord.ShardRankChanged&gt;(Sample).ShouldBeEmpty();
+/// public void OrderStatusChanged_ShouldReadAsTheSubscribersCopy()
+///     => MessageContract.Differences&lt;Orders.OrderStatusChanged, Mail.OrderStatusChanged&gt;(Sample).ShouldBeEmpty();
 /// </code>
 /// </example>
 public static class MessageContract

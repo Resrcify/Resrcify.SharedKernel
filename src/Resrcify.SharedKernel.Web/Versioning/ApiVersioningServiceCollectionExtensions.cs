@@ -5,11 +5,11 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Resrcify.SharedKernel.Web.Versioning;
 
-/// <summary>The API versioning and versioned OpenAPI documents every service sets up.</summary>
+/// <summary>API versioning and an OpenAPI document per version.</summary>
 public static class ApiVersioningServiceCollectionExtensions
 {
     /// <summary>
-    /// API versioning as every service has it, with an OpenAPI document per version (<c>v1</c>): versions reported, a
+    /// API versioning with an OpenAPI document per version (<c>v1</c>): versions reported, a
     /// request without a version taken as 1.0, the explorer grouping by <c>'v'VVV</c> and substituting the version in
     /// the URL. Map the documents with <c>app.MapOpenApi()</c> (<c>/openapi/v1.json</c>; a version the service doesn't
     /// have is a 404) and build the version set with <c>app.CreateApiVersionSet()</c> (<see cref="ApiVersioning"/>).
